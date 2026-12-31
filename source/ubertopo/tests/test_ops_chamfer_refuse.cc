@@ -50,9 +50,15 @@ template <geom::CoordType C> void test_input()
   in[0].side_a = FaceRef(999);
   refused<C>(b, in, ChamferRefusal::NotASide, ElemKind::Edge, id);
   const VertRef at = b.vert({0, 0, 0}), away = b.vert({0, 5, 0});
-  refused<C>(b, b.input({e}, 1), ChamferRefusal::BadChoice, ElemKind::Vertex, b.k.vert_id(away), {{away, {}}});
-  refused<C>(b, b.input({e}, 1), ChamferRefusal::BadChoice, ElemKind::Vertex, b.k.vert_id(at), {{at, {}}, {at, {}}});
-  refused<C>(b, b.input({e}, 1), ChamferRefusal::BadChoice, ElemKind::Vertex, ident::kNoId, {{VertRef(999), {}}});
+  refused<C>(b, b.input({e}, 1), ChamferRefusal::BadChoice, ElemKind::Vertex, b.k.vert_id(away), {{away, {}, {}}});
+  refused<C>(b, b.input({e}, 1), ChamferRefusal::BadChoice, ElemKind::Vertex, b.k.vert_id(at), {{at, {}, {}}, {at, {}, {}}});
+  refused<C>(b, b.input({e}, 1), ChamferRefusal::BadChoice, ElemKind::Vertex, ident::kNoId, {{VertRef(999), {}, {}}});
+  /* a way together with a style that has no ways */
+  const ops::CornerWayName way;
+  using Style = ops::ChamferCornerStyle;
+  for (const Style s : {Style::Automatic, Style::Flat, Style::Square}) {
+    refused<C>(b, b.input({e}, 1), ChamferRefusal::BadChoice, ElemKind::Vertex, b.k.vert_id(at), {{at, s, way}});
+  }
 }
 
 /* What an edge or a face at a corner can be. */
@@ -209,7 +215,11 @@ template <geom::CoordType C> void test_corners()
     Body<C> b(s, how);
     UT_CHECK(b.built);
     const VertRef top = b.vert({0, 0, 6});
-    refused<C>(b, b.input(b.edges_at(top), 0.25), ChamferRefusal::TooManyPlanes, ElemKind::Vertex, b.k.vert_id(top));
+    const auto in = b.input(b.edges_at(top), 0.25);
+    b.style = ops::ChamferCornerStyle::Point;
+    refused<C>(b, in, ChamferRefusal::TooManyPlanes, ElemKind::Vertex, b.k.vert_id(top));
+    b.style = ops::ChamferCornerStyle::Automatic; /* the patch's points come from one face each, so their number is no limit */
+    UT_CHECK(checked<C>(b, in, "14 edges").refusal == ChamferRefusal::None);
   }
   {
     /* far smaller than what the coordinates can tell apart */

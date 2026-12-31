@@ -172,6 +172,44 @@ template <geom::CoordType C> void test_material()
   }
 }
 
+/* A patch gets what most of the chamfers at its corner have, unless the corner has a setting of its own. All its faces are
+ * alike. */
+template <geom::CoordType C> void test_patch()
+{
+  const Shape slab = cells_of({2, 2, 2}, {{0, 0, 0}, {1, 0, 0}, {0, 1, 0}, {1, 1, 0}, {0, 0, 1}}, 4);
+  const D3 at{4, 4, 4}, to[3] = {{4, 4, 8}, {4, 0, 4}, {0, 4, 4}};
+  const uint32_t six = 60, seven = 70, nine = 90;
+  for (size_t odd = 0; odd < 3; odd++) {
+    for (const bool own : {false, true}) {
+      Painted<C> p(slab, [](uint32_t f) { return f; }, rounded());
+      std::vector<ChamferEdge> edges;
+      for (size_t i = 0; i < 3; i++) {
+        edges.push_back(p.b.input({p.b.edge(at, to[i])}, i == odd ? 1.5 : 0.5, 0.75)[0]);
+        edges.back().material = ChamferMaterial{From::Custom, i == odd ? bytes_of(seven) : bytes_of(six)};
+      }
+      const PersistentId v = p.b.k.vert_id(p.b.vert(at));
+      const ChamferCornerMaterial corner{p.b.vert(at), {From::Custom, bytes_of(nine)}};
+      ChamferInput in;
+      in.corner_style = ops::ChamferCornerStyle::Square;
+      in.edges = edges;
+      in.material_column = "mat";
+      if (own) {
+        in.corner_materials = {&corner, 1};
+      }
+      const auto r = run_input(p.b, in);
+      UT_CHECK(r.refusal == ChamferRefusal::None);
+      size_t faces = 0;
+      for (const auto &c : r.corners) {
+        for (const auto &f : c.closing) {
+          faces += c.vertex == v;
+          UT_CHECK(!(c.vertex == v) || p.get("mat", f.face) == (own ? nine : six));
+        }
+      }
+      UT_CHECK(faces > 1);
+    }
+  }
+}
+
 /* End faces with one or more chamfers beside them, whose values are compared with the rule in the header. Of the bodies in
  * these tests, only this roof has corners with end faces. */
 template <geom::CoordType C> void test_end_materials(uint32_t rounds)
@@ -213,6 +251,7 @@ template <geom::CoordType C> void test_end_materials(uint32_t rounds)
       }
     }
     ChamferInput in;
+    in.corner_style = ops::ChamferCornerStyle::Point; /* only that has end faces */
     in.edges = edges;
     in.material_column = "mat";
     std::vector<PersistentId> ids, side_a;
@@ -257,7 +296,7 @@ template <geom::CoordType C> void test_end_materials(uint32_t rounds)
         corners.push_back({VertRef(v), {it->second, it->second == From::Custom ? bytes_of(nine) : bytes_of(nine).first(0)}});
       }
       if (const auto it = ways.find(id); it != ways.end()) {
-        choices.push_back({VertRef(v), it->second});
+        choices.push_back({VertRef(v), {}, it->second});
       }
     });
     in.corner_materials = corners;
@@ -268,7 +307,8 @@ template <geom::CoordType C> void test_end_materials(uint32_t rounds)
     }
     const Picture now = picture<C>(p->b.k);
     for (const auto &c : r.corners) {
-      if (c.end_face == ident::kNoId) {
+      const auto end = end_face(c);
+      if (end.face == ident::kNoId) {
         continue;
       }
       checked_ends++;
@@ -284,7 +324,7 @@ template <geom::CoordType C> void test_end_materials(uint32_t rounds)
       for (size_t i = 0; i < r.chamfers.size(); i++) {
         for (const auto &[id, e] : now.edges) {
           const std::set<PersistentId> faces(e.faces.begin(), e.faces.end());
-          if (faces.count(c.end_face) && faces.count(r.chamfers[i].face)) {
+          if (faces.count(end.face) && faces.count(r.chamfers[i].face)) {
             beside.emplace_back(ids[i], i);
             break;
           }
@@ -349,15 +389,15 @@ template <geom::CoordType C> void test_end_materials(uint32_t rounds)
         return g.second.count < best->second.count && g.second.area > best->second.area;
       });
       const uint32_t want = from == From::Custom ? nine : best->first;
-      const uint32_t got = p->get("mat", c.end_face);
-      if (got != want || !(c.end_follows == best->second.follows)) {
+      const uint32_t got = p->get("mat", end.face);
+      if (got != want || !(end.follows == best->second.follows)) {
         fprintf(stderr, "  seed %u, setting %d: an end face beside %d chamfers has material %u, not %u%s\n", seed, int(from),
-                int(beside.size()), got, want, c.end_follows == best->second.follows ? "" : ", and follows another face");
+                int(beside.size()), got, want, end.follows == best->second.follows ? "" : ", and follows another face");
         UT_CHECK(false);
       }
       for (uint32_t f = 0; f < s.faces.size(); f++) {
-        if (face_name(f) == c.end_follows) {
-          UT_CHECK(p->like(c.end_face, f));
+        if (face_name(f) == end.follows) {
+          UT_CHECK(p->like(end.face, f));
         }
       }
     }
@@ -372,7 +412,7 @@ template <geom::CoordType C> void test_end_materials(uint32_t rounds)
  * still so afterwards. The two halves of a chamfered edge's contact lines are told apart by a number. */
 template <geom::CoordType C> void test_edges()
 {
-  int marked = 0, plain = 0, odd = 0, corners = 0;
+  int marked = 0, plain = 0, odd = 0, corners = 0, patches = 0;
   for (uint32_t i = 0; i < 24; i++) {
     std::mt19937 rng(i);
     const Shape s = i % 4 == 0   ? box(4, 5, 6)
@@ -405,15 +445,16 @@ template <geom::CoordType C> void test_edges()
     }
     const auto r = checked<C>(b, b.input(edges, 0.75, 0.5), "marked edges");
     UT_CHECK(r.refusal == ChamferRefusal::None);
-    std::map<PersistentId, PersistentId> gone, follows; /* by chamfer */
+    std::map<PersistentId, PersistentId> gone, follows; /* by chamfer, and `follows` also by patch */
     for (const auto &c : r.chamfers) {
       label[c.face] = label.at(c.follows);
       gone[c.face] = c.edge;
       follows[c.face] = c.follows;
     }
     for (const auto &c : r.corners) {
-      if (!(c.end_face == ident::kNoId)) {
-        label[c.end_face] = label.at(c.end_follows);
+      for (const auto &f : c.closing) {
+        label[f.face] = label.at(f.follows);
+        follows[f.face] = f.follows;
       }
     }
     b.k.edges.for_each_live([&](uint32_t e) {
@@ -441,14 +482,20 @@ template <geom::CoordType C> void test_edges()
           marked++;
           UT_CHECK(number == numbers.at(c->second));
         }
-        else { /* at the end of the chamfer: the edge there between the face it follows and the other one */
-          bool found = false;
+        else {
+          /* At the end of the chamfer: the edge there between the face it follows and the other one, or the one that the patch
+           * follows. If these are the same or have no edge, it is the default. */
+          const bool patch = follows.count(beside) != 0;
+          const std::set<PersistentId> want{follows.at(f[side]), patch ? follows.at(beside) : beside};
+          bool found = false, any = false;
           for (const auto &[id2, x] : before.edges) {
-            const std::set<PersistentId> have(x.faces.begin(), x.faces.end());
-            found = found || (number == numbers.at(id2) && have == std::set<PersistentId>{follows.at(f[side]), beside});
+            if (std::set<PersistentId>(x.faces.begin(), x.faces.end()) == want) {
+              any = true;
+              found = found || number == numbers.at(id2);
+            }
           }
-          corners++;
-          UT_CHECK(found);
+          (patch ? patches : corners)++;
+          UT_CHECK(found || (patch && !any && number == 5));
         }
       }
     });
@@ -456,7 +503,7 @@ template <geom::CoordType C> void test_edges()
   if (odd != 0) {
     fprintf(stderr, "  %d edges have the wrong mark\n", odd);
   }
-  UT_CHECK(odd == 0 && marked > 60 && plain > 60 && corners > 10);
+  UT_CHECK(odd == 0 && marked > 60 && plain > 60 && corners > 10 && patches > 10);
 }
 
 template <geom::CoordType C> void test_refusals()
@@ -529,7 +576,7 @@ template <geom::CoordType C> void test_refusals()
   in.edges = edges;
   in.corner_materials = corners;
   const auto r = run_input(b, in);
-  UT_CHECK(r.refusal == ChamferRefusal::None && r.corners[0].end_face == ident::kNoId && p.get("mat", r.chamfers[0].face) == 0);
+  UT_CHECK(r.refusal == ChamferRefusal::None && r.corners[0].closing.size() == 0 && p.get("mat", r.chamfers[0].face) == 0);
 }
 
 } // namespace
@@ -538,6 +585,7 @@ int main()
 {
   const auto all = []<typename C>(C) {
     test_material<C>();
+    test_patch<C>();
     test_end_materials<C>(std::is_same_v<C, double> ? 300 : 150);
     test_edges<C>();
     test_refusals<C>();

@@ -364,6 +364,140 @@ void test_nearly()
   UT_CHECK(solve(lower, Style::Square, 0, 1e-5, 1e-3) == Counts(4, 2));
 }
 
+/* True if a triangle of the patch lies on a neighbour, or on a corner of the patch that isn't its own, except for one step. */
+bool lies_on_another(const CornerWay &way)
+{
+  using chamfer_surface::V3;
+  const auto at = [&](uint32_t p) { return V3{way.points[p].at[0], way.points[p].at[1], way.points[p].at[2]}; };
+  const auto from = [](const V3 &a, const V3 &b) { return V3{b[0] - a[0], b[1] - a[1], b[2] - a[2]}; };
+  const auto times = [](const V3 &a, const V3 &b) {
+    return V3{a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]};
+  };
+  const auto along = [](const V3 &a, const V3 &b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; };
+  const auto size = [&](const V3 &a) { return std::sqrt(along(a, a)); };
+  for (const CornerWay::PatchFace &f : way.patch) {
+    if (f.outline.size() != 3) {
+      continue;
+    }
+    const V3 n = times(from(at(f.outline[0]), at(f.outline[1])), from(at(f.outline[0]), at(f.outline[2])));
+    for (uint32_t p = 0; p < way.points.size(); p++) {
+      if (std::find(f.outline.begin(), f.outline.end(), p) != f.outline.end()) {
+        continue;
+      }
+      bool inside = std::fabs(along(n, from(at(f.outline[0]), at(p)))) <= size(n);
+      for (int i = 0; i < 3 && inside; i++) {
+        const V3 a = at(f.outline[i]), side = from(a, at(f.outline[(i + 1) % 3]));
+        inside = along(times(n, side), from(a, at(p))) >= -size(n) * size(side);
+      }
+      if (inside) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+/* Corners on the lattice where several contact lines and edges lie in one line or plane. A triangle there can lie on a
+ * corner of the patch or on another face. Rounding would make them cross. */
+void test_on_each_other()
+{
+  std::mt19937 rng(45);
+  const I3 x{1, 0, 0}, y{0, 1, 0}, z{0, 0, 1};
+  int several = 0;
+  for (int round = 0; round < 400; round++) {
+    ex::Corner box = corner({z, y, x}, {ex::neg(x), ex::neg(z), ex::neg(y)}, {1, 1, 1});
+    for (size_t i = 0; i < 3; i++) {
+      for (int side = 0; side < 2; side++) {
+        box.foot[i][side] = whole(rng, 100, 400) << 16;
+      }
+    }
+    ChamferCorner in = input_of(box, 1);
+    in.grid = 1;
+    const CornerStyleSolution s = ops::solve_corner_style(in, Style::Square);
+    several += s.way.patch.size() > 2;
+    if (!s.fits() || lies_on_another(s.way)) {
+      show(s);
+      UT_CHECK(false);
+    }
+  }
+  UT_CHECK(several > 100);
+
+  /* Found by the sweep of whole bodies. In the first one a triangle would lie on a face, and in the second one on another
+   * triangle. In the third one there is a strip narrower than a step, but joining more points would lose the triangle. */
+  struct Case {
+    std::string_view line;
+    int points, faces;
+  };
+  const Case cases[] = {
+    {"ubertopo chamfer corner refused: flat:patch-crosses vertex 687f1fe9ed8835cfcbd76ce33b7f63c2 material behind step 0 "
+     "grid 1 flat 1e-09 faces 3 | 0e93209c5fd105747efb9c257f67387d -0.6014566019726069 0.20950036244527187 "
+     "0.7709471798241854 | 7832cbe0e66a5f3fe7eb245547a06dc6 0.1751209788995483 -0.9703826936114778 "
+     "0.16640333737217136 | 6f9914cec2659dc22fe2bf5c002dc04b 0.6930948992903909 0.7114322594012621 "
+     "0.11611890828309697 edges 3 | e355ae3b919d1e51a4d60c8344ce8810 -0.5326853639396741 0.6140189350040169 "
+     "-0.5824320136299082 selected 1763.7596807003022 1763.7596807003022 | 32f29d5210a9406592ac4ae367db5c82 "
+     "-0.796026009567198 -0.23901195236955522 -0.5560718287388929 selected 1763.7596807003022 1763.7596807003022 | "
+     "0d2b7f34653b79e1e595abafb31ab226 0.27659601763407443 -0.11371800679365779 -0.9542341735443393 kept",
+     2, 0},
+    {"ubertopo chamfer corner refused: flat:patch-crosses vertex 1b70080d695d2286257032832a253ff8 material behind step 0 "
+     "grid 1 flat 1e-09 faces 4 | 2fd1d870ddfb1ac8698d5717b8b7b703 0.8498952725720271 -0.04769961062025357 "
+     "-0.5247883123759483 | a15cce281b3a31e6e740831c080f2a1c -0.5749978841815047 -0.7791399817140227 "
+     "0.2496363797235198 | 7832cbe0e66a5f3fe7eb245547a06dc6 -0.8856476181930757 -0.4593809267395705 "
+     "-0.06780457607584761 | 336698b6e66278b682fae96406798632 -0.5291678254952292 0.0241272773005615 "
+     "-0.8481740900019951 edges 4 | 24035d6bc296a6ef073d29a66c6f38e7 0.05312017315314164 0.998576898421461 "
+     "-0.004735519312101774 selected 1224.01102643013 1224.01102643013 | bbf6292a746704042c00fab9f38df2c8 "
+     "0.5176995430212059 -0.11021941632401383 0.8484331814708972 kept | 0d2b7f34653b79e1e595abafb31ab226 "
+     "-0.3182171569401044 0.49407400682805674 0.8090912907736842 selected 1224.01102643013 1224.01102643013 | "
+     "ae94ed2f6050cc3746c1191e7cd2e03f -0.4564840248176576 0.8345228972900505 0.30853503688380723 kept",
+     3, 1},
+    {"ubertopo chamfer corner refused: flat:patch-crosses vertex cd7de8a172824519f933bf5a2d564cf5 material behind step 0 "
+     "grid 1 flat 1e-09 faces 3 | 6f9914cec2659dc22fe2bf5c002dc04b -0.9284766908852593 0.3713906763541037 0 | "
+     "a15cce281b3a31e6e740831c080f2a1c 0 0 1 | 7832cbe0e66a5f3fe7eb245547a06dc6 0.7808688094430304 "
+     "0.6246950475544243 0 edges 3 | b4aee43420f01b762e3e9adea66d41a8 0 0 -1 selected 128 128 | "
+     "bbf6292a746704042c00fab9f38df2c8 -0.3713906763541037 -0.9284766908852593 0 selected 112 112 | "
+     "2857c9e07a0917d40c34e7cfd0181848 0.6246950475544243 -0.7808688094430304 0 kept",
+     3, 1},
+  };
+  for (const Case &c : cases) {
+    ChamferCorner in;
+    ops::CornerPatchStyle style;
+    CornerMisfit why;
+    UT_CHECK(ops::read_corner(c.line, in, style, why));
+    const CornerStyleSolution s = ops::solve_corner_style(in, style);
+    if (!s.fits() || int(s.way.points.size()) != c.points || int(s.way.patch.size()) != c.faces) {
+      show(s);
+      UT_CHECK(false);
+    }
+  }
+}
+
+/* Edges in one line, so that the shortest diagonal of a part of the patch gives a triangle that lies on the next one. The
+ * patch then has the shortest diagonals of those that aren't folded. */
+void test_folded()
+{
+  ex::Corner one = corner({{4, -1, -1}, {-4, 1, 1}, {-5, 11, -4}, {5, -11, 4}},
+                          {{-1, -5, 1}, {-5, -7, -13}, {-1, 1, 4}, {5, 7, 13}}, {1, 1, 1, 1});
+  one.foot = {{12319, 55093}, {40718, 10497}, {6129, 31271}, {23277, 7406}};
+  UT_CHECK(same_style(one, 1, Style::Flat, "folded"));
+  ex::Corner two = corner({{3, -5, -8}, {-3, 5, 8}, {-1, 4, -9}, {1, -4, 9}},
+                          {{-5, 13, -10}, {-11, -5, -1}, {6, -3, -2}, {11, 5, 1}}, {0, 1, 0, 1});
+  two.foot = {{8736, 6178}, {6178, 8736}, {8736, 15132}, {15132, 8736}};
+  UT_CHECK(same_style(two, 1, Style::Square, "folded"));
+}
+
+/* The operator can ask for triangles where the patch would be one flat face. */
+void test_triangles()
+{
+  const I3 x{1, 0, 0}, y{0, 1, 0}, z{0, 0, 1};
+  const ChamferCorner slab = input_of(corner({z, y, x}, {ex::neg(x), z, ex::neg(y)}, {1, 1, 1}), 1);
+  const CornerStyleSolution one = ops::solve_corner_style(slab, Style::Square), two = ops::solve_corner_style(slab, Style::Square, true);
+  UT_CHECK(one.fits() && one.way.points.size() == 4 && one.way.patch.size() == 1);
+  UT_CHECK(two.fits() && two.way.points.size() == 4 && two.way.patch.size() == 2);
+  for (const CornerWay::PatchFace &f : two.way.patch) {
+    UT_CHECK(f.outline.size() == 3);
+  }
+  UT_CHECK(ops::solve_corner_style(slab, Style::Flat, true).way.patch.size() == 1);
+}
+
 void test_refusals()
 {
   int lines = 0;
@@ -490,6 +624,9 @@ int main()
   test_tent();
   test_misfits();
   test_nearly();
+  test_on_each_other();
+  test_folded();
+  test_triangles();
   test_refusals();
   test_material();
   return ut_test_end();

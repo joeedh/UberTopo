@@ -420,7 +420,8 @@ private:
     return ex::World::one_fan_each(outlines, is_finite) ? ops::CornerMisfit::None : ops::CornerMisfit::NoFan;
   }
 
-  /* All divisions into triangles that don't cross a face. The shortest one must not cross itself. */
+  /* All divisions into triangles that don't cross a face, and of which no two with a common side lie on each other. The
+   * shortest one must not cross itself. */
   bool divide()
   {
     const int m = int(patch.size());
@@ -447,6 +448,10 @@ private:
       }
       return it->second;
     };
+    const auto folded = [&](const ex::WideFace &f, const ex::WideFace &g) {
+      const auto common = std::count_if(f.at.begin(), f.at.end(), [&](int p) { return std::find(g.at.begin(), g.at.end(), p) != g.at.end(); });
+      return common == 2 && ex::parallel(f.plane, g.plane) && w.cross_each_other(f, g);
+    };
     double best = HUGE_VAL;
     std::vector<ex::WideFace> now, chosen;
     std::vector<std::array<int, 2>> todo{{0, m - 1}};
@@ -466,7 +471,7 @@ private:
       }
       for (int c = a + 1; c < b; c++) {
         const std::optional<ex::WideFace> &f = triangle(a, c, b);
-        if (!f) {
+        if (!f || std::any_of(now.begin(), now.end(), [&](const ex::WideFace &g) { return folded(*f, g); })) {
           continue;
         }
         now.push_back(*f);

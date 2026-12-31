@@ -139,7 +139,7 @@ public:
   {
     return int(corners_.size());
   }
-  CornerMisfit fill(CornerPatchStyle style, Vector<Region> &out);
+  CornerMisfit fill(CornerPatchStyle style, bool triangles, Vector<Region> &out);
 
 private:
   const Ring &ring_;
@@ -151,14 +151,17 @@ private:
 
   /** A diagonal, as the ranks of its two ends, the smaller one first. */
   using Diagonal = std::array<int, 2>;
-  /** The triangles between corner a and a later corner b that are the best so far, without the side a-b. */
+  /** The best triangles between corner a and a later corner b for one choice of the triangle at the side a-b. The side itself
+   * doesn't count. */
   struct Part {
-    bool known = false;
     int64_t length = 0;
     /** Sorted. They decide if lengths are equal. */
     Vector<Diagonal> diagonals;
-    /** The third corner of the triangle at a-b. */
+    /** The triangle at a-b and its third corner. */
+    Region triangle;
     int middle = -1;
+    /** Which of the parts from a to `middle` and from there to b it goes with. */
+    std::array<int, 2> beyond = {0, 0};
 
     friend bool operator<(const Part &a, const Part &b)
     {
@@ -170,8 +173,10 @@ private:
 
   /** A face with these corners, in the plane that fits them best. @p off is how far they are from it. */
   Region face(const Vector<int> &at, double &off) const;
-  /** False if a face isn't simple, or touches a face or a chamfer. */
+  /** False if a face isn't simple, or touches a face, a chamfer or a corner that isn't its own. */
   bool usable(const Region &r) const;
+  bool covers_corner(const Region &r, const Outline &o) const;
+  bool folded(const Outline &o, const Outline &f) const;
   Vector<int> ranks() const;
   bool divide(CornerPatchStyle style, Vector<Region> &out) const;
 };
@@ -224,14 +229,68 @@ Region Patch::face(const Vector<int> &at, double &off) const
   return r;
 }
 
+/** True if two faces with a common side lie on each other, or are no farther apart there than rounding moves them. To
+ * Outline::meets() they only share the side. */
+bool Patch::folded(const Outline &o, const Outline &f) const
+{
+  const double close = std::max(ring_.merge, ring_.grid);
+  /* across the side into the face, as long as the face is wide there, but at most 1 */
+  const auto across = [&](const Outline &face, const Side &s) {
+    const V3 along = points_.at[s.b] - points_.at[s.a];
+    const V3 in = (1 / length(along)) * cross(face.plane().n, along);
+    double wide = 0;
+    for (const Side &t : face.sides()) {
+      wide = std::max(wide, t.ray >= 0 ? 1 : dot(in, points_.at[t.a] - points_.at[s.a]));
+    }
+    return std::min(wide, 1.0) * in;
+  };
+  for (const Side &s : o.sides()) {
+    for (const Side &t : f.sides()) {
+      if (s.ray < 0 && s.same_edge(t)) {
+        const V3 a = across(o, s), b = across(f, t);
+        if (dot(a, b) > 0 && length(cross(a, b)) <= close * std::max(length(a), length(b))) {
+          return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+
+/** True if @p o, made from @p r, lies on a corner of the patch that isn't one of its own, or one of its sides runs over a
+ * corner. That happens because several rays can lie in one line or plane. The faces around that corner would then lie on @p o.
+ * Rounding hides that from Outline::meets(), so the corner has to be farther away than rounding moves it. */
+bool Patch::covers_corner(const Region &r, const Outline &o) const
+{
+  const double close = std::max(ring_.merge, ring_.grid);
+  const auto &own = r.chains[0].pts;
+  for (const int p : corners_) {
+    if (std::fabs(o.plane().height(points_.at[p])) > close) {
+      continue;
+    }
+    const V2 at = o.plane().flat(points_.at[p]);
+    const bool mine = std::find(own.begin(), own.end(), p) != own.end();
+    if (!mine && o.where(at) != 0) {
+      return true;
+    }
+    for (const Side &s : o.sides()) {
+      /* a triangle's own corner is near the side across from it only if it is narrow, which simple() decides about */
+      if (!s.has(p) && !(mine && own.size() == 3) && distance(at, s) <= close) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 bool Patch::usable(const Region &r) const
 {
   const Outline o(ring_, points_, r);
-  if (!o.simple()) {
+  if (!o.simple() || covers_corner(r, o)) {
     return false;
   }
   for (const Outline &f : faces_) {
-    if (o.meets(f)) {
+    if (o.meets(f) || folded(o, f)) {
       return false;
     }
   }
@@ -282,77 +341,78 @@ bool Patch::divide(CornerPatchStyle style, Vector<Region> &out) const
   const auto place = [&](int corner) { return (1.0 / many[corners_[corner]]) * places[corners_[corner]]; };
   const Vector<int> rank = ranks();
 
-  Vector<Part> parts;
+  /* All choices for the triangle at a side are kept, the best first: the best one may lie on the triangle on the other side. */
+  Vector<Vector<Part>> parts;
   parts.resize(size_t(m) * size_t(m));
-  const auto part = [&](int a, int b) -> Part & { return parts[a * m + b]; };
+  const auto part = [&](int a, int b) -> Vector<Part> & { return parts[a * m + b]; };
   for (int a = 0; a + 1 < m; a++) {
-    part(a, a + 1).known = true;
+    part(a, a + 1).append(Part());
   }
-  const auto triangle = [&](int a, int b, int c, double &off) {
-    Vector<int> at;
-    for (const int i : {a, b, c}) {
-      at.append(corners_[i]);
-    }
-    return face(at, off);
-  };
   for (int width = 2; width < m; width++) {
     for (int a = 0; a + width < m; a++) {
       const int b = a + width;
-      Vector<Part> tries;
       for (int c = a + 1; c < b; c++) {
-        if (!part(a, c).known || !part(c, b).known) {
+        if (part(a, c).isEmpty() || part(c, b).isEmpty()) {
           continue;
         }
+        Vector<int> at;
+        for (const int i : {a, c, b}) {
+          at.append(corners_[i]);
+        }
+        double off;
         Part p;
-        p.known = true;
         p.middle = c;
-        for (const auto &[from, to] : {std::pair(a, c), std::pair(c, b)}) {
-          const Part &q = part(from, to);
-          p.length += q.length;
-          for (const Diagonal &d : q.diagonals) {
-            p.diagonals.append(d);
-          }
+        p.triangle = face(at, off);
+        bool good = off < std::numeric_limits<double>::infinity() && usable(p.triangle);
+        for (int s = 0; s < 2 && good; s++) {
+          const int from = s ? c : a, to = s ? b : c;
+          const Vector<Part> &tries = part(from, to);
+          int &q = p.beyond[s];
           if (to - from > 1) {
+            const Outline o(ring_, points_, p.triangle);
+            while (q < int(tries.size()) && folded(o, Outline(ring_, points_, tries[q].triangle))) {
+              q++;
+            }
+            good = q < int(tries.size());
             const int x = rank[corners_[from]], y = rank[corners_[to]];
             p.length += std::llround(length(place(from) - place(to)) / kLengthStep);
             p.diagonals.append({std::min(x, y), std::max(x, y)});
           }
+          if (good) {
+            p.length += tries[q].length;
+            for (const Diagonal &d : tries[q].diagonals) {
+              p.diagonals.append(d);
+            }
+          }
         }
-        std::sort(p.diagonals.data(), p.diagonals.data() + p.diagonals.size());
-        tries.append(std::move(p));
-      }
-      std::sort(tries.data(), tries.data() + tries.size());
-      for (Part &p : tries) {
-        double off;
-        const Region r = triangle(a, p.middle, b, off);
-        if (off < std::numeric_limits<double>::infinity() && usable(r)) {
-          part(a, b) = std::move(p);
-          break;
+        if (good) {
+          std::sort(p.diagonals.data(), p.diagonals.data() + p.diagonals.size());
+          part(a, b).append(std::move(p));
         }
       }
+      std::sort(part(a, b).data(), part(a, b).data() + part(a, b).size());
     }
   }
-  if (!part(0, m - 1).known) {
+  if (part(0, m - 1).isEmpty()) {
     return false;
   }
-  Vector<std::array<int, 2>> todo;
-  todo.append({0, m - 1});
+  Vector<std::array<int, 3>> todo;
+  todo.append({0, m - 1, 0});
   while (!todo.isEmpty()) {
-    const auto [a, b] = todo.last();
+    const auto [a, b, q] = todo.last();
     todo.resize(todo.size() - 1);
     if (b - a < 2) {
       continue;
     }
-    const int c = part(a, b).middle;
-    double off;
-    out.append(triangle(a, c, b, off));
-    todo.append({c, b});
-    todo.append({a, c});
+    const Part &p = part(a, b)[q];
+    out.append(p.triangle);
+    todo.append({p.middle, b, p.beyond[1]});
+    todo.append({a, p.middle, p.beyond[0]});
   }
   return true;
 }
 
-CornerMisfit Patch::fill(CornerPatchStyle style, Vector<Region> &out)
+CornerMisfit Patch::fill(CornerPatchStyle style, bool triangles, Vector<Region> &out)
 {
   for (int i = 0; i < size(); i++) {
     for (int j = 0; j < i; j++) {
@@ -364,7 +424,7 @@ CornerMisfit Patch::fill(CornerPatchStyle style, Vector<Region> &out)
   double off;
   const Region whole = face(corners_, off);
   /* on a lattice, points that will be joined can still be far from one plane */
-  if (off <= (ring_.grid > 0 ? 1e-9 : ring_.merge)) {
+  if (off <= (ring_.grid > 0 ? 1e-9 : ring_.merge) && (!triangles || size() == 3)) {
     if (!usable(whole)) {
       return CornerMisfit::PatchCrosses;
     }
@@ -412,8 +472,80 @@ void name_rays(const ChamferCorner &corner, const Ring &ring, const Vector<int> 
   }
 }
 
+/** Divides triangles that have more points on their sides, so that none has. @p more has the patch as it was without those
+ * points. A new piece is a new face of the patch in the plane of the old one. */
+void divide_triangles(const Vector<Piece> &more, Vector<Piece> &pieces, CornerWay &way)
+{
+  const int count = int(pieces.size());
+  for (int p = 0; p < count; p++) {
+    if (!pieces[p].name.is_patch()) {
+      continue;
+    }
+    const uint32_t number = pieces[p].name.number;
+    Vector<int> corners;
+    for (const int q : more[number].chain.pts) {
+      corners.append(q);
+    }
+    /* each has three corners and the points on its sides */
+    struct Part {
+      Vector<int> pts, corners;
+    };
+    Vector<Part> todo;
+    todo.append({{}, corners});
+    for (const int q : pieces[p].chain.pts) {
+      todo[0].pts.append(q);
+    }
+    bool first = true;
+    while (!todo.isEmpty()) {
+      const Part part = todo.last();
+      todo.resize(todo.size() - 1);
+      const int m = int(part.pts.size());
+      const auto corner = [&](int i) {
+        return std::find(part.corners.begin(), part.corners.end(), part.pts[i % m]) != part.corners.end();
+      };
+      int from = 0;
+      while (from < m && corner(from)) {
+        from++;
+      }
+      if (from == m) {
+        Piece made = pieces[p];
+        made.chain.pts.resize(0);
+        for (const int q : part.pts) {
+          made.chain.pts.append(q);
+        }
+        if (first) {
+          pieces[p] = made;
+          first = false;
+          continue;
+        }
+        made.name.number = uint32_t(way.patch.size());
+        const CornerWay::PatchFace same_plane = way.patch[number];
+        way.patch.append(same_plane);
+        pieces.append(made);
+        continue;
+      }
+      /* from a point on a side to the corner across from it, which is the second corner after the point */
+      int to = from;
+      for (int passed = 0; passed < 2;) {
+        passed += corner(++to);
+      }
+      for (const auto &[a, b] : {std::pair(to, from + m), std::pair(from, to)}) {
+        Part half;
+        for (int i = a; i <= b; i++) {
+          half.pts.append(part.pts[i % m]);
+          if (i == a || i == b || corner(i)) {
+            half.corners.append(part.pts[i % m]);
+          }
+        }
+        todo.append(half);
+      }
+    }
+  }
+}
+
 /** Finds the ends of the rays, checks what they give, and fills the patch. */
-CornerMisfit solve_ends(const ChamferCorner &corner, const Ring &ring, CornerPatchStyle style, CornerWay &way)
+CornerMisfit solve_ends(const ChamferCorner &corner, const Ring &ring, CornerPatchStyle style, bool triangles,
+                        CornerWay &way)
 {
   const int n = ring.size();
   Points points;
@@ -453,7 +585,7 @@ CornerMisfit solve_ends(const ChamferCorner &corner, const Ring &ring, CornerPat
   Patch patch(ring, points, ends, outlines);
   Vector<Region> filled;
   if (patch.size() > 2) {
-    const CornerMisfit misfit = patch.fill(style, filled);
+    const CornerMisfit misfit = patch.fill(style, triangles, filled);
     if (misfit != CornerMisfit::None) {
       return misfit;
     }
@@ -480,9 +612,13 @@ CornerMisfit solve_ends(const ChamferCorner &corner, const Ring &ring, CornerPat
   }
   /* false only if neighbouring faces in one plane can't be divided, which would be a mistake here */
   Vector<int> numbers;
-  if (!divide_groups(ring, points, regions, more, pieces) ||
-      !write_pieces(corner, ring, points, pieces, way, &numbers))
-  {
+  if (!divide_groups(ring, points, regions, more, pieces)) {
+    return CornerMisfit::FaceNotSimple;
+  }
+  if (triangles) {
+    divide_triangles(more, pieces, way);
+  }
+  if (!write_pieces(corner, ring, points, pieces, way, &numbers)) {
     return CornerMisfit::FaceNotSimple;
   }
   name_rays(corner, ring, ends, numbers, way);
@@ -508,7 +644,7 @@ const char *corner_misfit_name(CornerMisfit misfit)
   return "unknown";
 }
 
-CornerStyleSolution solve_corner_style(const ChamferCorner &corner, CornerPatchStyle style)
+CornerStyleSolution solve_corner_style(const ChamferCorner &corner, CornerPatchStyle style, bool triangles)
 {
   CornerStyleSolution out;
   const auto refuse = [&](CornerCode code, ident::PersistentId id, std::string message) {
@@ -532,10 +668,28 @@ CornerStyleSolution solve_corner_style(const ChamferCorner &corner, CornerPatchS
   if (!faces_apart(ring)) {
     return refuse(CornerCode::FacesCross, corner.vertex, "the faces at the vertex cross or touch each other");
   }
-  out.misfit = solve_ends(corner, ring, style, out.way);
-  if (out.misfit != CornerMisfit::None) {
+  const auto solve = [&](const Ring &with) {
     out.way = CornerWay();
+    const CornerMisfit misfit = solve_ends(corner, with, style, triangles, out.way);
+    if (misfit != CornerMisfit::None) {
+      out.way = CornerWay();
+    }
+    return misfit;
+  };
+  out.misfit = solve(ring);
+  if (out.misfit == CornerMisfit::None) {
+    return out;
   }
+  /* A narrow strip is better than another style. If points close to each other are the reason, all of them become one, as in
+   * find_convex(). */
+  ring.rounding = 0;
+  Ring wide = ring;
+  bool fits = solve(ring) == CornerMisfit::None;
+  for (const double steps : {2.0, 4.0, 8.0, 16.0}) {
+    wide.merge = steps * std::max(ring.merge, ring.grid);
+    fits = fits || (ring.grid > 0 && wide.merge <= kMostMerge && solve(wide) == CornerMisfit::None);
+  }
+  out.misfit = fits ? CornerMisfit::None : out.misfit;
   return out;
 }
 

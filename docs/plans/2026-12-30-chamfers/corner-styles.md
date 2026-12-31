@@ -1,6 +1,6 @@
 # Chamfers: the styles of a corner
 
-Part of [the plan for chamfers](../2026-12-30-chamfers.md), first part of its stage 3. Status: **step 1 is built** ([as built](#step-1-as-built)), steps 2 to 4 are open. A prototype has tested the rules, an agent
+Part of [the plan for chamfers](../2026-12-30-chamfers.md), first part of its stage 3. Status: **steps 1 and 2 are built** ([as built](corner-styles-as-built.md)), steps 3 and 4 are open. A prototype has tested the rules, an agent
 with fresh context has reviewed the plan, and its findings are worked in. [The measurements and the review](corner-styles-evidence.md) have a file of their own.
 
 - **[measured]** marks what the prototype showed. **[assumed]** marks what nobody has tried.
@@ -95,6 +95,8 @@ The corner is checked like a way of the `point` style, in this order:
 3. There is a patch that is simple and touches the others only at its border.
 4. The faces around each new vertex form one fan.
 
+Step 2 made the third check stricter about rounding, and lets the solver try again with other tolerances ([as built](corner-styles-as-built.md#changes-to-the-solver)).
+
 If one of these fails, the corner uses `point`, and the result says why. If `point` has no way either, the chamfer is refused as now.
 
 ### Where the rules define nothing
@@ -124,7 +126,7 @@ the table says otherwise. All rows are [measured].
 
 ### In the solver
 
-- **`solve_corner_style(corner, style)`** in new files `corner_style.h` and `.cc` in `ops/chamfer/`. It uses `make_ring`, `Outline` and `one_fan_each`, and returns the points, the outlines
+- **`solve_corner_style(corner, style, triangles)`** in new files `corner_style.h` and `.cc` in `ops/chamfer/`. It uses `make_ring`, `Outline` and `one_fan_each`, and returns the points, the outlines
   and the patch in the form of a `CornerWay`, with a list of patch faces.
 - **`solve_corner_style` must also check the original faces** (`faces_apart`). Today only `solve_corner` does that, and it gives the refusal `FacesCross`.
 - **`solve_corner` stays as it is.** The operator calls it only for corners that use `point`, so `automatic` doesn't pay for both.
@@ -133,7 +135,7 @@ the table says otherwise. All rows are [measured].
 
 ### Dividing the patch
 
-- **First the best division,** found by the usual dynamic programming over the polygon. Triangles that cross a face or a chamfer are left out from the start. Its time grows with the third
+- **First the best division,** found by the usual dynamic programming over the polygon. Triangles that cross a face or a chamfer are left out from the start, and (since step 2) so are neighbours that lie on each other. Its time grows with the third
   power of the number of points.
 - **If two triangles of the result cross each other,** the style doesn't fit (`PatchCrosses`). This happened at 2 of 16,484 patches, both with `square` [measured], so there is no further search.
 - **A patch has at most** as many points as there are rays: with all k edges chamfered, k for `flat` and 2k for `square`.
@@ -149,7 +151,7 @@ the table says otherwise. All rows are [measured].
   a corner.
 - **File sizes:** `chamfer_plan.cc` has about 3.6 KB left under 40 KB. Split it first.
 - **Existing data that assume one end face per corner,** and need a change:
-  - `CornerWay::end`, `end_plane` and `join_points` handle one end face, and `followed()` recognises it by its plane. Patch faces get a `CornerPlane` kind of their own, with a number.
+  - (Changed in step 2.) `CornerWay::end`, `end_plane` and `join_points` handle one end face, and `followed()` recognises it by its plane. Patch faces get a `CornerPlane` kind of their own, with a number.
   - `make_verts` takes exact coordinates and IDs from `CornerWay::Point::planes`, and relies on no two points having the same planes. `Point` also gets the list of rays that end there. Joining points joins both lists.
 
 ### API
@@ -221,44 +223,7 @@ All of this is [assumed]. It extends the rules of [stage 2](stage-2.md).
 
 The other parts of stage 3 (open sheets, edges in one line, several fans) come afterwards and must name what they do with each style.
 
-## Step 1, as built
-
-- **Files:** `corner_style.{h,cc}` has `solve_corner_style`. `corner_way.{h,cc}` has what it shares with `solve_corner`, which gives the same results as before.
-- **Data for step 2:** `CornerWay::patch` has the patch faces, `CornerPlaneKind::Patch` with a number names their planes, and `CornerWay::Point::rays` lists the rays that end at a point.
-- **Two selected edges are the least.** With fewer, the solver refuses with `BadInput`, so the operator has to use `solve_corner` there.
-- **A style that doesn't fit** is no refusal. `misfit` says why, and nothing is logged.
-- **"Decided for all faces at once" in rule 2 changes nothing.** An edge that ends behind the vertex has a selected edge beside it, so at most one of its faces lies between
-  two kept edges. The code goes through the faces one by one.
-
-### What the measurements confirm
-
-- **The faded limit passes the exact check.** About 21,600 random corners in both styles, 2,400 of them with a nearly straight edge, gave no difference between the solver and a second
-  version of the rules in the tests. In 257 results where one of four selected edges was nearly straight, the two lines of a face ended at different points.
-- **The fade removes jumps.** At four edges, one of them nearly straight, a sweep of one distance has 0.35 to 0.43 jumps on average if all edges are selected, and 0.92 to 0.96 with a hard limit.
-  With some edges selected it is 0.23 to 0.25 instead of 0.50 to 0.57.
-- **Factor 1 in rule 4 is good enough for the share that fits and for jumps.** Factor 3 fits at almost the same share of corners. The largest difference was at five edges that can't be seen from one side: 464 of 800 with factor 1, 488 with factor 3.
-  Factor 3 has slightly fewer jumps at corners with some edges kept: 0.13 to 0.23 instead of 0.16 to 0.26 at five edges.
-- **Corners with three edges** always fit and never jump in the random sweeps. Cube corners with more edges have 0.1 jumps in a sweep.
-- **`flat` adds no material** at 300 corners with three edges whose selected edges are all convex, and removes none where they are all concave.
-- **With four edges and some kept, it happens more often than the 5% above.** That number fits corners that can be seen from one side: 43 of 600 with `flat` and 38 of 600 with `square`.
-  At random corners of any shape it was 124 and 151 of 600, by at most half the largest distance. With all four edges selected, and with `point`, it never happened.
-- **`PatchCrosses` is rare but real:** 13 of 39,710 results. In each of them a division exists, but the shortest one crosses itself.
-- **`NoFan` never happened.** The check stays as a safeguard.
-
-Share of corners that fit, in the long form of `test_ops_chamfer_style_random`:
-
-| Corner | Selected | `flat` | `square` |
-|---|---|---|---|
-| 3 edges, and cubes | all or some | 100% | 100% |
-| 4 edges, mixed | all | 99.9% | 99.8% |
-| 4 edges, mixed | some | 97.4% | 99.1% |
-| 4 edges, seen from one side, mixed | some | 93.4% | 99.0% |
-| 5 edges, mixed | some | 88.6% | 92.1% |
-| 5 edges, not seen from one side | some | 59.1% | 75.3% |
-| 6 edges, mixed | some | 85.5% | 88.0% |
-| 4 edges, one nearly straight | some | 95.5% | 97.4% |
-
-### Tests
+## Tests
 
 - **`test_ops_chamfer_style`:** the examples, symmetry, the tent, corners that don't fit, points that are almost in one place, refusals, material.
 - **`test_ops_chamfer_style_random`:** the exact check and the shares. **`test_ops_chamfer_style_jumps`:** the sweeps. Both have a long form.
@@ -312,9 +277,8 @@ Share of corners that fit, in the long form of `test_ops_chamfer_style_random`:
 
 ## Not tested
 
-- The API, the IDs, and values and materials of patches: they are only planned here.
+- Values of patches, and most of their materials: they are only planned here.
 - Open sheets, vertices with several fans, and edges in one line with a kept edge between faces in one plane.
-- `float` coordinates, except for the turned bodies in the pressure test.
 - More than six edges, except for the tent's top with eight.
-- Holes near a corner. Short edges were tried in the pressure test.
+- Holes near a corner.
 - What users think of the look. The owner saw pictures of the ideas, not of these rules at corners with four or more edges.

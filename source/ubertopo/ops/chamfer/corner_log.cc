@@ -106,6 +106,16 @@ const char *material_name(CornerMaterial m)
   return m == CornerMaterial::Behind ? "behind" : m == CornerMaterial::InFront ? "in-front" : "none";
 }
 
+std::string reason_of(CornerPatchStyle style, CornerMisfit why)
+{
+  return std::string(style == CornerPatchStyle::Flat ? "flat:" : "square:") + corner_misfit_name(why);
+}
+
+std::string write_line(const ChamferCorner &corner, std::string_view reason);
+/** Gives @p reason to the caller, who knows which there are. */
+bool read_line(std::string_view line, ChamferCorner &corner, std::string_view &reason);
+void log_line(const ChamferCorner &corner, std::string_view reason);
+
 } // namespace
 
 const char *corner_code_name(CornerCode code)
@@ -146,11 +156,66 @@ void set_corner_log(CornerLogFn fn)
   /* the old one is destroyed here, outside the lock */
 }
 
-std::string write_corner(const ChamferCorner &c, CornerCode code)
+std::string write_corner(const ChamferCorner &corner, CornerCode code)
+{
+  return write_line(corner, corner_code_name(code));
+}
+
+std::string write_corner(const ChamferCorner &corner, CornerPatchStyle style, CornerMisfit why)
+{
+  return write_line(corner, reason_of(style, why));
+}
+
+bool read_corner(std::string_view line, ChamferCorner &corner, CornerCode &code)
+{
+  std::string_view reason;
+  if (!read_line(line, corner, reason)) {
+    return false;
+  }
+  for (uint8_t i = 0; i <= uint8_t(CornerCode::TooManyPlanes); i++) {
+    if (reason == corner_code_name(CornerCode(i))) {
+      code = CornerCode(i);
+      return true;
+    }
+  }
+  return false;
+}
+
+bool read_corner(std::string_view line, ChamferCorner &corner, CornerPatchStyle &style, CornerMisfit &why)
+{
+  std::string_view reason;
+  if (!read_line(line, corner, reason)) {
+    return false;
+  }
+  for (const CornerPatchStyle s : {CornerPatchStyle::Flat, CornerPatchStyle::Square}) {
+    for (uint8_t i = 1; i <= uint8_t(CornerMisfit::NoFan); i++) {
+      if (reason == reason_of(s, CornerMisfit(i))) {
+        style = s;
+        why = CornerMisfit(i);
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+void log_corner(const ChamferCorner &corner, CornerCode code)
+{
+  log_line(corner, corner_code_name(code));
+}
+
+void log_corner(const ChamferCorner &corner, CornerPatchStyle style, CornerMisfit why)
+{
+  log_line(corner, reason_of(style, why));
+}
+
+namespace {
+
+std::string write_line(const ChamferCorner &c, std::string_view reason)
 {
   std::string out(kStart);
   out += ' ';
-  out += corner_code_name(code);
+  out += reason;
   out += " vertex";
   put(out, c.vertex);
   out += " material ";
@@ -188,7 +253,7 @@ std::string write_corner(const ChamferCorner &c, CornerCode code)
   return out;
 }
 
-bool read_corner(std::string_view line, ChamferCorner &c, CornerCode &code)
+bool read_line(std::string_view line, ChamferCorner &c, std::string_view &reason)
 {
   c = ChamferCorner();
   while (!line.empty() && (line.back() == '\n' || line.back() == '\r')) {
@@ -200,19 +265,12 @@ bool read_corner(std::string_view line, ChamferCorner &c, CornerCode &code)
     return false;
   }
   Words w{line.substr(start + kStart.size())};
-  const std::string_view reason = w.next();
-  bool known = false;
-  for (uint8_t i = 0; i <= uint8_t(CornerCode::TooManyPlanes); i++) {
-    if (reason == corner_code_name(CornerCode(i))) {
-      code = CornerCode(i);
-      known = true;
-    }
-  }
-  if (!known || !w.is("vertex") || !w.id(c.vertex) || !w.is("material")) {
+  reason = w.next();
+  if (!w.is("vertex") || !w.id(c.vertex) || !w.is("material")) {
     return false;
   }
   const std::string_view material = w.next();
-  known = false;
+  bool known = false;
   for (const CornerMaterial m : {CornerMaterial::Behind, CornerMaterial::InFront, CornerMaterial::None}) {
     if (material == material_name(m)) {
       c.material = m;
@@ -250,15 +308,14 @@ bool read_corner(std::string_view line, ChamferCorner &c, CornerCode &code)
   return w.next().empty();
 }
 
-void log_corner(const ChamferCorner &corner, CornerCode code)
+void log_line(const ChamferCorner &corner, std::string_view reason)
 {
   std::string line;
   if (corner.vertex == ident::kNoId) {
-    line = write_corner(corner, code);
+    line = write_line(corner, reason);
   }
   const PersistentId key =
-      ident::derive(ident::tag::OpDerived, std::string_view("chamfer log"), corner.vertex, uint32_t(code),
-                    std::string_view(line));
+      ident::derive(ident::tag::OpDerived, std::string_view("chamfer log"), corner.vertex, reason, std::string_view(line));
   std::shared_ptr<const CornerLogFn> fn;
   {
     Log &l = log();
@@ -270,7 +327,7 @@ void log_corner(const ChamferCorner &corner, CornerCode code)
     fn = l.fn;
   }
   if (line.empty()) {
-    line = write_corner(corner, code);
+    line = write_line(corner, reason);
   }
   if (fn) {
     (*fn)(line);
@@ -279,6 +336,8 @@ void log_corner(const ChamferCorner &corner, CornerCode code)
   line += '\n';
   std::fwrite(line.data(), 1, line.size(), stderr);
 }
+
+} // namespace
 
 void forget_logged_corners()
 {

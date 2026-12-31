@@ -157,6 +157,7 @@ moved there verbatim in W20 (2026-12-08). Add new UV entries there.
 - Equal chamfers on a pyramid are refused, but only on the lattice
 - A small chamfer doesn't fit, but a slightly larger one does
 - Two faces cross after a chamfer where opposite faces lie in one plane
+- Two triangles of a corner patch lie on each other, and the solver says they only touch
 
 ## [Topology, attributes and editing](debugging/topology.md)
 

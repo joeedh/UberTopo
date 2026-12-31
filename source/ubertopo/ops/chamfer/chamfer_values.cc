@@ -83,7 +83,9 @@ public:
       }
     }
     for (const PlanEnd &e : p_.ends) {
-      of_end(e);
+      if (!e.patch) {
+        of_end(e);
+      }
     }
     return std::move(out_);
   }

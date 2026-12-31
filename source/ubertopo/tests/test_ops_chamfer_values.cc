@@ -169,18 +169,18 @@ bool check_linear(const Shape &s, const BuildHow &how, const std::function<std::
     UT_CHECK(check_unfolded(c.face, c.follows, true) >= 2);
   }
   for (const auto &c : r.corners) {
-    if (!(c.end_face == ident::kNoId)) {
+    if (const auto end_face = chamfer_test::end_face(c); !(end_face.face == ident::kNoId)) {
       seen.ends++;
-      check_unfolded(c.end_face, c.end_follows, false);
+      check_unfolded(end_face.face, end_face.follows, false);
       /* It continues a chamfer that follows the same face. If the corner has another side, no chamfer may follow that one, but
        * where the end face and a chamfer touch it, the values agree. */
       bool joined = false;
       for (const auto &x : r.chamfers) {
-        const bool other = !(x.follows == c.end_follows);
+        const bool other = !(x.follows == end_face.follows);
         int same = 0, apart = 0;
         for (const auto &[key, value] : exact) {
-          if (key.first == c.end_face && exact.count({x.face, key.second})) {
-            const auto it = exact.find({other ? c.end_follows : x.face, key.second});
+          if (key.first == end_face.face && exact.count({x.face, key.second})) {
+            const auto it = exact.find({other ? end_face.follows : x.face, key.second});
             same += it != exact.end() && it->second == value;
             apart += it != exact.end() && it->second != value;
           }
@@ -188,7 +188,7 @@ bool check_linear(const Shape &s, const BuildHow &how, const std::function<std::
         joined = joined || (other ? end != From::Automatic && apart == 0 : same >= 2);
       }
       UT_CHECK(joined);
-      seen.other_side += end != From::Automatic && r.chamfers.size() == 1 && !(r.chamfers[0].follows == c.end_follows);
+      seen.other_side += end != From::Automatic && r.chamfers.size() == 1 && !(r.chamfers[0].follows == end_face.follows);
     }
     seen.inside++;
   }

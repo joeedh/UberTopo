@@ -372,7 +372,7 @@ Part of [the debugging guide](../debugging.md): predicates, determinism, certifi
 - **Cause:** three planes or more meet in one point there. The corner solver had two points 0.01 steps apart, on different sides of the boundary between
   two lattice cells, so it kept both. The planner then puts points exactly onto old edges, and both landed in the same place.
 - **Fix / technique:** decide which points are the same after the last change of their coordinates, not before
-  (`join_points` in `ops/chamfer/chamfer_plan.cc`).
+  (`join_points` in `ops/chamfer/corner_join.cc`).
 - **How to spot it:** a refusal for lack of room must not go away when the distances grow. The sweep in `test_ops_chamfer_sweep` checks that.
 
 ## Two faces cross after a chamfer where opposite faces lie in one plane
@@ -384,3 +384,14 @@ Part of [the debugging guide](../debugging.md): predicates, determinism, certifi
 - **Fix / technique:** prefer ways without strips that are narrower than a rounding step (`Outline::simple` in
   `ops/chamfer/corner_region.cc`), but don't forbid them. The edge of a thin wedge has such strips and no other way. A tolerance for arithmetic errors, here 1e-11, isn't enough if the result is rounded to a lattice.
 - **How to spot it:** print the new outlines with rounded coordinates, and look for three points in a row that nearly lie on one line and turn back.
+
+## Two triangles of a corner patch lie on each other, and the solver says they only touch
+
+- **Symptom:** `ops::chamfer` with the corner style `flat` or `square` refuses a body with `FaceIntersection`, although the corner solver found a patch
+  that fits. It happens where several contact lines lie in one plane.
+- **Cause:** two triangles with a common side were folded onto each other. Their planes differed by a rounding error, so the check for crossings
+  (`Outline::meets`) saw two faces that share a side and nothing else.
+- **Fix / technique:** compare the directions in which the two faces leave the common side. If they are the same within a rounding step, the faces
+  lie on each other (`Patch::folded` and `Patch::covers_corner` in `ops/chamfer/corner_style.cc`).
+- **How to spot it:** random corners almost never have two contact lines in one plane. Use cube corners with random whole distances
+  (`test_on_each_other` in `test_ops_chamfer_style`).

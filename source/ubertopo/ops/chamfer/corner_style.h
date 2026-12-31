@@ -63,7 +63,10 @@ struct CornerStyleSolution {
  *   diagonals of the patch that are equally long.
  * - Nothing is written to the log: a style that doesn't fit isn't a refusal.
  * - It can be called from several threads.
+ *
+ * @param triangles divides the patch into triangles also if it is flat, and gives none of them a fourth corner. This is for
+ *   coordinates whose rounding would bend a face with more corners.
  */
-CornerStyleSolution solve_corner_style(const ChamferCorner &corner, CornerPatchStyle style);
+CornerStyleSolution solve_corner_style(const ChamferCorner &corner, CornerPatchStyle style, bool triangles = false);
 
 } // namespace ubertopo::ops

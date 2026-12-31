@@ -1,14 +1,14 @@
 #pragma once
 
 /** \file
- * The log of corners that couldn't be chamfered. Each is one line with all that is needed to solve it again, so a
- * logged corner can become a test. */
+ * The log of corners that couldn't be chamfered, or not in the style that was wanted. Each is one line with all that is
+ * needed to solve it again, so a logged corner can become a test. */
 
 #include <functional>
 #include <string>
 #include <string_view>
 
-#include "ubertopo/ops/chamfer/corner.h"
+#include "ubertopo/ops/chamfer/corner_style.h"
 
 namespace ubertopo::ops {
 
@@ -28,6 +28,12 @@ bool read_corner(std::string_view line, ChamferCorner &corner, CornerCode &code)
 /** Writes a corner to the log, unless its vertex was logged before in this run for the same reason. Corners without a
  * vertex id are told apart by their line. solve_corner() calls this. */
 void log_corner(const ChamferCorner &corner, CornerCode code);
+
+/** The same three for a corner where a style doesn't fit. ops::chamfer() logs those. The reason in the line is the style
+ * and the misfit, for example "flat:faces-cross". */
+std::string write_corner(const ChamferCorner &corner, CornerPatchStyle style, CornerMisfit why);
+bool read_corner(std::string_view line, ChamferCorner &corner, CornerPatchStyle &style, CornerMisfit &why);
+void log_corner(const ChamferCorner &corner, CornerPatchStyle style, CornerMisfit why);
 
 /** Lets every corner be logged again. */
 void forget_logged_corners();

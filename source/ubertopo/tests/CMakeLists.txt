@@ -222,6 +222,7 @@ ut_test(test_ops_bands_bend.cc ops ubertopo_ops)
 ut_test_whole(test_ops_bands_long test_ops_bands --long) # its first 30 prisms are test_ops_bands's own
 ut_test(test_ops_chamfer_corner.cc ops ubertopo_ops)
 ut_test(test_ops_chamfer.cc ops ubertopo_ops)
+ut_test(test_ops_chamfer_corners.cc ops ubertopo_ops)
 ut_test(test_ops_chamfer_refuse.cc ops ubertopo_ops)
 ut_test(test_ops_chamfer_values.cc ops ubertopo_ops)
 ut_test(test_ops_chamfer_material.cc ops ubertopo_ops)
@@ -232,8 +233,11 @@ ut_test(test_ops_chamfer_style_random.cc ops ubertopo_ops)
 ut_test(test_ops_chamfer_style_jumps.cc ops ubertopo_ops)
 # 173 s in Release (2026-12-30). The short run is about a twentieth of it, with the same seeds.
 ut_test_whole(test_ops_chamfer_corner_long test_ops_chamfer_corner --long)
-# 200 s in Release (2026-12-30)
-ut_test_whole(test_ops_chamfer_sweep_long test_ops_chamfer_sweep --long)
+# 2 to 4 minutes each in Release (2026-12-30)
+ut_test_whole(test_ops_chamfer_sweep_point_long test_ops_chamfer_sweep --long --style point)
+ut_test_whole(test_ops_chamfer_sweep_automatic_long test_ops_chamfer_sweep --long --style automatic)
+ut_test_whole(test_ops_chamfer_sweep_flat_long test_ops_chamfer_sweep --long --style flat)
+ut_test_whole(test_ops_chamfer_sweep_square_long test_ops_chamfer_sweep --long --style square)
 # 127 s and 15 s in Release (2026-12-30)
 ut_test_whole(test_ops_chamfer_style_random_long test_ops_chamfer_style_random --long)
 ut_test_whole(test_ops_chamfer_style_jumps_long test_ops_chamfer_style_jumps --long)
@@ -547,8 +551,10 @@ set(ut_san_slow
   test_ops_chamfer_corner
   # 3.9 s and 2.2 s in Release, mostly the exact check; not yet measured under a sanitizer
   test_ops_chamfer_style_random test_ops_chamfer_style
-  # 8 s and 5 s in Release; 87 s and 50 s with gcc under ASan and UBSan without optimization, on a busy machine (2026-12-30)
+  # 6 s each in Release. Under ASan and UBSan with gcc, without optimization, 6 s are about a minute (2026-12-30)
   test_ops_chamfer test_ops_chamfer_sweep
+  # 4 s in Release; not yet measured under a sanitizer
+  test_ops_chamfer_corners
   # 4 s in Release, 45 s with gcc under ASan and UBSan without optimization (2026-12-30)
   test_ops_chamfer_material)
 set_property(TEST ${ut_san_slow} APPEND PROPERTY LABELS san_slow)

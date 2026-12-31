@@ -53,8 +53,40 @@ double apart(const Picture &a, const Picture &b)
   return worst;
 }
 
-/* True if it was chamfered. */
-bool compare(const char *what, const Shape &shape, const std::function<bool(uint32_t)> &chosen, double most, std::mt19937 &rng)
+/* All that lies outside of the plane through three points, near them. */
+Shape beyond(const D3 (&at)[3], const D3 &outside)
+{
+  const D3 middle = plus({0, 0, 0}, plus(plus(at[0], at[1]), at[2]), 1.0 / 3);
+  D3 tri[3];
+  for (int i = 0; i < 3; i++) {
+    tri[i] = plus(middle, sub(at[i], middle), 6);
+  }
+  D3 out = unit(cross(sub(tri[1], tri[0]), sub(tri[2], tri[0])));
+  if (dot(out, sub(outside, middle)) < 0) {
+    std::swap(tri[1], tri[2]);
+    out = plus({0, 0, 0}, out, -1);
+  }
+  out = plus({0, 0, 0}, out, 8 * kLatticeUnit);
+  for (D3 *p : {&tri[0], &tri[1], &tri[2], &out}) { /* so that the prism's sides are exactly flat */
+    for (double &x : *p) {
+      x = std::round(x);
+    }
+  }
+  Shape s;
+  for (const double far : {0.0, 1.0}) {
+    for (const D3 &p : tri) {
+      const D3 q = plus(p, out, far);
+      s.verts.push_back({q[0] / kLatticeUnit, q[1] / kLatticeUnit, q[2] / kLatticeUnit});
+    }
+  }
+  s.faces = {{{2, 1, 0}}, {{3, 4, 5}}, {{0, 1, 4, 3}}, {{1, 2, 5, 4}}, {{2, 0, 3, 5}}};
+  return s;
+}
+
+/* True if it was chamfered. If @p flat isn't null, it is the corner of a box, the three edges there are the chosen ones, and
+ * the style is Flat. */
+bool compare(const char *what, const Shape &shape, const std::function<bool(uint32_t)> &chosen, double most, std::mt19937 &rng,
+             const D3 *flat = nullptr)
 {
   BuildHow how;
   how.projectable = true;
@@ -71,6 +103,7 @@ bool compare(const char *what, const Shape &shape, const std::function<bool(uint
   UT_CHECK(tree.add_leaf(node(1), node(0), leaf) == csg::CsgCode::Ok);
 
   std::vector<ChamferEdge> in;
+  std::map<PersistentId, D3> meeting; /* of the contact lines at the flat corner, by face */
   double area = 0;
   uint32_t count = 0;
   for (const EdgeRef e : b.all_edges()) {
@@ -94,11 +127,15 @@ bool compare(const char *what, const Shape &shape, const std::function<bool(uint
       if (dot(in_face, sub(middle, s.at[0])) < 0) {
         in_face = plus({0, 0, 0}, in_face, -1);
       }
-      c.distance[f] = std::round(most * kLatticeUnit * (0.4 + 0.6 * double(rng() % 1000) / 1000));
+      c.distance[f] = std::round(most * kLatticeUnit * (flat ? 0.7 + 0.3 * double(rng() % 1000) / 1000 : 0.4 + 0.6 * double(rng() % 1000) / 1000));
       foot[f] = plus(plus({0, 0, 0}, s.at[0], kLatticeUnit), in_face, c.distance[f]);
       normals = plus(normals, n);
       if (f == 0) {
         c.side_a = face;
+      }
+      if (flat) {
+        D3 &m = meeting.emplace(s.faces[f], plus({0, 0, 0}, *flat, kLatticeUnit)).first->second;
+        m = plus(m, in_face, c.distance[f]); /* the faces of a box have right angles */
       }
     }
     topo::Complex<Lattice> k;
@@ -113,6 +150,19 @@ bool compare(const char *what, const Shape &shape, const std::function<bool(uint
   }
   if (in.empty()) {
     return false;
+  }
+  if (flat) {
+    D3 at[3];
+    UT_CHECK(meeting.size() == 3);
+    size_t i = 0;
+    for (const auto &[id, p] : meeting) {
+      at[i++] = p;
+    }
+    topo::Complex<Lattice> k;
+    UT_CHECK(build<Lattice>(beyond(at, plus({0, 0, 0}, *flat, kLatticeUnit)), k));
+    leaf.operand = store.add(std::move(k));
+    UT_CHECK(tree.add_leaf(node(99), node(0), leaf) == csg::CsgCode::Ok);
+    b.style = ops::ChamferCornerStyle::Flat;
   }
   const auto r = checked<Lattice>(b, in, what);
   if (r.refusal != ChamferRefusal::None) {
@@ -161,6 +211,18 @@ int main(int argc, char **argv)
     }
   }
   printf("  %d of %d compared\n", done, tried);
+  /* a flat corner is one more cut */
+  const Shape cube = box(6, 7, 8);
+  for (int round = 0; round < rounds; round++) {
+    const D3 at = cube.verts[size_t(round % 8)];
+    Body<Lattice> b(cube);
+    std::set<EdgeRef> three;
+    for (const EdgeRef e : b.edges_at(b.vert(at))) {
+      three.insert(e);
+    }
+    const std::vector<EdgeRef> all = b.all_edges();
+    UT_CHECK(compare("flat corner", cube, [&](uint32_t i) { return three.count(all[i]) > 0; }, 1.5, rng, &at));
+  }
   UT_CHECK(done * 2 > tried);
   return ut_test_end();
 }
