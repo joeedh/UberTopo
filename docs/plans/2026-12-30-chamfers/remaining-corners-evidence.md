@@ -1,0 +1,120 @@
+# Evidence for the review of the remaining corners
+
+This file has the numbers and test bodies behind the review in [remaining-corners.md](remaining-corners.md) (2026-12-31). All runs were made with the code on master at
+38373521 or with the plan's prototype. The programs are not in the repository. "Steps" are lattice steps, 1024 for each unit. The shared checks allow a chamfer point to be 4.04 steps off its plane.
+
+## Two errors on master
+
+### A dividing edge with a wrong direction
+
+- **Smallest body found:** a prism on the hexagon (4, 0), (2, 3.5), (-2, 3.5), (-4, 0), (-2, -3.5), (2, -3.5), 5 high, on the lattice, with projectable faces allowed. Its top is divided from the first corner to the
+  fourth. It is turned with `turned(5.891)` from `chamfer_bodies.h`.
+- **Call:** one chamfer with distance 1 on the top edge from the first corner to the second. No setting for the style.
+- **Result:** accepted. The point on the dividing edge is 8.41 steps off the chamfer's plane.
+
+  | Corner | Lattice coordinates |
+  |---|---|
+  | Top, 1 to 6 | (5917, -2569, 11005), (5150, 1426, 10303), (1343, 2637, 9400), (-1698, -148, 9198), (-932, -4143, 9899), (2876, -5353, 10802) |
+  | Bottom, 1 to 6 | (6879, -3259, 6023), (6113, 736, 5322), (2306, 1947, 4419), (-735, -837, 4217), (31, -4832, 4918), (3838, -6043, 5821) |
+
+- **How often,** with 6,000 turns for each distance:
+
+  | Distance | More than 4.04 steps off | Worst |
+  |---|---|---|
+  | 0.2 | 0 | 1.93 |
+  | 0.5 | 4 | 4.31 |
+  | 1 | 43 | 8.41 |
+  | 1.5 | 52 | 12.21 |
+  | 2 | 56 | 16.38 |
+
+- **Cause:** `edge_direction()` in `chamfer_plan.cc` crosses the normals of the two halves. They differ by a few 1e-4, so the direction of the cross product is rounding error. If it happens to be within 0.02 of the
+  edge, it is used. In the body above it is 0.019 off. `place_points()` then projects the point onto the real edge, 22 steps away.
+- **Not affected:** a divided box whose halves are triangles, because a triangle always contains its edge exactly.
+- **Trials of a fix:**
+  - Using the edge's own direction if the faces are within the solver's flat angle repaired this body and changed none of about 2,690 ordinary bodies for each kind of coordinates. It misses narrow triangles, because
+    `unsure` is 0 for them although their normals are rounded.
+  - Placing the point where the edge meets the chamfer's plane also repaired narrow triangles. Of 3,200 random prisms with a divided top, 17 were wrong before and 3 after. It changed 11 (lattice) and 16 (`float`) of
+    900 prisms without a divided top, and the last digits of many results with `double`.
+- **Worst case found:** 29.9 steps, with one chamfer 225 steps wide (random prism 6159 with a divided top).
+
+### Joined points far from their planes
+
+- **Body:** a closed prism on the lattice without divided faces (random prism 9933). Three edges meet at (1758, -4973, 6128) and go to the points in the table. All have the distances 204.8 and 322.0, and
+  the style is `Automatic`.
+
+  | Edge to | Side A |
+  |---|---|
+  | (7093, -6678, 9350), (-3289, -3747, 3289), (-6, -2580, 10299) | the default |
+
+- **Result:** accepted. The point (540, -4366, 5275) is 11.65 steps off the plane of the first chamfer. With `double`, `flat` doesn't fit at this corner, and `point` is used.
+- **How often:** 5 of 24,000 random prisms were 4.4 to 11.7 steps off: seeds 9933, 22443, 14907, 17516 and 13602. No random convex hull of 7,500 was.
+- **Cause:** the patch solver in `corner_style.cc` tries again with points 2, 4, 8 and 16 steps apart joined. With that switched off, all five bodies gave correct results.
+- **A lower limit:**
+
+  | Joins at most | Corners that fall back to `point`, in 19,500 calls | The five prisms |
+  |---|---|---|
+  | 16 steps (now) | 65 | wrong |
+  | 4 steps | 76 | one wrong, 4.46 steps |
+  | 2 steps | 80 | correct |
+  | never | 336 | correct |
+
+### End faces that miss the vertex
+
+- The check "an end face's plane misses the vertex" fails for correct results if the end face is narrow. In 20,000 prisms, 28 end faces were more than 4 steps off, up to 85 steps.
+- Off × narrowest width / distance of the farthest point from the vertex was at most 0.80 steps. So one rounding step at each corner of the face explains all of them.
+
+## Straight rims
+
+The sheet has the points (0, 0, 0), (8, 0, 0), (-8, 0, 0), (8, 8, 0), (4, 8, 0), (-4, 8, 8), (-8, 8, 8) and three faces: 0-1-3-4, 0-4-5 and 0-5-6-2. Its rim goes straight through point 0.
+
+- **With `double`, one rim edge bent,** edges 0-4 and 0-5 chamfered with distance 1:
+
+  | Bend | Result |
+  |---|---|
+  | 0 | the second chamfer ends on the rim at (-1.061, 0, 0) |
+  | 0.5e-4 | accepted, but the shared checks find a chamfer off its plane |
+  | 1.01e-4 and -1.01e-4 | the point is at (-1.787, 1.452, 1.452) instead |
+
+- **On the lattice, turned by 200 angles,** three styles, one or both edges chamfered, 1,200 calls:
+
+  | Limit for "in one line" | Refused, but not with `double` | A point more than 10 steps from `double` |
+  |---|---|---|
+  | 1e-4 (prototype) | 0 | 80, up to 2.18 units |
+  | from the lengths of the rim edges | 30, "an edge doesn't lie in the planes of its faces" | 66, up to 1.18 units |
+
+- The 66 all have one chamfered edge. The lattice takes another of several possible ways there. Why the choice switches wasn't examined.
+
+## Rims
+
+Bodies with a rim at a corner, seeds 1 to 1,000 for each kind of body, without the prototype's chain rule:
+
+| | `double` | `float` | Lattice |
+|---|---|---|---|
+| Chamfered and checked | 2,633 | 2,633 | 2,629 |
+| `Edit` or `BadCorner` | 0 | 0 | 2 |
+| Accepted, but a chamfer is off its plane | 0 | 0 | 2 |
+
+- **Seed 88** (divided box): the distances are 204.8 and 213.8 steps, and the two parts have opposite sides A. The points were joined at 8 steps.
+- **Seed 688** (prism): joined at 16 steps. Without joining, `point` is used and the result is correct.
+- **Seeds 485 and 18** (prisms): the refused corners have no rim. Among 20,000 closed prisms, master refused 2 with the message of seed 485 and 41 with the message of seed 18.
+
+## Dividing edges close together
+
+- Two dividing edges on the top of a box, 0.5 to 9 steps apart at the corner of the step, 1,296 bodies for each kind of coordinates.
+- They ended in the same point 108 times with `double`, 18 times with `float` and 94 times on the lattice. The shared checks accepted all of these with `double` and `float`.
+- On the lattice, the edit joined points up to 16 steps apart in one body, and a dividing edge ended 8.84 steps off its old line.
+- With `float` and on the lattice, about 1,000 were refused with `FacesCross`, because the wedge between the edges is too narrow. This is an existing limit.
+
+## Two fans with a new point in the same place
+
+A pyramid stands with its tip in the corner of a room. All three edges of both are chamfered with the style `point`. The pyramid's distance is 0.3, and the room's is chosen so that both new points are at
+(4.392, 4.392, 4.392). The call was refused with `Edit`, "a chamfer would make two faces cross or touch". With 0.9 times the room's distance, it was accepted and correct.
+
+## What the main plan got wrong or left open
+
+- **"The vertex stays where it is needed"** isn't what `point` does. It makes a new vertex at the same place. Only several fans need the old one.
+- **"One chamfer runs through"** would need a rule for which edge's ID and material the single face gets. Two faces avoid that.
+- **An end face at one of two parts** does work, which the main plan left open. It doesn't work for distances that cross.
+- **Side A and the automatic material** weren't considered for divided faces.
+- **The sum of the normals** isn't a safe choice for rims in one line.
+- **The stand-in plane** has to be left out of the tests between faces, which the main plan doesn't say.
