@@ -1,6 +1,6 @@
 #pragma once
 
-/* For the tests of gen/water (docs/plans/2026-12-30-water.md, stage 1): graphs with water.lake and water.at, and a
+/* For the tests of gen/water (docs/plans/2026-12-30-water.md): graphs with water.lake, water.at and water.body, and a
  * second, slow way to the wet nodes and to sizes and distances. It reads the ground with surface_at(), spreads water by
  * looking at all nodes again until nothing changes, and measures with many points. */
 
@@ -27,10 +27,16 @@ struct WaterCase {
   double farthest = 50;
   /** Another ground for the second water.lake, or for water.at if there is no second one. */
   bool other_ground = false;
+  /** Whether there are bodies too, of the water and of the ground, and what they get. */
+  bool bodies = false;
+  int64_t steps = kFine, block = 10;
+  const char *material = "water";
+  /** Another ground for water.body. */
+  bool body_elsewhere = false;
 };
 
 /** The outputs: 0 the terrain, 1 the water, 2 to 4 the sizes that the last water.lake gives, 5 to 7 what water.at gives,
- * and 8 to 10 the sizes of the first water.lake. */
+ * 8 to 10 the sizes of the first water.lake, and with bodies 11 that of the water and 12 that of the ground. */
 struct WaterBench : Bench {
   explicit WaterBench(const WaterCase &c)
   {
@@ -42,15 +48,16 @@ struct WaterBench : Bench {
     o.margin = c.margin;
     const std::string ground = add_terrain(d, c.h, o);
     std::string other = ground;
-    if (c.other_ground) {
+    if (c.other_ground || c.body_elsewhere) {
       Heights changed = c.h;
       changed.at(0, 0) += 0.5;
       other = add_terrain(d, changed, o);
     }
     const std::string first = add_lakes(d, ground, "none", c.lakes, c.closed);
-    const std::string last = c.more.empty() ? first : add_lakes(d, other, first, c.more, c.closed);
+    const std::string later = c.other_ground ? other : ground;
+    const std::string last = c.more.empty() ? first : add_lakes(d, later, first, c.more, c.closed);
     const std::string at = d.add("water.at", {{"water", last},
-                                              {"terrain", c.more.empty() ? other : ground},
+                                              {"terrain", c.more.empty() ? later : ground},
                                               {"at", add_places(d, c.at).places},
                                               {"farthest", number(c.farthest)}});
     d.out("terrain", ground);
@@ -60,6 +67,14 @@ struct WaterBench : Bench {
       for (const char *name : {asks ? "depth" : "areas", asks ? "distance" : "volumes", asks ? "surface" : "deepest"}) {
         d.out("column", other_output(node, name));
       }
+    }
+    if (c.bodies) {
+      d.out("body", d.add("water.body", {{"terrain", c.body_elsewhere ? other : ground},
+                                         {"water", last},
+                                         {"steps", whole(c.steps)},
+                                         {"material", text_value(c.material)}}));
+      o.block = c.block;
+      d.out("body", add_ground(d, ground, o));
     }
     use_defs(*this, {&d});
   }
@@ -71,6 +86,14 @@ struct WaterBench : Bench {
   const Water &water() const
   {
     return static_cast<const Water &>(*r.outputs[1].object());
+  }
+  const Body &body() const
+  {
+    return static_cast<const Body &>(*r.outputs[11].object());
+  }
+  const Body &ground_body() const
+  {
+    return static_cast<const Body &>(*r.outputs[12].object());
   }
   std::vector<double> numbers(int output) const
   {

@@ -48,7 +48,7 @@ Distances to the shore don't depend on the fine grid, but on its parts, which ar
 - **Marks are at the corners of the fine cells,** not in the cells. A cell is wet if one of its corners is, and `Water::cell()` says so. The ground's height is known at a corner, but a cell has no single height.
 - **The water knows its ground.** It keeps a hash of the terrain, and both ops refuse another terrain. Otherwise the shore would be wrong without a message.
 - **A lake that is smaller than a fine cell is an error,** because no corner would be wet.
-- **Lakes with different levels need 5 fine cells of land between them,** which is 1.25 times the distance between two samples. That is the ring of one cell around each, one more on each side for its corners, and one that stays free. Lakes with the same level may be as close as they like.
+- **Lakes with different levels need 7 fine cells of land between them,** which is 1.75 times the distance between two samples. Stage 1 asked for 5, and [stage 2](stage-2-body.md#two-lakes-close-together) found that this isn't enough. Lakes with the same level may be as close as they like.
 - **Areas, volumes and greatest depths** count only the tile, without its margin.
 - **Limits:** 2,097,152 samples, 65,000 lakes, levels from -8192 to 8192 m, and 1,048,576 fine cells at the shore. The last one is reached only by ground that is about as high as the water over a large area.
 - **Water that ends at the edge of the samples has no shore there,** so `water.at` gives no distance to that edge.
@@ -84,5 +84,5 @@ Distances to the shore don't depend on the fine grid, but on its parts, which ar
 - **`WaterSource::level`** for the height of a lake. `Water::surface()` bends near a lake with another level, by up to 7.4% of the step, so a lake shouldn't be drawn with it. Rivers in stage 3 need it.
 - **`FineGround::heights()`** for the ground below the water.
 - **`check_ground()`** first, so that water and ground belong together.
-- **`kLeastGap`** keeps the rings of two lakes apart. The prototype filled holes between cells that touch only at a corner, and that can reach one node farther. If stage 2 does the same, it has to check whether 5 is enough or 7 is needed.
+- **`kLeastGap`** keeps the rings of two lakes apart. Stage 1 left open whether 5 is enough. [Stage 2](stage-2-body.md#two-lakes-close-together) changed it to 7.
 - **Rivers:** `WaterKind` has only `Lake` now. The saved form writes the kind, so a second one can be added.

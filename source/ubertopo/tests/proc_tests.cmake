@@ -172,7 +172,7 @@ ut_test_whole(test_small_site_roads_whole test_small_site_roads --whole)
 # the table with all ops
 ut_test(test_op_history.cc proc ubertopo_proc)
 ut_test(test_shape_all_ops.cc shape ubertopo_generators ubertopo_shape ubertopo_proc)
-# gen/water: lakes (plan 2026-12-30-water, stage 1)
+# gen/water: lakes and the body of the water (plan 2026-12-30-water, stages 1 and 2)
 ut_test(test_water.cc road ubertopo_generators ubertopo_shape ubertopo_proc)
 # gen/terrain: ground (plan 2026-12-25-terrain-and-road)
 ut_test(test_terrain.cc road ubertopo_generators ubertopo_shape ubertopo_proc)

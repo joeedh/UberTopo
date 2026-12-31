@@ -1,8 +1,8 @@
-/* gen/water: the type water, and the ops water.lake and water.at (docs/plans/2026-12-30-water.md, stage 1), without
- * coredcc. */
+/* gen/water: the type water, and the ops water.lake, water.at and water.body (docs/plans/2026-12-30-water.md, stages 1
+ * and 2), without coredcc. */
 
 #include "support/splitmix64.h"
-#include "support/water_cases.h"
+#include "support/water_bodies.h"
 
 #include "litestl/util/task.h"
 
@@ -422,14 +422,263 @@ void test_random()
   }
 }
 
+/* ---- The body ---- */
+
+/* The full check, closed triangles, and as many spaces as wanted. */
+bool is_good_water(const WaterBench &b, const DrawnBody &drawn, int spaces)
+{
+  return passes_body_check(b.body()) && drawn.is_closed() && int(spaces_of(b.body()).size()) == spaces;
+}
+
+/* The bed is 10 cm below the ground, so the body has more than the lake. In the ring it can be a little deeper, as the
+ * bed goes down in even steps there. */
+bool is_fitting_volume(const WaterBench &b, const DrawnBody &drawn, double ring_depth)
+{
+  double lakes = 0, wet = 0;
+  for (int i = 0; i < int(b.volumes().size()); i++) {
+    lakes += b.volumes()[size_t(i)];
+    wet += b.areas()[size_t(i)];
+  }
+  const double area = drawn.area("water"), more = drawn.volume() - lakes;
+  if (area > wet && more > 0.05 * wet && more < 0.12 * area + ring_depth * (area - wet)) {
+    return true;
+  }
+  fprintf(stderr, "  %.6g m2 and %.6g m3 more than the lake's %.6g m2 and %.6g m3\n", area - wet, more, wet, lakes);
+  return false;
+}
+
+void test_body_of_round_lake()
+{
+  for (const int64_t steps : {4, 2}) {
+    WaterCase c{bowl()};
+    c.lakes = {{"pond", 3, -4, 1, 1, 2}};
+    c.bodies = true;
+    c.steps = steps;
+    c.material = "ice";
+    WaterBench b(c);
+    b.run_ok();
+    const DrawnBody drawn(b.body());
+    UT_CHECK(is_good_water(b, drawn, 1) && is_fitting_volume(b, drawn, 0.3));
+    /* a radius of 20 m, and at most three cells more, slantwise */
+    const double most = 20 + 3 * std::sqrt(2) * 2 / double(steps);
+    UT_CHECK(drawn.area("water") < kPi * most * most);
+    UT_CHECK(is_near(drawn.area("water"), drawn.area("water_bed"), 1e-6) && drawn.area("water_side") == 0);
+    for (const DrawnTriangle &t : drawn.triangles()) {
+      for (const Spot &p : t.corners) {
+        UT_CHECK(p[2] <= 2 && std::hypot(p[0], p[1]) < most);
+        UT_CHECK(t.name != "water" || p[2] == 2);
+        UT_CHECK(t.name != "water_bed" || p[2] < 2 - 0.099);
+      }
+    }
+    for (const auto &[id, text] : faces_by_id(b.body())) {
+      UT_CHECK(text.find(" ice ") != std::string::npos);
+    }
+  }
+}
+
+void test_body_with_island()
+{
+  WaterCase c{trench()};
+  c.lakes = {{"moat", 0, 30, 1, 1, 1}};
+  c.bodies = true;
+  WaterBench b(c);
+  b.run_ok();
+  const DrawnBody drawn(b.body());
+  UT_CHECK(is_good_water(b, drawn, 1) && is_fitting_volume(b, drawn, 0.3));
+  /* the island begins at a radius of 24.5 m */
+  UT_CHECK(drawn.height(0, 0) == -HUGE_VAL && drawn.height(15, 15) == -HUGE_VAL);
+  UT_CHECK(is_near(drawn.height(30, 0), 1, 1e-9) && is_near(drawn.height(-21, -21), 1, 1e-9));
+}
+
+void test_bodies_of_two_lakes()
+{
+  WaterCase c{two_hollows()};
+  c.lakes = hollows(2, 3);
+  c.bodies = true;
+  WaterBench b(c);
+  b.run_ok();
+  const DrawnBody drawn(b.body());
+  UT_CHECK(is_good_water(b, drawn, 2) && is_fitting_volume(b, drawn, 0.3));
+  for (const DrawnTriangle &t : drawn.triangles()) {
+    UT_CHECK(t.name != "water" || t.corners[0][2] == (t.corners[0][0] < 0 ? 2 : 3));
+  }
+
+  /* one level, and only three nodes between them are dry: their rings lie on each other, so it is one space */
+  c.lakes = hollows(8.99, 8.99);
+  for (const int64_t steps : {4, 2}) {
+    c.steps = steps;
+    WaterBench one(c);
+    one.run_ok();
+    const DrawnBody together(one.body());
+    UT_CHECK(one.water().sources().size() == 2 && is_good_water(one, together, 1));
+    UT_CHECK(is_near(together.height(0, 0), 8.99, 1e-4));
+  }
+}
+
+/* The pass has a height of 8.98 m at x = 1, 8.955 m at 1.5 and 8.92 m at 2. */
+void test_close_bodies()
+{
+  WaterCase c{two_hollows()};
+  c.bodies = true;
+  /* dry from -1 to 1.5 m: the least that is possible */
+  c.lakes = hollows(8.96, 8.94);
+  WaterBench b(c);
+  b.run_ok();
+  UT_CHECK(is_good_water(b, DrawnBody(b.body()), 2));
+  c.steps = 2;
+  UT_CHECK(refuses(c, "water.body: the lake \"east\" and the lake \"west\" have different levels and are too close "
+                      "together near x "));
+  UT_CHECK(refuses(c, "With steps = 4 it goes half as far, and there is room for both"));
+  c.steps = 4;
+  c.lakes = hollows(8.96, 8.961);
+  UT_CHECK(refuses(c, "are only about 3 m apart"));
+}
+
+void test_body_at_the_edge()
+{
+  /* the tile ends at 50 m, where the water is 7.5 m deep in the middle of the sides. Its corners are dry */
+  WaterCase c{bowl()};
+  c.lakes = {{"pond", 0, 0, 1, 1, 20}};
+  c.closed = false;
+  c.margin = 5;
+  c.bodies = true;
+  for (const int64_t steps : {4, 2}) {
+    c.steps = steps;
+    WaterBench b(c);
+    b.run_ok();
+    const DrawnBody drawn(b.body());
+    UT_CHECK(is_good_water(b, drawn, 1) && is_fitting_volume(b, drawn, 1));
+    UT_CHECK(is_near(drawn.height(49.9, 0), 20, 1e-9) && is_near(drawn.height(0, -49.9), 20, 1e-9));
+    UT_CHECK(drawn.height(49.9, 49.9) == -HUGE_VAL);
+    double farthest = 0;
+    for (const DrawnTriangle &t : drawn.triangles()) {
+      for (const Spot &p : t.corners) {
+        farthest = std::max({farthest, std::fabs(p[0]), std::fabs(p[1])});
+      }
+    }
+    UT_CHECK(farthest == 50);
+  }
+  /* wet up to x = -56 */
+  WaterCase west{ground_of([](double x, double) { return (x + 58) / 10; })};
+  west.lakes = {{"west", -58, 0, 1, 1, 0.2}};
+  west.closed = false;
+  west.margin = 5;
+  west.bodies = true;
+  UT_CHECK(refuses(west, "water.body: all of the water is beyond the edge of the tile"));
+}
+
+void test_body_refused()
+{
+  WaterCase c{bowl()};
+  c.bodies = true;
+  UT_CHECK(refuses(c, "water.body: there is no lake in the water, and a body needs one"));
+  c.lakes = {{"pond", 0, 0, 1, 1, 2}};
+  for (const int64_t steps : {-4, 0, 1, 3, 5, 8}) {
+    c.steps = steps;
+    const std::string wanted = "water.body: steps is " + std::to_string(steps) + ", and it has to be 4, or 2";
+    UT_CHECK(refuses(c, wanted.c_str()));
+  }
+  c.steps = 4;
+  c.body_elsewhere = true;
+  UT_CHECK(refuses(c, "water.body: the water was made for another terrain"));
+}
+
+/* An edit at one lake leaves the ids of the other. */
+void test_body_ids()
+{
+  WaterCase c{two_hollows()};
+  c.lakes = hollows(2, 3);
+  c.bodies = true;
+  WaterBench before(c);
+  before.run_ok();
+  c.lakes[1].height = 4;
+  WaterBench after(c);
+  after.run_ok();
+  const auto old = faces_by_id(before.body()), now = faces_by_id(after.body());
+  const std::set<PersistentId> places = ids_of(after.body());
+  int west = 0, kept = 0;
+  for (const auto &[id, text] : old) {
+    const auto at = now.find(id);
+    /* a corner with x below 0 */
+    if (text.find(" -") != std::string::npos) {
+      west++;
+      UT_CHECK(at != now.end() && at->second == text);
+    }
+    else {
+      kept += at != now.end() && (text.rfind("water water ", 0) == 0 || text.rfind("water_bed ", 0) == 0);
+    }
+  }
+  /* the blocks of the eastern lake that had water before still have the same names */
+  UT_CHECK(west > 60 && kept >= 8);
+  for (const PersistentId &space : spaces_of(before.body())) {
+    UT_CHECK(places.count(space) == 1);
+  }
+}
+
+/* A little more than what throwaway programs found on other grounds (stage-2-body.md). */
+void test_random_bodies()
+{
+  litestl::test::SplitMix64 random(20261231);
+  ShoreGaps gaps[2];
+  for (int number = 0; number < 8; number++) {
+    const double height = std::array{0.2, 1.0, 2.0, 0.5}[size_t(number % 4)];
+    WaterCase c{random_ground(random, 21, height)};
+    c.spacing = number % 2 ? 5 : 2;
+    c.margin = number / 4 * 3;
+    c.closed = false;
+    c.bodies = true;
+    c.block = 1;
+    /* begins at the lowest sample of the tile, and is as high as a quarter of the samples */
+    std::vector<std::pair<double, int>> low;
+    for (int i = 0; i < int(c.h.z.size()); i++) {
+      const int row = i / c.h.columns, column = i % c.h.columns;
+      if (std::min({row, column, c.h.rows - 1 - row, c.h.columns - 1 - column}) > c.margin) {
+        low.push_back({c.h.z[size_t(i)], i});
+      }
+    }
+    std::sort(low.begin(), low.end());
+    const double level = low[low.size() / 4].first + 0.01;
+    c.lakes = {{"lake", (low[0].second % c.h.columns - (c.h.columns - 1) / 2.0) * c.spacing,
+                (low[0].second / c.h.columns - (c.h.rows - 1) / 2.0) * c.spacing, 1, 1, level}};
+    for (const int64_t steps : {4, 2}) {
+      c.steps = steps;
+      WaterBench b(c);
+      b.run_ok();
+      const DrawnBody drawn(b.body());
+      UT_CHECK(is_good_water(b, drawn, int(spaces_of(b.body()).size())));
+      const Water &water = b.water();
+      const double gap = c.spacing / kFine;
+      const double half_x = (water.fine_columns() - 1) / 2.0 * gap - double(c.margin) * c.spacing;
+      const double half_y = (water.fine_rows() - 1) / 2.0 * gap - double(c.margin) * c.spacing;
+      /* all that is wet is under the surface of the body */
+      for (int row = 0; row < water.fine_rows(); row++) {
+        for (int column = 0; column < water.fine_columns(); column++) {
+          const double x = (column - (water.fine_columns() - 1) / 2.0) * gap;
+          const double y = (row - (water.fine_rows() - 1) / 2.0) * gap;
+          if (std::fabs(x) < half_x && std::fabs(y) < half_y && water.node(row, column)) {
+            UT_CHECK(std::fabs(drawn.height(x, y) - level) < 0.001);
+          }
+        }
+      }
+      gaps[steps == 2].add(drawn, DrawnBody(b.ground_body()), half_x, half_y);
+    }
+  }
+  for (int i = 0; i < 2; i++) {
+    printf("steps %d: %.3g m of %.5g m of the sides can be seen, up to %.3g m high\n", i ? 2 : 4, gaps[i].length,
+           gaps[i].all, gaps[i].highest);
+    UT_CHECK(gaps[i].all > 500 && gaps[i].length < (i ? 0.03 : 0.01) * gaps[i].all && gaps[i].highest < (i ? 4 : 2));
+  }
+}
+
 /* ---- The value ---- */
 
 void test_threads()
 {
   WaterCase c{two_hollows()};
   c.lakes = hollows(2, 3);
+  c.bodies = true;
   const SavedForm form(water::kWaterType, product_table());
-  std::string wanted;
+  std::string wanted, wanted_body;
   for (const int threads : {1, 2, 7}) {
     const litestl::task::ScopedBandCount bands(threads);
     WaterBench b(c);
@@ -437,6 +686,9 @@ void test_threads()
     const std::string got = hash_text(form.hash(b.water()));
     wanted = wanted.empty() ? got : wanted;
     UT_CHECK(is_text(got, wanted.c_str()));
+    const std::string body = hashes_of(b.body(), shape::kBodyType)[0];
+    wanted_body = wanted_body.empty() ? body : wanted_body;
+    UT_CHECK(is_text(body, wanted_body.c_str()));
   }
 }
 
@@ -477,6 +729,14 @@ int main()
   test_refused();
   test_closed();
   test_random();
+  test_body_of_round_lake();
+  test_body_with_island();
+  test_bodies_of_two_lakes();
+  test_close_bodies();
+  test_body_at_the_edge();
+  test_body_refused();
+  test_body_ids();
+  test_random_bodies();
   test_threads();
   test_saved();
   return ut_test_end();
