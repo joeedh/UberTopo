@@ -137,9 +137,6 @@ Vector<Vector<uint32_t>> find_containers(const TriangleMesh &mesh, const Pieces 
     Box box = kNothing;
     add_to(box, from);
     add_to(box, to);
-    for (int k = 0; k < 3; k++) {
-      box.hi[k] += 1; /* the crossing test moves the end by less than this */
-    }
     met.clear();
     tree.query(box, piece, [&](uint32_t other, uint32_t t) {
       const uint32_t *c = &mesh.corners[3 * t];
@@ -222,7 +219,21 @@ void find_pieces(const TriangleMesh &mesh, Pieces &out)
   }
 }
 
-uint32_t drop_flat_and_inverted(const TriangleMesh &mesh, const Pieces &pieces, Vector<uint8_t> &gone)
+void WidestDropped::add(const Box &box)
+{
+  double most = 0;
+  for (int k = 0; k < 3; k++) {
+    most = std::max(most, box.hi[k] - box.lo[k]);
+  }
+  if (most > width) {
+    width = most;
+    std::copy_n(box.lo, 3, lo);
+    std::copy_n(box.hi, 3, hi);
+  }
+}
+
+uint32_t drop_flat_and_inverted(const TriangleMesh &mesh, const Pieces &pieces, Vector<uint8_t> &gone,
+                                WidestDropped &widest)
 {
   const Vector<Volume> volume = volumes(mesh, pieces, &gone);
   Vector<uint8_t> has_triangles, dropped;
@@ -237,12 +248,20 @@ uint32_t drop_flat_and_inverted(const TriangleMesh &mesh, const Pieces &pieces, 
     dropped[i] = volume[i].sign() != (pieces.list[i].solid ? 1 : -1);
     count += dropped[i] && has_triangles[i];
   }
+  if (count) {
+    const Vector<Box> box = boxes(mesh, pieces, gone);
+    for (size_t i = 0; i < size_t(box.size()); i++) {
+      if (dropped[i] && has_triangles[i]) {
+        widest.add(box[i]);
+      }
+    }
+  }
   drop(pieces, dropped, gone);
   return count;
 }
 
 bool nest_pieces(const TriangleMesh &mesh, double cell, Pieces &pieces, Vector<uint8_t> &gone, uint32_t &dropped,
-                 NestingFault &fault)
+                 WidestDropped &widest, NestingFault &fault)
 {
   const uint32_t count = uint32_t(pieces.list.size());
   const Vector<Vector<uint32_t>> containers = find_containers(mesh, pieces, gone);
@@ -288,6 +307,7 @@ bool nest_pieces(const TriangleMesh &mesh, double cell, Pieces &pieces, Vector<u
       return false;
     }
     is_dropped[i] = 1;
+    widest.add(box[i]);
     dropped++;
   }
   drop(pieces, is_dropped, gone);

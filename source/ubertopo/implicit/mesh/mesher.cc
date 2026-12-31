@@ -18,6 +18,7 @@ static constexpr double kMostCoordinate = 0x1p26;
 
 /* The mesh counts corners with 32 bits. */
 static constexpr int64_t kMostTriangles = 500'000'000;
+static constexpr int kMostThreads = 256;
 
 const char *MeshFault::message() const
 {
@@ -70,6 +71,9 @@ static MeshFault::Kind check(const MeshOptions &options)
     furthest = std::max({furthest, std::fabs(options.lo[i]), std::fabs(options.hi[i])});
   }
   const double steps = options.meters_per_unit * kStepsInMeter;
+  if (!(options.cell > 0 && options.meters_per_unit > 0)) {
+    return Kind::cell_too_small;
+  }
   /* A little less is allowed, since 6 steps in another unit can be rounded down. */
   if (!(options.cell * steps >= kLeastCell * (1 - 1e-12))) {
     return Kind::cell_too_small;
@@ -91,6 +95,11 @@ template <typename T> static void set_size(util::Vector<T> &v, size_t size)
   v.template resize<false>(size);
 }
 
+static int64_t most_triangles(const MeshOptions &options)
+{
+  return std::clamp(options.most_triangles, int64_t(2), kMostTriangles);
+}
+
 /** What the options say, for the parts of the mesher. False if they can't be used. */
 static bool make_input(const MeshOptions &options, MeshInput &input, MeshFault &fault)
 {
@@ -100,7 +109,7 @@ static bool make_input(const MeshOptions &options, MeshInput &input, MeshFault &
   }
   std::copy_n(options.lo, 3, input.space.lo);
   std::copy_n(options.hi, 3, input.space.hi);
-  input.threads = std::max(options.threads, 1);
+  input.threads = std::clamp(options.threads, 1, kMostThreads);
   return !fault;
 }
 
@@ -128,7 +137,7 @@ bool make_contour(const Model &model, const MeshOptions &options, ContourMesh &m
   MeshInput input{model};
   Crossings crossings;
   if (!make_input(options, input, fault) ||
-      !find_crossings(input, std::min(options.most_triangles, kMostTriangles), crossings, fault))
+      !find_crossings(input, most_triangles(options), crossings, fault))
   {
     return false;
   }
@@ -157,7 +166,7 @@ static bool make_contour_and_search(const MeshInput &input, const MeshOptions &o
                                     MeshReport &report, MeshFault &fault)
 {
   Crossings crossings;
-  const bool found = find_crossings(input, std::min(options.most_triangles, kMostTriangles), crossings, fault);
+  const bool found = find_crossings(input, most_triangles(options), crossings, fault);
   if (options.find_small && (found || fault.kind == MeshFault::Kind::nothing_there)) {
     find_small_places(input, crossings, most_small_cells(crossings), report.small_places);
   }
@@ -220,6 +229,10 @@ bool make_mesh(const Model &model, const MeshOptions &options, TriangleMesh &mes
   }
   report.repairs = cleaned.repair.moved + cleaned.repair.joined;
   report.dropped_pieces = cleaned.flat_or_inverted + cleaned.nested_wrongly;
+  for (int a = 0; a < 3; a++) {
+    report.widest_dropped.lo[a] = cleaned.widest.lo[a] / steps;
+    report.widest_dropped.hi[a] = cleaned.widest.hi[a] / steps;
+  }
   if (!mesh.triangle_count()) {
     return fail(MeshFault::Kind::nothing_left, {double(first[0].raw), double(first[1].raw), double(first[2].raw)}, 0);
   }

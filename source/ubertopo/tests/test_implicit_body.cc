@@ -637,6 +637,28 @@ void test_other_id()
   test_assert(draws[0] == draws[1]);
 }
 
+/** A plate that is thinner than a step of the grid is lost, but the report says where it was. */
+void test_lost_plate()
+{
+  const double steps = 6;
+  MeshOptions options = options_for(50, 1);
+  options.meters_per_unit = steps / 8192;
+  const double z = grid_origin(options.lo[2], 1) + 30; /* a grid point */
+  Formula f;
+  const double sizes[5] = {10, 10, 0.6 / steps, 0, 0};
+  const int32_t plate = f.add(Op::box, f.add(Op::sub, f.add(Op::x), f.constant(-20)), f.add(Op::y),
+                              f.add(Op::sub, f.add(Op::z), f.constant(z)), sizes);
+  f.add(Op::min, plate, ball(f, 30, 0, 0, 10));
+  MadeBody made;
+  make_body(f, options, made);
+  test_assert(made.ok && Contents(made.body).spaces.size() == 1 && made.report.dropped_pieces == 1);
+  const double lo[3] = {-25, -5, z}, hi[3] = {-15, 5, z};
+  for (int a = 0; a < 3; a++) {
+    test_assert(std::fabs(made.report.widest_dropped.lo[a] - lo[a]) <= 0.5);
+    test_assert(std::fabs(made.report.widest_dropped.hi[a] - hi[a]) <= 0.5);
+  }
+}
+
 /** Solids, hollows and repairs, with 1 and 4 threads. */
 void test_threads()
 {
@@ -657,7 +679,7 @@ void test_threads()
   const PersistentId hash = content_hash(one.body);
   test_assert(hash == content_hash(four.body));
   /* Every compiler has to give these bytes. A change to how bodies are stored may change the number. */
-  if (!(hash == PersistentId{0x28d3f5c09389adffu, 0xbc27223e071dbc8fu})) {
+  if (!(hash == PersistentId{0x93c5c243b98a44aau, 0x42f91d1a3e35db7bu})) {
     printf("hash 0x%llxu, 0x%llxu\n", (unsigned long long)hash.lo, (unsigned long long)hash.hi);
     test_assert(false);
   }
@@ -683,6 +705,7 @@ int main()
   test_search_ends();
   test_ids_stay();
   test_other_id();
+  test_lost_plate();
   test_threads();
   test_assert(litestl::alloc::getMemorySize() == baseline);
   return test_end();

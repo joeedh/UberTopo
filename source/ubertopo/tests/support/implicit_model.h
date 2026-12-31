@@ -76,7 +76,9 @@ namespace detail {
 
 class Words {
 public:
+  /** @p text has to stay alive as long as this. */
   explicit Words(const std::string &text) : at_(text.c_str()) {}
+  explicit Words(std::string &&text) = delete;
 
   /** The next word, also across lines. Empty at the end. */
   std::string_view word()

@@ -24,9 +24,18 @@ struct Pieces {
 void find_pieces(const ContourMesh &mesh, Pieces &out);
 void find_pieces(const TriangleMesh &mesh, Pieces &out);
 
+/** The box around the widest of the pieces that were dropped, in grid steps. */
+struct WidestDropped {
+  double lo[3] = {0, 0, 0}, hi[3] = {0, 0, 0};
+  double width = -1; /* along the axis where it is widest. -1: none was dropped */
+
+  void add(const topo::TriangleTree::Box &box);
+};
+
 /** Marks the triangles of each piece that has no volume or has become the opposite of what Piece::solid says. Returns
  * how many pieces that were. */
-uint32_t drop_flat_and_inverted(const TriangleMesh &mesh, const Pieces &pieces, util::Vector<uint8_t> &gone);
+uint32_t drop_flat_and_inverted(const TriangleMesh &mesh, const Pieces &pieces, util::Vector<uint8_t> &gone,
+                                WidestDropped &widest);
 
 struct NestingFault {
   enum class Kind : uint8_t { SolidInSolid, HollowInHollow, HollowInNothing };
@@ -40,7 +49,7 @@ struct NestingFault {
  *
  * The mesh must have no faults (bad_pairs.h). */
 bool nest_pieces(const TriangleMesh &mesh, double cell, Pieces &pieces, util::Vector<uint8_t> &gone, uint32_t &dropped,
-                 NestingFault &fault);
+                 WidestDropped &widest, NestingFault &fault);
 
 /** Takes out the triangles with a mark, and the vertices and pieces that nothing uses any more. The rest keeps its
  * order. */

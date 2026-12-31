@@ -22,10 +22,11 @@ bool clean_mesh(TriangleMesh &mesh, double cell, Pieces &pieces, CleanReport &re
     fault = meeting(place);
     return false;
   }
-  report.flat_or_inverted = report.repair.dropped + drop_flat_and_inverted(mesh, pieces, gone);
+  report.widest = report.repair.widest;
+  report.flat_or_inverted = report.repair.dropped + drop_flat_and_inverted(mesh, pieces, gone, report.widest);
 
   NestingFault nesting;
-  if (!nest_pieces(mesh, cell, pieces, gone, report.nested_wrongly, nesting)) {
+  if (!nest_pieces(mesh, cell, pieces, gone, report.nested_wrongly, report.widest, nesting)) {
     fault.kind = nesting.kind == NestingFault::Kind::SolidInSolid   ? CleanFault::Kind::SolidInSolid :
                  nesting.kind == NestingFault::Kind::HollowInHollow ? CleanFault::Kind::HollowInHollow :
                                                                       CleanFault::Kind::HollowInNothing;

@@ -18,10 +18,34 @@ using namespace ubertopo;
 
 test_init;
 
+/** Waves that are far too fine for the cells. Thousands of repairs would each help a little, and take minutes for a large
+ * model, so the mesher has to give up in time. */
+static void test_too_many_repairs()
+{
+  Formula f;
+  int32_t waves[3];
+  const Op axes[3] = {Op::x, Op::y, Op::z};
+  for (int a = 0; a < 3; a++) {
+    waves[a] = f.add(Op::sin, f.add(Op::mul, f.add(axes[a]), f.constant(0.9 * (1 + 0.1 * a))));
+  }
+  f.add(Op::add, f.add(Op::mul, f.add(Op::mul, waves[0], waves[1]), waves[2]), f.constant(0.03));
+  MeshOptions options = options_for(10, 1);
+  options.meters_per_unit = 6.01 / 8192;
+  implicit::Model model;
+  test_assert(!model.build(f));
+  implicit::TriangleMesh mesh;
+  implicit::Pieces pieces;
+  implicit::MeshReport report;
+  implicit::MeshFault fault;
+  test_assert(!make_mesh(model, options, mesh, pieces, report, fault));
+  test_assert(fault.kind == implicit::MeshFault::Kind::cant_be_repaired && fault.count > 0);
+}
+
 int main(int argc, char **argv)
 {
   const int every = argc > 3 ? atoi(argv[2]) : 1, first = argc > 3 ? atoi(argv[3]) : 0;
   const size_t baseline = litestl::alloc::getMemorySize();
+  test_too_many_repairs();
   FILE *file = fopen(UT_IMPLICIT_DATA_DIR "/mesh/models.txt", "rb");
   test_assert(file != nullptr);
   if (!file) {

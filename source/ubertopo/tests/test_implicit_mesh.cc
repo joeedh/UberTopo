@@ -427,6 +427,70 @@ void test_zero_at_grid_points()
   test_assert(std::fabs(volume(r.mesh) - 31.96 * 15.96 * 7.96) < 1e-3);
 }
 
+/** Values of any size give the same surface, also where the two sides differ a lot. */
+void test_value_sizes()
+{
+  const double cell = 0.1;
+  const MeshOptions options = options_for(0.8, cell);
+  for (const double factor : {1e-9, 1.0, 1e6, 1e9, 1e200}) {
+    Formula f;
+    const double sizes[5] = {1, 1, 1, 0, 0};
+    const int32_t box = f.add(Op::box, f.add(Op::x), f.add(Op::y), f.add(Op::z), sizes);
+    f.add(Op::mul, box, f.constant(factor));
+    const Result r = mesh_of(f, options);
+    test_assert(topology(r.mesh).manifold() && std::fabs(volume(r.mesh) - 1000) < 1e-3);
+  }
+  for (const double outside : {1.0, 1e6, 1e9, 1e300}) {
+    /* A ball that ends at z = 0.03, where the value jumps */
+    Formula f = ball(0.6);
+    const int32_t inside = f.root, z = f.add(Op::z);
+    f.add(Op::where, f.add(Op::less, z, f.constant(0.03)), f.constant(outside), inside);
+    const Result r = mesh_of(f, options);
+    double lowest = 1;
+    for (const CellPoint &v : r.mesh.vertices) {
+      lowest = std::min(lowest, grid_origin(-0.8, cell) + v.at[2] * cell);
+    }
+    test_assert(topology(r.mesh).manifold() && std::fabs(lowest - 0.03) < 1e-6);
+  }
+}
+
+/** A ridge exactly between two blocks. The slope of the surface there needs points on both sides of it, so the result
+ * is the same as for a ridge within a block. */
+void test_ridge_between_blocks()
+{
+  const double cell = 0.0625; /* exact, as all places below are */
+  const double ridge = grid_origin(-0.5, cell) + 8 * cell;
+  Formula f;
+  const int32_t x = f.add(Op::sub, f.add(Op::x), f.constant(ridge)), slope = f.add(Op::mul, x, f.constant(0.7)),
+                z = f.add(Op::sub, f.add(Op::z), f.constant(0.02));
+  const int32_t is_left = f.add(Op::less, x, f.constant(0));
+  f.add(Op::where, is_left, f.add(Op::sub, z, slope), f.add(Op::add, z, slope));
+  std::vector<std::vector<CellPoint>> near;
+  for (int shift = 0; shift < 4; shift++) {
+    MeshOptions options = options_for(0.5, cell);
+    options.lo[0] -= shift * cell;
+    const Result r = mesh_of(f, options);
+    test_assert(topology(r.mesh).manifold());
+    near.emplace_back();
+    for (CellPoint v : r.mesh.vertices) {
+      v.at[0] -= shift;
+      if (std::fabs(v.at[0] - 8) < 1.5 && v.at[1] > 4 && v.at[1] < 12 && v.at[2] > 4) {
+        near.back().push_back(v);
+      }
+    }
+    std::sort(near.back().begin(), near.back().end(), [](const CellPoint &a, const CellPoint &b) {
+      return std::lexicographical_compare(a.at, a.at + 3, b.at, b.at + 3,
+                                          [](double p, double q) { return p < q - 1e-6; });
+    });
+    test_assert(near.back().size() >= 16 && near.back().size() == near[0].size());
+    for (size_t i = 0; i < std::min(near[0].size(), near.back().size()); i++) {
+      for (int a = 0; a < 3; a++) {
+        test_assert(std::fabs(near.back()[i].at[a] - near[0][i].at[a]) < 1e-6);
+      }
+    }
+  }
+}
+
 /* ---- the space ---- */
 
 void test_cut_off()
@@ -455,6 +519,15 @@ void test_cut_off()
     const Result r = mesh_of(f, options);
     test_assert(!r.report.cut_off_at_box && topology(r.mesh).manifold());
     test_assert(std::fabs(volume(r.mesh) - std::pow(size / cell, 3)) < 1e-3);
+  }
+  {
+    /* The same beside the origin, where the model and the space round their distances differently */
+    Formula f;
+    const double sizes[5] = {0.4, 0.4, 0.4, 0, 0};
+    f.add(Op::box, f.add(Op::sub, f.add(Op::x), f.constant(0.1)), f.add(Op::sub, f.add(Op::y), f.constant(0.3)),
+          f.add(Op::sub, f.add(Op::z), f.constant(0.7)), sizes);
+    const Result r = mesh_of(f, {{-0.1, 0.1, 0.5}, {0.3, 0.5, 0.9}, 0.03});
+    test_assert(!r.fault && !r.report.cut_off_at_box && topology(r.mesh).manifold());
   }
   {
     /* Everything is inside: the space itself */
@@ -570,6 +643,7 @@ void test_limits()
   test_assert(kind(with(0.8, 0, 1)) == Kind::cell_too_small);
   test_assert(kind(with(0.8, -1, 1)) == Kind::cell_too_small);
   test_assert(kind(with(0.8, std::numeric_limits<double>::quiet_NaN(), 1)) == Kind::cell_too_small);
+  test_assert(kind(with(0.8, -0.05, -1)) == Kind::cell_too_small);
   test_assert(kind(with(0, 0.05, 1)) == Kind::empty_space);
   test_assert(kind(with(std::numeric_limits<double>::infinity(), 0.05, 1)) == Kind::empty_space);
   test_assert(kind(with(std::numeric_limits<double>::quiet_NaN(), 0.05, 1)) == Kind::empty_space);
@@ -605,6 +679,11 @@ void test_limits()
     test_assert(!mesh_of(ball(0.6), o).fault);
     o.most_triangles--;
     test_assert(mesh_of(ball(0.6), o).fault.kind == Kind::too_many_triangles);
+    for (const int64_t most : {int64_t(1), int64_t(0), int64_t(-10), std::numeric_limits<int64_t>::min()}) {
+      o.most_triangles = most;
+      const MeshFault fault = mesh_of(ball(0.6), o).fault;
+      test_assert(fault.kind == Kind::too_many_triangles && std::isfinite(fault.cell) && fault.cell > o.cell);
+    }
   }
   {
     /* 1 / (1000 (y - y) + 1) is 1, but no interval shows it. */
@@ -705,6 +784,8 @@ int main()
   test_model();
   test_known_shapes();
   test_zero_at_grid_points();
+  test_value_sizes();
+  test_ridge_between_blocks();
   test_cut_off();
   test_infinite_values();
   test_not_a_number();

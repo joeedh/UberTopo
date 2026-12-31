@@ -13,7 +13,7 @@ namespace ubertopo::implicit {
 
 static constexpr double kSlopeStep = 1e-4;     /* in cells */
 static constexpr double kTiny = 1e-13;         /* in cells. It stands for 0, so that 0 counts as outside */
-static constexpr double kRootTolerance = 1e-7; /* of the two values at the ends */
+static constexpr double kRootTolerance = 2e-7; /* of the smaller of the two values at the ends */
 static constexpr double kRootLength = 1e-9;    /* of the edge */
 static constexpr double kTouch = 1e-6;         /* in cells. A surface this close to the space's border isn't cut off */
 static constexpr double kCutoff = 0.05;
@@ -237,11 +237,15 @@ bool CrossingFinder::sample(const int32_t (&first)[3], const Graph &graph, bool 
   return true;
 }
 
-/** How close to 0 a value has to be, or -1 if an end is infinite or too large. */
+/** How close to 0 a value has to be, or -1 if an end is infinite or too large.
+ *
+ * The smaller end counts. A part of the larger one could be more than the whole value at the other end, and then a point
+ * right beside that end would do. */
 double root_tolerance(double a, double b)
 {
-  const double sum = std::fabs(a) + std::fabs(b);
-  return sum < std::numeric_limits<double>::infinity() ? kRootTolerance * sum : -1;
+  a = std::fabs(a);
+  b = std::fabs(b);
+  return a + b < std::numeric_limits<double>::infinity() ? kRootTolerance * std::min(a, b) : -1;
 }
 
 /** Finds all crossing points of the block. False if a value isn't a number.

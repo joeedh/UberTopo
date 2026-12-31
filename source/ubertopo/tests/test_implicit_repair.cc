@@ -373,12 +373,15 @@ Cleaned clean(const ContourMesh &contour, const CellGrid &grid)
 }
 
 /** Balls and rings that are only a few grid steps wide, with far more vertices than there is room for. Most of their
- * sides have to go, down to where one more would tear the surface. */
-void test_narrow_pieces()
+ * sides have to go, down to where one more would tear the surface.
+ *
+ * With 6 steps in a cell all can be repaired. With 4, half a cell is so little that this limit often decides, and then
+ * not all can be. */
+void test_narrow_pieces(double steps)
 {
   FailureLog log("narrow pieces");
   SplitMix64 rng(4);
-  int joined = 0;
+  int joined = 0, refused = 0;
   for (int64_t n = 0; n < cases(400); n++) {
     const auto any = [&](double lo, double hi) { return lo + (hi - lo) * rng.unit(); };
     ContourMesh contour;
@@ -392,20 +395,22 @@ void test_narrow_pieces()
     }
     damage(contour, rng, .3, .05);
     const int want = euler(contour);
-    Cleaned c = clean(contour, {{0, 0, 0}, 6});
+    Cleaned c = clean(contour, {{0, 0, 0}, steps});
     TriangleMesh rounded;
-    round_to_grid(contour, {{0, 0, 0}, 6}, rounded);
+    round_to_grid(contour, {{0, 0, 0}, steps}, rounded);
     log.count_case();
     joined += c.report.repair.joined;
-    log.check(c.ok, [&] { fprintf(stderr, "mesh %d: a fault of kind %d is left", int(n), int(c.fault.kind)); });
+    refused += !c.ok;
+    log.check(c.ok || steps < 6, [&] { fprintf(stderr, "mesh %d: a fault of kind %d is left", int(n), int(c.fault.kind)); });
     if (!c.ok) {
       continue;
     }
-    check_result(log, int(n), rounded, c.mesh, 6);
-    log.check(euler(c.mesh) == want && c.pieces.list.size() == 1,
+    check_result(log, int(n), rounded, c.mesh, steps);
+    log.check((euler(c.mesh) == want && c.pieces.list.size() == 1) || (steps < 6 && c.pieces.list.size() == 0),
               [&] { fprintf(stderr, "mesh %d: Euler characteristic %d, not %d", int(n), euler(c.mesh), want); });
   }
-  printf("  %d sides joined\n", joined);
+  printf("  %g steps: %d sides joined, %d meshes couldn't be repaired\n", steps, joined, refused);
+  test_assert(refused < cases(400) / 2);
   test_assert(joined > cases(400) * 5);
   log.finish();
 }
@@ -523,7 +528,8 @@ void test_nesting()
       add_ball(m, {8, 12, 12}, 2, 2, kHollow);
       add_ball(m, {16, 12, 12}, 2, 2, kHollow);
       add_ball(m, {4, 4, 4}, 1.5, 2);
-      test_assert(nested_like(clean(m, grid), {{true, -1}, {false, 0}, {false, 0}, {true, -1}}));
+      const Cleaned c = clean(m, grid);
+      test_assert(nested_like(c, {{true, -1}, {false, 0}, {false, 0}, {true, -1}}) && c.report.widest.width == -1);
     }
     const struct {
       bool inner_hollow, outer, outer_hollow;
@@ -570,6 +576,7 @@ void test_nesting()
   add_ball(ball, middle, .2, 0);
   c = clean(ball, {{0, 0, 0}, 100});
   test_assert(nested_like(c, {{true, -1}}) && c.report.nested_wrongly == 1);
+  test_assert(c.report.widest.width == 90 && c.report.widest.lo[0] == 1155 && c.report.widest.hi[2] == 1245);
 }
 
 /** Pieces that the rounding leaves no volume, or turns inside out. */
@@ -625,7 +632,8 @@ int main()
   test_pairs();
   test_whole_meshes();
   test_random_repairs();
-  test_narrow_pieces();
+  test_narrow_pieces(6);
+  test_narrow_pieces(4);
   test_own_triangles();
   test_no_repair();
   test_nesting();

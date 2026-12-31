@@ -522,7 +522,8 @@ void test_many_parts()
 
 void test_text()
 {
-  detail::Words words("x\ny\nz\nsphere 0 1 2 1 0x1p+0\nmark 3 7\nconst 2\nmax 4 5\n");
+  const std::string text = "x\ny\nz\nsphere 0 1 2 1 0x1p+0\nmark 3 7\nconst 2\nmax 4 5\n";
+  detail::Words words(text);
   Formula f;
   for (int i = 0; i < 7; i++) {
     test_assert(detail::read_node(words, f));

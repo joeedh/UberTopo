@@ -14,6 +14,7 @@ struct CleanReport {
   RepairReport repair;
   uint32_t flat_or_inverted = 0; /* pieces dropped because they had no volume any more, or were turned inside out */
   uint32_t nested_wrongly = 0;   /* pieces smaller than a cell that were dropped because of what is around them */
+  WidestDropped widest;          /* of all these */
 };
 
 struct CleanFault {

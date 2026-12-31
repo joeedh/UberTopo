@@ -16,8 +16,8 @@ struct MeshOptions {
   double lo[3], hi[3]; /* the space of the model, in its units. What reaches out of it is cut off */
   double cell = 0;     /* the edge of a cell, in the model's units */
   double meters_per_unit = 1;
-  int threads = 1; /* the result doesn't depend on it */
-  int64_t most_triangles = 1'000'000;
+  int threads = 1; /* at most 256 are used. The result doesn't depend on it */
+  int64_t most_triangles = 1'000'000; /* less than 2 counts as 2 */
   bool find_small = true; /* fills MeshReport::small_places, which can take 40 % of all the time */
 };
 
@@ -39,8 +39,11 @@ struct MeshReport {
   bool cut_off_at_box = false;
   /** Vertices that were moved by a step of the grid or more, or joined, because the rounding had made triangles meet. */
   uint32_t repairs = 0;
-  /** Bubbles that were left out: they became flat, or are smaller than a cell and can't be where they are. */
+  /** Separate pieces that were left out. Most are bubbles: they are smaller than a cell and can't be where they are, or
+   * the rounding made them flat. But the rounding can also make a wide plate flat, if it is thinner than about a step of
+   * the grid (0.12 mm). So the box around the widest piece is given, in the model's units. */
   uint32_t dropped_pieces = 0;
+  SmallPlaces::Place widest_dropped = {};
   /** Two parts were combined by a calculation that is no union or cut, so the name there is a guess: the first one. The
    * first such place, in the model's units. */
   bool unclear_owner = false;

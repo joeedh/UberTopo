@@ -559,6 +559,9 @@ void Repairer::make(const Change &change)
  * whose waves are as small as the cells has thousands, and each costs about a millisecond in every round. */
 constexpr int kMostHopeless = 1000;
 
+/* The same for the changes that helped, since each takes about 3 ms. The test models needed 26 at most. */
+constexpr uint32_t kMostChanges = 2000;
+
 /** Makes the best change for the fault of triangle @p a, or of @p a and @p b. False if none leaves fewer faults. */
 bool Repairer::attempt(uint32_t a, uint32_t b)
 {
@@ -668,25 +671,28 @@ bool Repairer::run(FaultPlace &left)
   marks_.resize(mesh_.triangle_count());
   std::fill(marks_.begin(), marks_.end(), 0u);
 
+  const auto too_many = [&] {
+    return hopeless_ >= kMostHopeless || report_.moved + report_.joined >= kMostChanges;
+  };
   /* A change can bring new faults, and can help where nothing helped before. So it goes on as long as there are any. */
   while (!faults.none()) {
     bool changed = false;
     for (const uint32_t t : faults.collapsed) {
-      while (hopeless_ < kMostHopeless && collapsed_.contains(t) && attempt(t, t)) {
+      while (!too_many() && collapsed_.contains(t) && attempt(t, t)) {
         changed = true;
       }
     }
     for (const BadPair &p : faults.pairs) {
-      while (hopeless_ < kMostHopeless && is_bad(p) && attempt(p.first, p.second)) {
+      while (!too_many() && is_bad(p) && attempt(p.first, p.second)) {
         changed = true;
       }
     }
     list_faults(faults);
-    const bool give_up = hopeless_ >= kMostHopeless && !faults.none();
+    const bool give_up = too_many() && !faults.none();
     if (changed && !give_up) {
       continue;
     }
-    const uint32_t dropped = give_up ? 0 : drop_flat_and_inverted(mesh_, pieces_, gone_);
+    const uint32_t dropped = give_up ? 0 : drop_flat_and_inverted(mesh_, pieces_, gone_, report_.widest);
     if (!dropped) {
       left = first_place(mesh_, faults, cell_);
       return false;
