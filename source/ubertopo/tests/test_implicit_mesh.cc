@@ -187,7 +187,7 @@ void test_cycles()
     }
   }
   test_assert(with_joins == 36);
-  log.finish();
+  test_assert(log.finish());
 }
 
 /* ---- the solver ---- */
@@ -263,7 +263,7 @@ void test_solve_planes()
   const double none[3][3] = {}, zero[3] = {};
   solve_planes(none, zero, y);
   test_assert(y[0] == 0 && y[1] == 0 && y[2] == 0);
-  log.finish();
+  test_assert(log.finish());
 }
 
 /* ---- the prototype ---- */

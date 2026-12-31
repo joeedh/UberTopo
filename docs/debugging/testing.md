@@ -324,3 +324,13 @@ Part of [the debugging guide](../debugging.md): flaky, slow or vacuous tests, mu
 - **Symptom:** a chamfer test run by hand printed nothing for two seconds, which looked like success. It had stopped at an exception that nobody caught.
 - **Cause:** on Windows such a program ends with code `0xC0000409` and prints no message. Behind a pipe (`test.exe | tail`), the shell shows the last program's exit code.
 - **Fix / technique:** run tests with `ctest`, or look at `${PIPESTATUS[0]}`. To find the exception, catch `std::exception` around the call in a scratch copy and print `what()`.
+
+## A test prints failures but its program exits with 0
+
+- **Symptom:** a test in a group printed `[...] 3 failure(s)` and still counted as passed. Only with `LITESTL_TEST_NO_BREAK=1`,
+  which the CTest presets set. Without it the program stops at the first failed assert.
+- **Cause:** `test_group.cmake` renames the global `retval` for each file of a group. `FailureLog::finish()` is an inline function
+  in litestl's `test_harness.h` that sets `retval`. The linker keeps one copy of it for the whole program, so it sets the flag of
+  one file, whichever test is running.
+- **Fix / technique:** write `test_assert(log.finish());`. The outer assert is compiled in the test's own file. The implicit tests
+  do this. A bare `log.finish();` is safe only in a program with a single test file.

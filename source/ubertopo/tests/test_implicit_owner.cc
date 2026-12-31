@@ -623,7 +623,7 @@ void test_values_stay()
       log.check(ok, [&] { fprintf(stderr, "graph %d: a mark changes the shorter graph", int(i)); });
     }
   }
-  log.finish();
+  test_assert(log.finish());
 }
 
 /* ---- a second implementation ---- */
@@ -929,7 +929,7 @@ void test_random()
     cuts += tree.cuts;
     ties += tree.ties;
   }
-  log.finish();
+  test_assert(log.finish());
   printf("random graphs: %lld points, %lld with an owner, %lld mixed, %lld named after what was cut, %lld equal values, "
          "%lld graphs too large\n",
          (long long)compared, (long long)owned, (long long)mixed, (long long)cuts, (long long)ties, (long long)too_large);

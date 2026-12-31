@@ -155,7 +155,7 @@ void test_pairs()
                           GridPoint(Lattice(0), Lattice(1), Lattice(0))};
   const uint32_t v[3] = {0, 1, 2}, back[3] = {0, 2, 1};
   test_assert(meet_wrongly(GridTriangle(p[0], p[1], p[2], v), GridTriangle(p[0], p[2], p[1], back)));
-  log.finish();
+  test_assert(log.finish());
 }
 
 /* ---- faults of a whole mesh ---- */
@@ -251,7 +251,7 @@ void test_whole_meshes()
     });
   }
   test_assert(with_pairs > cases(60) / 4 && bodies > cases(60) / 4);
-  log.finish();
+  test_assert(log.finish());
 }
 
 /* ---- the repair ---- */
@@ -352,7 +352,7 @@ void test_random_repairs()
   /* With this much damage, some have turned so far into themselves that small changes don't help. */
   test_assert(refused <= cases(800) / 50);
   test_assert(faulty > cases(800) / 6 && moved > cases(800) / 8 && joined > cases(800) / 8);
-  log.finish();
+  test_assert(log.finish());
 }
 
 struct Cleaned {
@@ -412,7 +412,7 @@ void test_narrow_pieces(double steps)
   printf("  %g steps: %d sides joined, %d meshes couldn't be repaired\n", steps, joined, refused);
   test_assert(refused < cases(400) / 2);
   test_assert(joined > cases(400) * 5);
-  log.finish();
+  test_assert(log.finish());
 }
 
 /** The top of an L-shaped block is a fan of triangles around a vertex that lies on the line of one side, so one triangle

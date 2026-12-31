@@ -75,7 +75,7 @@ void test_reference_values(const Loaded &m)
     log.check(off <= 1e-9, [&] { fprintf(stderr, "%s point %d: %g, not %g", m.file.name.c_str(), i, v[i], m.file.value[i]); });
   }
   printf("%s: largest difference %.1e of the model's size\n", m.file.name.c_str(), worst);
-  log.finish();
+  test_assert(log.finish());
 }
 
 /* ---- check 2 ---- */
@@ -210,7 +210,7 @@ void test_single_operations()
                              Op(op) == Op::log || Op(op) == Op::pow;
     test_assert(bounded > all / 4 && (may_give_up || bounded == all));
   }
-  log.finish();
+  test_assert(log.finish());
 }
 
 /** Nothing may be decided by a node that could give not-a-number. */
@@ -285,7 +285,7 @@ void test_model_intervals(const Loaded &m, Random &r)
       check_intervals(log, evaluator, m.model.graph(), box, points, m.file.name.c_str());
     }
   }
-  log.finish();
+  test_assert(log.finish());
 }
 
 /* ---- check 4 ---- */
@@ -365,7 +365,7 @@ void test_random_graphs(int64_t rounds, uint64_t seed)
   printf("random graphs: %.0f %% of the nodes are left\n", 100.0 * double(nodes_after) / double(nodes_before));
   test_assert(nodes_after < nodes_before * 6 / 10);
   bits.finish();
-  log.finish();
+  test_assert(log.finish());
 }
 
 /** The corners of a block, and the points beside them where the differences for slopes are taken. */
@@ -427,7 +427,7 @@ void test_model_bits(const Loaded &m, Random &r)
   printf("%s: %d blocks, %.0f %% of the nodes and parts are left\n", m.file.name.c_str(), blocks, 100 * share / blocks);
   test_assert(blocks >= std::min(int(cases(40)), 20));
   test_assert(share / blocks < 0.5);
-  log.finish();
+  test_assert(log.finish());
 }
 
 /** The box lies between two parts of a sweep or an outline, on its diagonal. The part that is farther from the middle by
@@ -490,7 +490,7 @@ void test_parts_on_both_sides()
     farther_wins += b - a > radius && std::fabs(v - (b - radius)) < 1e-9;
   }
   test_assert(farther_wins > int(cases(400)) / 4);
-  log.finish();
+  test_assert(log.finish());
 }
 
 /** An extrude whose y is exp() of a distance. A distance's interval comes from the middle of the box, so that of a flat
@@ -519,7 +519,7 @@ void test_interval_beyond_parent()
   points.add(0, 1, 1);
   points.add(-1, 0.999, 1);
   check_intervals(log, evaluator, child, part, points, "part of the box");
-  log.finish();
+  test_assert(log.finish());
 }
 
 /** An outline with a vertex 5e-5 cells above a block. The points for slopes at the top of the block are above it, where
@@ -549,7 +549,7 @@ void test_corner_in_margin()
   double v;
   evaluator.values(child, &points.x[0], &points.y[1], &points.z[0], 1, &v);
   test_assert(std::fabs(v + 1) < 1e-12); /* 1 inside of the edge at x = -1 */
-  log.finish();
+  test_assert(log.finish());
 }
 
 /* ---- floor, log and pow ---- */
@@ -658,7 +658,7 @@ void test_pow()
                 [&] { fprintf(stderr, "interval at %a", a); });
     }
   }
-  log.finish();
+  test_assert(log.finish());
 }
 
 /** Zeros, infinities and the like give the same bits alone and between others. */
@@ -676,7 +676,7 @@ void test_special_values()
     OfX f(op, 2.5);
     check_same_bits(log, f.evaluator, f.model.graph(), f.model.graph(), points, "special values", true);
   }
-  log.finish();
+  test_assert(log.finish());
 }
 
 /** Blocks that touch the planes through the middle of a superellipsoid. */

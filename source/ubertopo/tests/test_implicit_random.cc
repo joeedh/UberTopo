@@ -97,7 +97,7 @@ int main(int argc, char **argv)
     log.count_case();
     log.check(run(i, one, tally), [&] { fprintf(stderr, "graph %d", i); });
   }
-  log.finish();
+  test_assert(log.finish());
   printf("%d bodies with %lld faces, %lld repairs, %lld dropped pieces, %lld with small places, %lld searches ended early\n",
          tally.bodies, (long long)tally.faces, (long long)tally.repairs, (long long)tally.dropped,
          (long long)tally.with_small, (long long)tally.ended_early);
