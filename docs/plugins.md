@@ -1,7 +1,10 @@
 # C++ plugins that use UberTopo
 
-A plugin is a few C++ functions that are compiled and loaded as commands while the host runs. With UberTopo's
-headers it can edit a complex in ways that no command offers, such as adding a vertex.
+A plugin is a few C++ functions that are compiled and loaded while the host runs. With UberTopo's headers it can have:
+
+- **commands** that edit a complex in ways that no other command offers, such as adding a vertex. This page is about them;
+- **nodes of procedural graphs.** The start of `source/ubertopo/dcc/plugin_nodes.h` explains them with a whole example, and
+  [procedural-plugin-ops.md](design/procedural-plugin-ops.md) says how they work.
 
 - **Read coredcc's guide first,** [docs/plugins.md](https://github.com/joeedh/coredcc/blob/master/docs/plugins.md)
   in its repository: where plugins work, what every plugin needs, what not to do, building and loading.

@@ -10,7 +10,7 @@ Index of everything under `docs/`. Update this file whenever a doc is added, mov
 | [decisions.md](decisions.md) | Project decision log, DEC-001 onward, and open questions |
 | [procedural-decisions.md](procedural-decisions.md) | The owner's decisions on the procedural systems (PD-001 to PD-054), from 2026-12-20 |
 | [building.md](building.md) | Building and testing: CMake presets, test tiers, the local check, CI, when a phase is done |
-| [plugins.md](plugins.md) | C++ plugins that use UberTopo (`dcc/`): an example of a command, what is validated and what isn't, the build handler |
+| [plugins.md](plugins.md) | C++ plugins that use UberTopo (`dcc/`): an example of a command, where nodes of procedural graphs are explained, what is validated and what isn't, the build handler |
 | [debugging.md](debugging.md) | Running debugging guide: how to add an entry, and every entry title by topic file (UV entries are in debugging-uv.md) |
 | [debugging/shell-and-git.md](debugging/shell-and-git.md) | Debugging: Shell, scripts, git and the workstation |
 | [debugging/build.md](debugging/build.md) | Debugging: Build and toolchain |
@@ -62,7 +62,7 @@ Index of everything under `docs/`. Update this file whenever a doc is added, mov
 
 - [procedural-ir-text.md](design/procedural-ir-text.md) — The text of a procedural graph as `proc/` reads and writes it: the graph text, the values text, lists, grids, literals, types, switches, what is checked, limits, hashes, and the promise to read old texts
 - [procedural-migrations.md](design/procedural-migrations.md) — How to change an op, an enum or a list so that saved documents still load: versions, steps, former names, what happens at load, what the tests find and what they can't
-- [procedural-plugin-ops.md](design/procedural-plugin-ops.md) — How ops of plugins are added, replaced and removed while documents are open: the internal functions, the revision of the table, builds in the cache's keys, what hosts that run graphs have to do
+- [procedural-plugin-ops.md](design/procedural-plugin-ops.md) — Nodes that C++ plugins add to procedural graphs (`dcc/plugin_nodes.h`), and how they come, change and go while documents are open: names, errors, the internal functions, warnings about values without a place, the revision of the table, builds in the cache's keys, what hosts that run graphs have to do
 
 - [procedural-placements.md](design/procedural-placements.md) — Frames, prototypes with connectors, and placements: the agreed columns, mirroring, what each `place.*` op does and refuses, the reader for hosts, and what a type with shared parts tells the cache
 - [procedural-assembly-copies.md](design/procedural-assembly-copies.md) — Copies of a finished assembly with `assembly.place`, each with its own pose: masts and gates as examples, wires between the copies, putting two tables together with `merge`, the whole line as one object with `assembly.merge`, joined bodies, the way back to a copy, errors, times
