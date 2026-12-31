@@ -449,6 +449,20 @@ void test_review_cases()
   run("review 8", kWall, [](Library &l, auto leaf, int32_t body) { l.intersect(body, leaf(0)); });
 }
 
+/** Points on a cut that isn't in the graph: the part that was cut there, and never a tool. */
+void test_cut_off()
+{
+  Library l;
+  l.intersect(wall(l), l.negative(l.part(l.box({0, 0, 0}, 1, 4, 1), kBore)));
+  Model model;
+  test_assert(!model.build(l.f));
+  const double x[3] = {0.5, 0.5, 2}, y[3] = {0, 0, 0}, z[3] = {0, 0, 0};
+  const uint8_t cut_off[3] = {1, 0, 1};
+  int32_t owner[3];
+  test_assert(find_owners(model, x, y, z, 3, owner, cut_off) == -1);
+  test_assert(owner[0] == kWall && owner[1] == kBore && owner[2] == kWall);
+}
+
 /* ---- shared nodes and large graphs ---- */
 
 /** Each level uses the one before it twice, so there are 2^200 ways from the root to the first node. */
@@ -920,6 +934,7 @@ int main()
   test_other_calculations();
   test_ties();
   test_review_cases();
+  test_cut_off();
   test_shared_nodes();
   test_many_parts();
   test_text();

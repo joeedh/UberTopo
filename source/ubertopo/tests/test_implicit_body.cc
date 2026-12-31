@@ -278,6 +278,103 @@ void test_mesh_faults()
   }
 }
 
+/* ---- Names of parts ---- */
+
+/** Checks each face by its middle. expected(x, y, z), in cells from the middle of the model, gives the number of a name
+ * in Body::classes, or -1 near a border between two parts. Returns how many faces each name has. */
+template <typename Expected> std::vector<int> check_names(const MadeBody &made, double cell, Expected expected)
+{
+  std::vector<int> count(made.body.classes.size());
+  int wrong = 0;
+  const Contents c(made.body);
+  for (int f = 0; f < int(c.parts.faces.size()); f++) {
+    double middle[3] = {};
+    for (int i = 0; i < 3; i++) {
+      for (int a = 0; a < 3; a++) {
+        middle[a] += double(c.parts.vertices[int(c.parts.corners[3 * f + i])].at[a].raw) / 8192 / 3 / cell;
+      }
+    }
+    const int name = expected(middle[0], middle[1], middle[2]);
+    wrong += name >= 0 && name != int(c.parts.faces[f].name);
+    count[c.parts.faces[f].name]++;
+  }
+  test_assert(wrong == 0);
+  return count;
+}
+
+/** A wall with a post on it, a bore with a name through the wall and a slot without one. The wall reaches out of its
+ * space, and the bore lies at the border of the space. */
+void test_part_names()
+{
+  constexpr double kCell = 0.05;
+  Formula f;
+  const auto moved_box = [&](double x, double y, double z, double sx, double sy, double sz) {
+    const double sizes[5] = {sx, sy, sz, 0, 0};
+    return f.add(Op::box, f.add(Op::sub, f.add(Op::x), f.constant(x)), f.add(Op::sub, f.add(Op::y), f.constant(y)),
+                 f.add(Op::sub, f.add(Op::z), f.constant(z)), sizes);
+  };
+  const int32_t wall = f.mark(moved_box(0, 0, -0.5, 4, 4, 0.6), 0);   /* up to z = -0.2 */
+  const int32_t post = f.mark(ball(f, 0.4, 0.4, 0.1, 0.35), 1);        /* sinks into the wall */
+  const int32_t bore = f.mark(moved_box(-0.9, 0, 0, 0.5, 0.5, 4), 2);  /* x from -1.15 to -0.65, over the border at -1 */
+  const int32_t slot = moved_box(0, -0.6, -0.2, 0.3, 0.3, 0.3);        /* down to z = -0.35 */
+  cut(f, cut(f, f.add(Op::min, wall, post), bore), slot);
+  const shape::PartNames parts[3] = {{"wall", "brick"}, {"post", "wood"}, {"thread", "steel"}};
+  shape::ImplicitBodyNames names{{7, 11}, {"model", "stone"}, parts};
+  Model model;
+  test_assert(!model.build(f));
+  PersistentId hash[2];
+  for (const int threads : {1, 4}) {
+    MadeBody made;
+    MeshOptions options = options_for(1, kCell);
+    options.threads = threads;
+    made.ok = make_implicit_body(model, options, names, true, made.body, made.report, made.fault);
+    test_assert(made.ok && made.report.cut_off_at_box && !made.report.unclear_owner);
+    /* In the order of the letters; nothing is without an owner. */
+    const auto &classes = made.body.classes;
+    test_assert(classes.size() == 3 && is(classes[0], "post") && is(classes[1], "thread") && is(classes[2], "wall"));
+    const std::vector<int> count = check_names(made, kCell, [](double x, double y, double z) {
+      const double px = x - 8, py = y - 8;
+      if (z > -4 + 1.5) {
+        return 0;
+      }
+      if (px * px + py * py < 8 * 8) {
+        return z > -4 - 1.5 ? -1 : 2;
+      }
+      /* The bore: its walls at x = -13 and y = -5 and 5 */
+      const bool deep = z < -4 - 1.5 && z > -16 + 1.5;
+      if (deep && x > -20 + 1.5 && x < -13 + 0.5 && std::fabs(y) < 5 + 0.5) {
+        return 1;
+      }
+      return x < -13 + 1.5 && std::fabs(y) < 5 + 1.5 ? -1 : 2;
+    });
+    test_assert(count[0] > 200 && count[1] > 200 && count[2] > 5000);
+    hash[threads == 4] = content_hash(made.body);
+    if (threads == 1) {
+      printf("names: %d post, %d thread, %d wall\n", count[0], count[1], count[2]);
+    }
+  }
+  test_assert(hash[0] == hash[1]);
+}
+
+/** Two parts in a calculation that is no union: the report says where. */
+void test_unclear_names()
+{
+  Formula f;
+  const int32_t a = f.mark(ball(f, 0, 0, 0, 0.5), 0), b = f.mark(ball(f, 0.2, 0, 0, 0.5), 1);
+  f.add(Op::mul, f.add(Op::add, a, b), f.constant(0.5));
+  const shape::PartNames parts[2] = {{"left", "stone"}, {"right", "stone"}};
+  Model model;
+  test_assert(!model.build(f));
+  MadeBody made;
+  made.ok = make_implicit_body(model, options_for(1, 0.1), {{7, 11}, {"model", "stone"}, parts}, true, made.body,
+                               made.report, made.fault);
+  test_assert(made.ok && made.report.unclear_owner && made.body.classes.size() == 1 && is(made.body.classes[0], "left"));
+  double value;
+  Evaluator(model).values(model.graph(), made.report.unclear_at, made.report.unclear_at + 1, made.report.unclear_at + 2, 1,
+                          &value);
+  test_assert(std::fabs(value) < 1e-6);
+}
+
 /* ---- Small things ---- */
 
 /** Whether a listed place holds the ball, and isn't much larger. */
@@ -578,6 +675,8 @@ int main()
   test_units();
   test_faults();
   test_mesh_faults();
+  test_part_names();
+  test_unclear_names();
   test_small_things();
   test_nothing_small();
   test_only_small_things();

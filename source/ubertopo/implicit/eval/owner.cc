@@ -46,8 +46,8 @@ public:
     return int64_t(order_.size());
   }
 
-  /** @p values: those of all nodes at @p n points. Returns the root's answers. */
-  const Answer *answer(const double *values, int n)
+  /** @p values: those of all nodes at @p n points. */
+  void answer(const double *values, int n)
   {
     answers_.resize<false>(questions_.size() * size_t(n));
     std::fill_n(answers_.data(), n, Answer()); /* nobody's */
@@ -65,7 +65,11 @@ public:
         answer_mix(question, n, out);
       }
     }
-    return answers_.data() + size_t(order_[0]) * n;
+  }
+  /** The root's answers. @p cut_part: the part that was cut there. */
+  const Answer *root(bool cut_part, int n) const
+  {
+    return row(root_[cut_part], n);
   }
 
 private:
@@ -130,7 +134,8 @@ private:
       return;
     }
     index_.resize(4 * graph_.nodes.size());
-    ask(root, false, false);
+    root_[0] = ask(root, false, false);
+    root_[1] = ask(root, false, true);
     for (int32_t i = root; i >= 0; i--) {
       for (int kind = 0; kind < 4; kind++) {
         if (const int32_t index = index_[4 * size_t(i) + kind]) {
@@ -221,13 +226,15 @@ private:
   util::Vector<uint8_t> marked_; /* for each node: whether it could have an owner */
   util::Vector<int32_t> index_;  /* for each node and kind: its question, or 0 */
   util::Vector<Question> questions_;
+  int32_t root_[2] = {0, 0};
   util::Vector<int32_t> order_; /* a question comes before those that it asks */
   util::Vector<Answer> answers_;
 };
 
 } // namespace
 
-int find_owners(const Model &model, const double *x, const double *y, const double *z, int count, int32_t *owner)
+int find_owners(const Model &model, const double *x, const double *y, const double *z, int count, int32_t *owner,
+                const uint8_t *cut_off)
 {
   std::fill_n(owner, count, -1);
   Finder finder(model);
@@ -244,10 +251,12 @@ int find_owners(const Model &model, const double *x, const double *y, const doub
   for (int first = 0; first < count; first += batch) {
     const int n = std::min(count - first, batch);
     evaluator.all_values(graph, x + first, y + first, z + first, n, values.data());
-    const Answer *answers = finder.answer(values.data(), n);
+    finder.answer(values.data(), n);
+    const Answer *answers[2] = {finder.root(false, n), finder.root(true, n)};
     for (int i = 0; i < n; i++) {
-      owner[first + i] = answers[i].part;
-      if (answers[i].mixed && first_mixed < 0) {
+      const Answer &answer = answers[cut_off && cut_off[first + i]][i];
+      owner[first + i] = answer.part;
+      if (answer.mixed && first_mixed < 0) {
         first_mixed = first + i;
       }
     }

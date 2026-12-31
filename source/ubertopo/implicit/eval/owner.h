@@ -23,9 +23,13 @@ namespace ubertopo::implicit {
  * A minus sign is the second operand of `sub`, a factor that is a negative constant, or division by one. "Constant" means
  * a node of that kind, not a calculation with constants.
  *
+ * @p cut_off: null, or for each point whether it lies on a cut that isn't in the graph, like the border of the space. It
+ * belongs to the part that was cut there.
+ *
  * Returns the first point where two different owners met in one of the other calculations on the way to the result, or
  * -1. A model without marks costs one look at its nodes. Otherwise each call prepares the whole graph again and needs up
  * to 17 MB (more only for graphs with over a million nodes), so give it many points at once. */
-int find_owners(const Model &model, const double *x, const double *y, const double *z, int count, int32_t *owner);
+int find_owners(const Model &model, const double *x, const double *y, const double *z, int count, int32_t *owner,
+                const uint8_t *cut_off = nullptr);
 
 } // namespace ubertopo::implicit

@@ -152,7 +152,7 @@ static MeshFault::Kind kind_of(CleanFault::Kind kind)
   return MeshFault::Kind::hollow_in_nothing;
 }
 
-/** Steps 1 to 4 and 7. */
+/** Steps 1 to 4, 7 and 8. */
 static bool make_contour_and_search(const MeshInput &input, const MeshOptions &options, ContourMesh &mesh,
                                     MeshReport &report, MeshFault &fault)
 {
@@ -172,9 +172,8 @@ static bool make_contour_and_search(const MeshInput &input, const MeshOptions &o
     return false;
   }
   report.cut_off_at_box = crossings.cut_off_at_box;
-  /* The owners will be found here (step 8): one for each of crossings.all. Triangles 2 i and 2 i + 1 get that of
-   * crossing i. */
   make_mesh_of(input, crossings, mesh);
+  report.unclear_owner = !find_triangle_owners(input, crossings, mesh.owner, report.unclear_at);
   return true;
 }
 

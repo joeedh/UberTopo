@@ -41,6 +41,10 @@ struct MeshReport {
   uint32_t repairs = 0;
   /** Bubbles that were left out: they became flat, or are smaller than a cell and can't be where they are. */
   uint32_t dropped_pieces = 0;
+  /** Two parts were combined by a calculation that is no union or cut, so the name there is a guess: the first one. The
+   * first such place, in the model's units. */
+  bool unclear_owner = false;
+  double unclear_at[3] = {};
   SmallPlaces small_places;
 };
 
@@ -87,7 +91,7 @@ bool make_mesh(const Model &model, const MeshOptions &options, TriangleMesh &mes
 
 /** Its first part, before the rounding: steps 1 to 4 of the plan. Fills only MeshReport::cut_off_at_box.
  *
- * The coordinates of the vertices are in cells from grid_origin() (divide.h). */
+ * The coordinates of the vertices are in cells from grid_origin() (divide.h). No triangle has an owner yet. */
 bool make_contour(const Model &model, const MeshOptions &options, ContourMesh &mesh, MeshReport &report,
                   MeshFault &fault);
 

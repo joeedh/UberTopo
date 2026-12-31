@@ -1,8 +1,8 @@
 #pragma once
 
 /** \file
- * Crossing points, vertices and triangles. The mesher calls these functions in this order; between the first two come
- * those of cycles.h. */
+ * Crossing points, vertices and triangles. The mesher calls find_crossings() first, then those of cycles.h, then
+ * the others. */
 
 #include <cstdint>
 
@@ -16,6 +16,7 @@ namespace ubertopo::implicit {
 struct Crossing {
   double t;         /* the place, from 0 at the lower end to 1 */
   double normal[3]; /* of length 1, pointing outward, or 0 if the slope is of no use */
+  bool cut_off;     /* the space and not the model decides there */
 };
 
 struct Crossings {
@@ -37,6 +38,11 @@ struct MeshInput {
 
 /** Steps 1 and 2. False if there is a fault. */
 bool find_crossings(const MeshInput &input, int64_t most_triangles, Crossings &crossings, MeshFault &fault);
+
+/** Step 8. Fills the owners, which must have the right size already. False if a point's owner is only a guess, because two
+ * parts were combined by a calculation; @p at gets the first such place. */
+bool find_triangle_owners(const MeshInput &input, const Crossings &crossings, util::Vector<int32_t> &owner,
+                          double (&at)[3]);
 
 /** Step 3. Fills the vertices and their keys, which must have the right size already. */
 void place_vertices(const MeshInput &input, const Crossings &crossings, const BlockMap &map, ContourMesh &mesh);

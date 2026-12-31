@@ -6,6 +6,7 @@
 #include <limits>
 #include <utility>
 
+#include "ubertopo/implicit/eval/owner.h"
 #include "ubertopo/implicit/mesh/cycles.h"
 
 namespace ubertopo::implicit {
@@ -43,6 +44,7 @@ struct CrossedEdge {
   int axis;
   double end[2][3];
   double t; /* the last place that was tried */
+  bool cut_off; /* the space and not the model decides there */
 };
 
 /** The edges of one block. */
@@ -208,6 +210,7 @@ bool CrossingFinder::sample(const int32_t (&first)[3], const Graph &graph, bool 
       const int corner = c[0] * step[0] + c[1] * step[1] + c[2];
       CrossedEdge &edge = edges_.edge[edges_.count];
       edge.axis = axis;
+      edge.cut_off = false;
       for (int a = 0; a < 3; a++) {
         edge.end[0][a] = at[a][c[a]];
         edge.end[1][a] = at[a][c[a] + (a == axis)];
@@ -303,12 +306,15 @@ bool CrossingFinder::search(const Graph &graph, bool needs_space)
 void CrossingFinder::check_box(const Graph &graph)
 {
   const double touch = kTouch * grid_.cell;
-  for (int i = 0; i < edges_.count && !found_.cut_off_at_box; i++) {
+  for (int i = 0; i < edges_.count; i++) {
     double p[3], model, distance;
     edges_.point(i, 0, 0, p);
-    divider_.closed.parts(graph, p[0], p[1], p[2], model, distance);
-    /* Also true if the model has no value outside the space */
-    found_.cut_off_at_box = distance > -touch && !(model >= -touch);
+    if (state_.input.space.distance(p[0], p[1], p[2]) > -touch) {
+      divider_.closed.parts(graph, p[0], p[1], p[2], model, distance);
+      /* Also true if the model has no value outside the space */
+      edges_.edge[i].cut_off = !(model >= -touch);
+      found_.cut_off_at_box |= edges_.edge[i].cut_off;
+    }
   }
 }
 
@@ -341,7 +347,7 @@ void CrossingFinder::add_normals(const Graph &graph, bool needs_space)
     else {
       g[0] = g[1] = g[2] = 0;
     }
-    found_.crossings.append({edges_.edge[i].t, {g[0], g[1], g[2]}});
+    found_.crossings.append({edges_.edge[i].t, {g[0], g[1], g[2]}, edges_.edge[i].cut_off});
   }
 }
 
@@ -729,6 +735,63 @@ void make_triangles(const MeshInput &input, const Crossings &crossings, const Bl
     counter.run([&](int32_t number) { block_quads(splitter, number); });
     splitter.flush();
   });
+}
+
+/* ---- step 8 ---- */
+
+bool find_triangle_owners(const MeshInput &input, const Crossings &crossings, util::Vector<int32_t> &owner,
+                          double (&at)[3])
+{
+  const util::Vector<GraphNode> &nodes = input.model.graph().nodes;
+  if (std::none_of(nodes.begin(), nodes.end(), [](const GraphNode &node) { return node.op == Op::mark; })) {
+    std::fill_n(owner.data(), owner.size(), -1);
+    return true;
+  }
+  const int count = int(crossings.all.size());
+  util::Vector<double> place[3];
+  util::Vector<uint8_t> cut_off;
+  for (util::Vector<double> &p : place) {
+    p.resize<false>(size_t(count));
+  }
+  cut_off.resize<false>(size_t(count));
+  int crossing = 0;
+  for (const Block &block : crossings.blocks) {
+    for (int axis = 0; axis < 3; axis++) {
+      for (uint64_t rest = block.crossed[axis]; rest; rest &= rest - 1, crossing++) {
+        const int c = std::countr_zero(rest);
+        const int32_t cell[3] = {block.first[0] + c / 16, block.first[1] + c / 4 % 4, block.first[2] + c % 4};
+        for (int a = 0; a < 3; a++) {
+          place[a][crossing] = input.grid.coordinate(a, cell[a]);
+        }
+        double &along = place[axis][crossing];
+        along += crossings.all[crossing].t * (input.grid.coordinate(axis, cell[axis] + 1) - along);
+        cut_off[crossing] = crossings.all[crossing].cut_off;
+      }
+    }
+  }
+  util::Vector<int32_t> part;
+  part.resize<false>(size_t(count));
+  util::Vector<int> guess; /* the first of each thread, or -1 */
+  guess.resize(size_t(input.threads));
+  on_threads(input.threads, [&](int thread) {
+    const int first = int(int64_t(count) * thread / input.threads);
+    const int end = int(int64_t(count) * (thread + 1) / input.threads);
+    const int found = find_owners(input.model, place[0].data() + first, place[1].data() + first,
+                                  place[2].data() + first, end - first, part.data() + first, cut_off.data() + first);
+    guess[thread] = found < 0 ? -1 : first + found;
+  });
+  for (int i = 0; i < count; i++) {
+    owner[2 * i] = owner[2 * i + 1] = part[i];
+  }
+  for (const int found : guess) {
+    if (found >= 0) {
+      for (int a = 0; a < 3; a++) {
+        at[a] = place[a][found];
+      }
+      return false;
+    }
+  }
+  return true;
 }
 
 } // namespace ubertopo::implicit
