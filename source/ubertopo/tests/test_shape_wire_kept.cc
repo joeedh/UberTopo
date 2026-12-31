@@ -304,15 +304,16 @@ void test_ids()
   UT_CHECK(kept(deep, 6, 0) && same_as_fresh(deep));
 }
 
-/* Another op, another version of the op and another kind don't find it, whatever the key is. A value that is there
+/* Another op, another version or build of the op and another kind don't find it, whatever the key is. A value that is there
  * stays. */
 void test_whose_value()
 {
-  const auto make = [](uint32_t version) {
+  const auto make = [](uint32_t version, uint64_t build = 0) {
     OpTable t;
     string why;
     for (const char *name : {"keep.a", "keep.b"}) {
       OpDef op = make_op(name, version, {}, {{"found", kFloat}}, {{"kept", kFloat, false, Value()}});
+      op.build = build;
       op.fn = [](OpCall &c) {
         const Hash128 key = ident::derive(ident::tag::TestOnly, "the same");
         const Datum value = c.find_kept("one", key);
@@ -324,7 +325,7 @@ void test_whose_value()
     }
     return t;
   };
-  const OpTable first = make(1), second = make(2);
+  const OpTable first = make(1), second = make(2), corrected = make(2, 7);
   Bench b;
   b.table = &first;
   const std::string text = "def d1 root\n  out 1 float \"a\"\n  out 2 float \"b\"\n  node 5 keep.a\n  node 6 keep.b\n"
@@ -346,6 +347,12 @@ void test_whose_value()
   b.table = &second;
   b.use(other);
   UT_CHECK(gives(7, -1, 2, 0));
+  /* the same text with another function in the op, and then the old one again */
+  b.table = &corrected;
+  UT_CHECK(gives(9, -1, 2, 0));
+  UT_CHECK(gives(11, 9, 0, 2));
+  b.table = &second;
+  UT_CHECK(gives(13, 7, 0, 2));
 }
 
 /* ---- Tables and limits ---- */

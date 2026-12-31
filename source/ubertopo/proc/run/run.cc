@@ -21,12 +21,21 @@ Value convert(const Value &v, TypeId to)
   return out;
 }
 
+/* Nothing for an op of the product, so its keys are the same with and without plugins. */
+static void add_build(Hasher128 &h, const OpDef &op)
+{
+  if (op.build != 0) {
+    h.str("build").u64(op.build);
+  }
+}
+
 /* ---- Values that ops keep ---- */
 
 Hash128 OpCall::kept_key(std::string_view kind, const Hash128 &key) const
 {
   Hasher128 h(ident::tag::ProcKept);
   h.str(view(op_->name)).u32(op_->version).str(kind).h128(key);
+  add_build(h, *op_);
   return h.finish();
 }
 
@@ -114,6 +123,7 @@ bool Runner::prepare(int d)
     for (const Param &param : node.params) {
       h.h128(Datum(table_, param.value).hash());
     }
+    add_build(h, op);
     p.key[n] = h.finish();
     if (op.role == OpRole::FeedbackWrite) {
       p.write[index_of(*p.def, node.inputs[0].source.id)] = int(n);

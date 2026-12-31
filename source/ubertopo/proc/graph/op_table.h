@@ -2,8 +2,11 @@
 
 /* The table of ops and value types that a graph may use.
  *
- * It is ordinary data that a program makes and passes on; there is no global table. The bridge
- * makes coredcc node types from it, and the run side checks a text against it, so both read the
+ * It is ordinary data that a program makes and passes on; there is no global table. Ops and types are only added to it.
+ * A program that replaces ops makes another table, from a copy of one with the ops that stay, so that the types keep
+ * their indices.
+ *
+ * The bridge makes coredcc node types from it, and the run side checks a text against it, so both read the
  * same signatures. proc/ knows no geometry: a body or a `Ref` to a face is a type with a name. */
 
 #include "ubertopo/proc/value/list.h"
@@ -97,6 +100,14 @@ struct OpDef {
    * Its outputs then have to name the row of each copied part in the column `copy_of`. The evaluator reads it for
    * RunOptions::copy_row_keys only. It isn't part of the op's signature, and no hash and no text has it. */
   int copy_rows_input = -1;
+  /** Which build of the code `fn` is, for an op that can be replaced while the program runs. 0 for the ops of the
+   * product. An op of a plugin has the address of its function: code is never unloaded, so a corrected function has
+   * another address, also if only something that it calls was corrected.
+   *
+   * Two ops with the same name, version and build have to be the same op. It is in the keys of the cache, so that a
+   * replaced op doesn't give old results. It isn't part of the op's signature, and no text and no id has it, so that
+   * ids of faces stay when an op is corrected. */
+  uint64_t build = 0;
 };
 
 class OpTable {

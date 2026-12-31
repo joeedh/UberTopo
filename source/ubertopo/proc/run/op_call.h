@@ -133,7 +133,8 @@ public:
    * time. */
 
   /** What a call of this op kept under @p key in this run or an earlier one, or `none`. @p kind is a word for what
-   * the value is, for ops that keep several things. The op's name and version count too, so that no other op gets it.
+   * the value is, for ops that keep several things. The op's name, version and build count too, so that no
+   * other op gets it, and neither does one that has replaced this one.
    *
    * - The value may depend only on @p key. So everything that it was made from has to be in the key: numbers with all
    *   their bits, texts with their lengths, and also the ids in the value and the depth of its book.

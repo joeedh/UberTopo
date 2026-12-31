@@ -18,6 +18,42 @@ using namespace ubertopo::test;
 
 namespace {
 
+/* ---- What finds an entry ---- */
+
+/* One op of three gets another function, and says so by its build. The cache serves both tables. */
+void test_build()
+{
+  const auto make = [](uint64_t build, OpFn middle) {
+    OpTable t;
+    string why;
+    const OpFn plus_one = [](OpCall &c) { c.give_number(0, c.number(0) + 1); };
+    for (const char *name : {"b.first", "b.middle", "b.last"}) {
+      const bool is_middle = !strcmp(name, "b.middle");
+      OpDef op = make_op(name, 1, {InputDef{"x", kFloat, false, number(0)}}, {{"y", kFloat}});
+      op.fn = is_middle ? middle : plus_one;
+      op.build = is_middle ? build : 0;
+      UT_CHECK(t.add_op(op, why) >= 0);
+    }
+    return t;
+  };
+  const OpFn twice = [](OpCall &c) { c.give_number(0, c.number(0) * 2); };
+  const OpFn thrice = [](OpCall &c) { c.give_number(0, c.number(0) * 3); };
+  const OpFn sum = [](OpCall &c) { c.give_number(0, c.number(0) + c.number(0)); };
+  const OpTable first = make(0, twice), second = make(5, thrice), third = make(6, sum);
+  Bench b;
+  b.table = &first;
+  b.use(graph_text("def d1 root\n  out 1 float \"y\"\n  node 5 b.first\n    x = value\n  node 6 b.middle\n    x = 5 y\n"
+                   "  node 7 b.last\n    x = 6 y\n  result 1 = 7 y\n"));
+  const auto gives = [&](const OpTable &t, double y, int64_t runs) {
+    b.table = &t;
+    b.run_ok();
+    return b.r.outputs[0].value().f[0] == y && b.r.stats.op_runs == runs && b.r.stats.cache_hits == 3 - runs;
+  };
+  UT_CHECK(gives(first, 3, 3) && gives(second, 4, 2) && gives(first, 3, 0) && gives(second, 4, 0));
+  UT_CHECK(gives(third, 3, 1)); /* what comes after an equal result is found */
+  UT_CHECK(b.cache.size() == 6);
+}
+
 /* ---- What is thrown out ---- */
 
 /* Three chains of two ops. Each value parameter gives its chain another result. */
@@ -657,6 +693,7 @@ int main(int argc, char **argv)
     return ut_test_end();
   }
   const auto start = std::chrono::steady_clock::now();
+  test_build();
   test_order();
   test_failed_run();
   test_refused_strict_run();
