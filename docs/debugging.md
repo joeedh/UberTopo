@@ -269,4 +269,6 @@ moved there verbatim in W20 (2026-12-08). Add new UV entries there.
 - A fold within one fan of triangles is hidden from random tests
 - The repair of a contoured mesh takes minutes
 - Two equal faults differ in `memcmp`
+- A surface moves by half a cell when the values are large
+- A test reads garbage on Linux, but not on Windows
 - The names of two flush parts are speckled

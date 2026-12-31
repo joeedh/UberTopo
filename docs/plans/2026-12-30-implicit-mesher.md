@@ -1,6 +1,47 @@
 # Plan: mesher for implicit surfaces in C++
 
-Stage 4 of [implicit-surfaces.md](../design/implicit-surfaces.md). Status: **reviewed by a fresh agent, waiting for the owner.** No code is written before that.
+Stage 4 of [implicit-surfaces.md](../design/implicit-surfaces.md). Status: **built** (2026-12-31), see the [result](#result-2026-12-31).
+
+## Result (2026-12-31)
+
+`make_implicit_body` (`shape/implicit/implicit_body.h`) turns a graph into a closed body with names and materials, or gives an error with its place.
+
+**Tests**
+
+- **Before the rounding,** all 24 models have the same triangles as `mdc.py`, and vertices within 7e-14 cells. clang-cl, MSVC and gcc write the same bytes.
+- **After the repair,** 22 models on 5 grids have no fault left and pass `check_body`. So do the 141 meshes of the [prototype's test](#test-of-the-repair).
+- **Random graphs:** none of 3,600 gave a body that fails the check. 14 ended with an error of the repair, against 2,677 bodies (0.5 %).
+- **All planted errors were found,** some only after the tests were improved.
+
+**Times** of the 12 models of the second pilot, on 4 threads of a machine that was also doing other work:
+
+| What | Target | Slowest model |
+|---|---|---|
+| Up to the finished body | 5 s | 2.1 s |
+| The same with the full check | 7 s | 4.4 s |
+| Memory | 1 GB | 390 MB |
+| Repair, share of the time | 10 % | **21 to 38 %, missed** |
+| q2C at half the cell size (822,000 triangles) | None | 8.3 s, 890 MB |
+
+- **The repair misses its target,** because the whole mesh is searched twice for bad pairs, on one thread. That takes up to 0.6 s. The changes themselves take milliseconds.
+  The total is well below its target, so nothing was made more complicated.
+- **Most of the time goes into `build_body`,** about 1 s for 220,000 triangles.
+
+**What differs from the plan**
+
+- **36 sign cases need the correction** of step 3. The plan first said 18.
+- **The search for small things** stops after 500,000 cells plus twice the number of crossings, and the report says so.
+- **The repair gives up after 1,000 tries that found no change.** Without that, a formula made of noise took 30 s to fail. Repairs that succeed had at most 8.
+  It also gives up after 2,000 changes, which take a few seconds. The test models need 26 at most.
+- **A cut by something without a name** asks for the part that was cut, and ignores the names of tools on that way. By the plan's rule, `cut(cut(wall, part(bore)), slot)` had no name near the bore.
+  At the border of the model's space the same rule holds.
+- **`std::thread` instead of litestl's pool:** a generator that runs on the pool would wait for its own workers.
+
+**Known limits**
+
+- **Parts thinner than one grid step** (0.12 mm) may be refused. If such a part is a separate piece, it may be left out instead, and the report then has its box.
+- **Flush faces of two named parts** in a turned model can get single triangles with the other part's name, since rounding decides there. Parts that overlap don't have this problem.
+- **A finite jump in a formula** can move vertices by up to half a cell.
 
 ## Goal
 
@@ -42,7 +83,7 @@ All of it on the 24 saved programs, with prototypes.
 |---|---|
 | `implicit/mesh/mesher.h`, `mesher.cc` | The function, its options, result, report and errors |
 | `implicit/mesh/divide.h`, `.cc` | Dividing space into blocks of 4 cells, on threads |
-| `implicit/mesh/cycles.h`, `.cc` | Which sides of a cell belong to one vertex, and the correction of the 18 cases |
+| `implicit/mesh/cycles.h`, `.cc` | Which sides of a cell belong to one vertex, and the correction of the 36 cases |
 | `implicit/mesh/contour.h`, `.cc` | Crossing points, vertices, triangles |
 | `implicit/mesh/bad_pairs.h`, `.cc` | The exact test for a pair of triangles, and the search through a whole mesh |
 | `implicit/mesh/repair.h`, `.cc` | The repair |
@@ -92,7 +133,7 @@ bool make_mesh(const Model &, const MeshOptions &, TriangleMesh &, MeshReport &,
 
 ### 3. Vertices
 
-- **Cycles** follow the rule in `mdc.py`, as a table with 256 × 64 entries that is calculated once. The correction of the 18 cases looks at the neighbors across a face, and repeats until nothing changes.
+- **Cycles** follow the rule in `mdc.py`, as a table with 256 × 64 entries that is calculated once. The correction of the 36 cases looks at the neighbors across a face, and repeats until nothing changes.
 - **Placement:** the point nearest to the tangent planes at the cycle's crossings, solved from their mean. Eigenvalues below 0.05 of the largest are left out. The vertex stays 2 % inside its cell.
 - **The solver is our own,** for symmetric 3 × 3 matrices, with Jacobi rotations in a fixed order. So every compiler gives the same bits.
 
@@ -188,7 +229,7 @@ Repaired triangles don't cross, but a small piece can still be wrong: one false 
 | `test_implicit_models`, `_random` | `long` | In the scheduled full runs, release builds |
 
 - **`test_implicit_eval` gets the label `san_slow` too.** It takes 10 to 20 s in each sanitizer job of a push, and those jobs are over their time already.
-- **Planted errors,** each of which must be found: no correction of the 18 cases, one vertex for each cell, the rule differs between neighbors, a quad turned, no link condition,
+- **Planted errors,** each of which must be found: no correction of the 36 cases, one vertex for each cell, the rule differs between neighbors, a quad turned, no link condition,
   a change's own triangles not tested, changed triangles missing from the list, no sign check for pieces, a hollow without its own space, owner by the shorter graph, blocks in the order in which they finish.
 - **Models of the first pilot:** they are added to `tests/data/implicit/`, about 220 KB.
 
@@ -234,6 +275,23 @@ Each stage gets a fresh agent with a short brief, and its own commit.
 - **At 3 steps in a cell** a thin sheet kept 8 collapsed triangles, which is why the limit is 6.
 - **An earlier version with flips and without the limit of half a cell** repaired 5,036 places in 267 meshes. Among them were vertices that weren't kept in their cells, and cells of 1 to 3 steps.
 - **Not tested:** cells of different sizes, and how far the borders between parts shift.
+
+## Review of the code (2026-12-31)
+
+By an agent that hadn't seen how the code was written. It ran about 2,700 random formulas of its own, with infinite values, constants up to 1e12 and places far from the origin. All 1,178 bodies passed the full check, and at 340,000 points the inside of the body matched the formula, except for single points near repairs.
+
+| Finding | Change |
+|---|---|
+| 1. If the values on the two sides of the surface differ by a factor of 1e6 or more, the surface lies in the wrong place, by up to a cell, and nothing says so | The tolerance of a crossing point comes from the smaller value |
+| 2. `test_implicit_random` failed, because its formulas have parts and the test gave them no names | Names. This was already fixed when the review ended |
+| 3. A formula with waves as fine as the cells is repaired for minutes: 78,506 changes in 276 s | At most 2,000 changes |
+| 4. A plate of 10 x 10 cells that is thinner than a grid step is left out and counted as a bubble | The report has the box around the widest piece that was left out |
+| 5. Wrong options: fewer than 2 triangles, negative cells with negative units, thousands of threads | Handled |
+| 6. Four planted errors passed all tests: no margin around a block, no tolerance at the border of the space, no check of joined vertices, and a smaller box in the search for nested pieces | Tests for the first three. The box was larger than needed, so that code is gone |
+
+**CI found one more mistake:** `test_implicit_owner` read a string that no longer existed, which only failed on Linux.
+
+**Not checked:** memory use near the limits, and the names against a calculation of the reviewer's own. The `long` tests don't run under sanitizers.
 
 ## Review by a fresh agent (2026-12-30)
 

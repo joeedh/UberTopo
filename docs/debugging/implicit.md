@@ -65,6 +65,7 @@ Problems in `implicit/eval/` (values, intervals and shortened graphs of distance
   again in every round.
 - **Fix / technique:** the repair ends after 1,000 tries that found no change (`kMostHopeless` in `implicit/mesh/repair.cc`). Repairs that succeed had 8 of them at most, in 600 random graphs, 22 models and the damaged meshes of
   `test_implicit_repair`.
+  Waves about three cells long can be repaired, but with thousands of changes at 3 ms each, so there is also a limit of 2,000 changes (`kMostChanges`).
 - **How to spot it:** print the number of bad pairs. The models of the experiment have about 100.
 
 ## Two equal faults differ in `memcmp`
@@ -73,6 +74,20 @@ Problems in `implicit/eval/` (values, intervals and shortened graphs of distance
 - **Cause:** there are unused bytes between the kind and the place. An assignment from a temporary object needn't copy or clear them.
 - **Fix / technique:** compare with `==`.
 - **How to spot it:** the struct has a small member before a larger one.
+
+## A surface moves by half a cell when the values are large
+
+- **Symptom:** a box of 1 m whose formula is multiplied by 1e9 becomes 0.9 m wide. The report is clean.
+- **Cause:** the search for a crossing point ended as soon as the value was below a part of the sum of the values at both ends. If one end is a billion times larger, the value at the other end already is below that.
+- **Fix / technique:** take the part of the smaller value (`root_tolerance` in `implicit/mesh/contour.cc`).
+- **How to spot it:** multiply the formula by a constant. The mesh must stay the same.
+
+## A test reads garbage on Linux, but not on Windows
+
+- **Symptom:** `test_implicit_owner` fails on Linux, at the first line of a text that is right.
+- **Cause:** a reader that keeps a pointer into a `std::string` was given a temporary one, which was gone after that line. On Windows its memory happened to be untouched. The ASan job of the push tier doesn't run this test, as it is `san_slow`.
+- **Fix / technique:** the constructor for temporary strings is deleted, so this no longer compiles.
+- **How to spot it:** run the test under ASan.
 
 ## The names of two flush parts are speckled
 

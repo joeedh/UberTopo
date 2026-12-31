@@ -1,7 +1,7 @@
 # Implicit surfaces that language models can write and check
 
 Status: **draft v0.4** (2026-12-30), rewritten around formulas after the [experiment](../plans/2026-12-29-implicit-experiment-outcome.md).
-Only the evaluator (`implicit/eval/`) is built. No fresh context has reviewed this document. A plan made from it must be pressure-tested first (`CLAUDE.md`).
+The evaluator (`implicit/eval/`) and the mesher (`implicit/mesh/`, `shape/implicit/`) are built. No fresh context has reviewed this document. A plan made from it must be pressure-tested first (`CLAUDE.md`).
 
 ## In short
 
@@ -191,7 +191,7 @@ as many when the cell is halved.
   [comparison](#why-manifold-dual-contouring) and confirmed by the owner.
   - A cell gets one vertex for each separate sheet of surface that passes through it, placed where the smooth pieces of that sheet meet.
     Each grid edge that crosses the surface joins the four vertices around it.
-  - **It keeps sharp edges and is always manifold,** with a correction for 18 cases that the paper overlooks. **It can cross itself,** though rarely.
+  - **It keeps sharp edges and is always manifold,** with a correction for 36 cases that the paper overlooks. **It can cross itself,** though rarely.
 - **Equal cells come first,** since they were tested. Cells of different sizes, which the method allows, come when a model needs them.
 - **Crossings are found exactly and repaired on the finished mesh.** Most come from rounding to the grid. Smaller cells don't always help, so the mesher needs a repair step:
   it moves a corner by one grid step or collapses a side, wherever that leaves fewer bad places. This repaired every place in the
@@ -305,7 +305,7 @@ Plan: [2026-12-30-implicit-speed-test.md](../plans/2026-12-30-implicit-speed-tes
 |---|---|---|
 | 2 | Reader, graph and evaluator with bounds. The evaluator is **done**, the reader isn't | The 24 programs give the same values as the prototype. Random programs never exceed their bounds |
 | 3 | [Comparison of two meshers](#why-manifold-dual-contouring), as prototypes. **Done** | One is chosen by its results |
-| 4 | [Mesher to a `body`](../plans/2026-12-30-implicit-mesher.md), with repair of crossings, names and materials. **Planned.** The graph op follows with the reader | The 24 programs and random ones give closed bodies that pass the `full` check, or an error that names the place |
+| 4 | [Mesher to a `body`](../plans/2026-12-30-implicit-mesher.md), with repair of crossings, names and materials. **Done.** The graph op follows with the reader | The 24 programs and random ones give closed bodies that pass the `full` check, or an error that names the place |
 | 5 | Report, pictures, `measure`, sections | The numbers agree with the experiment's separate judge |
 | 6 | A small check with language models on the finished system: do the untested additions help, or at least do no harm? | Agreed with the owner before it runs, since it costs money. The second pilot cost $20 for 24 runs |
 | 7 | Existing bodies as shapes, noise, cells of different sizes, joined flat faces, more tools | Chosen by need |
