@@ -39,13 +39,11 @@ void append_metres(string &out, double v)
   append(out, " m");
 }
 
-bool find_crossing(const Terrain &terrain, const Measured &along, Crossing &out, string &why)
+/* The one part of the path that is inside of @p half. @p ends_inside: the path may begin or end there. @p area is what
+ * messages call the inside. */
+static bool find_part(const HalfTile &half, const Measured &along, bool ends_inside, const char *area, Crossing &out,
+                      string &why)
 {
-  if (along.path.closed()) {
-    why = "the curve is closed, but has to begin and to end outside the tile";
-    return false;
-  }
-  const HalfTile half = half_tile(terrain);
   /* How far inside the edge the path is, or outside if negative. Along the path it changes by at most 1 m for each metre,
    * so a step of its size can't miss an edge. */
   const auto depth = [&](double distance) {
@@ -55,27 +53,32 @@ bool find_crossing(const Terrain &terrain, const Measured &along, Crossing &out,
   const auto refuse_end = [&](const char *what, double at) {
     why = "the curve ";
     append(why, what);
-    append(why, " inside the tile, ");
+    append(why, " inside ");
+    append(why, area);
+    append(why, ", ");
     append_metres(why, at);
     append(why, " from its edge, but has to do that on the edge or beyond it");
     return false;
   };
   const double length = along.length();
   const double first = depth(0), end = depth(length);
-  if (first > kOnEdge) {
+  if (first > kOnEdge && !ends_inside) {
     return refuse_end("begins", first);
   }
-  if (end > kOnEdge) {
+  if (end > kOnEdge && !ends_inside) {
     return refuse_end("ends", end);
   }
-  bool inside = false;
-  int crossed = 0;
+  /* a path that begins inside enters at its start */
+  bool inside = first > kOnEdge;
+  int crossed = inside ? 1 : 0;
   double places[2] = {0, 0};
   /* where the path was last clearly on the side where it is now, and since when it has been on the edge, or -1 */
   double last = 0, on_edge = -1;
   const auto cross = [&](double to) {
     if (on_edge >= 0 && to - on_edge > kMostOnEdge) {
-      why = "the curve runs along the edge of the tile from the distance ";
+      why = "the curve runs along the edge of ";
+      append(why, area);
+      append(why, " from the distance ");
       append_metres(why, on_edge);
       append(why, " to ");
       append_metres(why, to);
@@ -90,7 +93,9 @@ bool find_crossing(const Terrain &terrain, const Measured &along, Crossing &out,
     }
     const double place = inside ? to : from;
     if (crossed == 2) {
-      why = "the curve enters the tile more than once, at the distances ";
+      why = "the curve enters ";
+      append(why, area);
+      append(why, " more than once, at the distances ");
       append_metres(why, places[0]);
       append(why, " and ");
       append_metres(why, place);
@@ -114,15 +119,38 @@ bool find_crossing(const Terrain &terrain, const Measured &along, Crossing &out,
     }
     s += std::max(std::fabs(d), kOnEdge);
   }
-  if (inside && !cross(length)) {
+  if (inside && end > kOnEdge) {
+    places[1] = length;
+  }
+  else if (inside && !cross(length)) {
     return false;
   }
   if (crossed == 0) {
-    why = "the curve never enters the tile";
+    why = "the curve never enters ";
+    append(why, area);
     return false;
   }
   out = {places[0], places[1]};
   return true;
+}
+
+bool find_crossing(const Terrain &terrain, const Measured &along, Crossing &out, string &why)
+{
+  if (along.path.closed()) {
+    why = "the curve is closed, but has to begin and to end outside the tile";
+    return false;
+  }
+  return find_part(half_tile(terrain), along, false, "the tile", out, why);
+}
+
+bool find_stretch(const Terrain &terrain, const Measured &along, Crossing &out, string &why)
+{
+  if (along.path.closed()) {
+    why = "the curve is closed, but a river needs a start and an end";
+    return false;
+  }
+  const curves::Heightfield &field = terrain.field();
+  return find_part({-field.x0 / kSteps, -field.y0 / kSteps}, along, true, "the samples of the terrain", out, why);
 }
 
 /* ---- ground.follow ---- */

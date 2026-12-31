@@ -164,6 +164,8 @@ op ground.follow 1 exact in terrain:terrain in curve:curve in spacing:float=200 
 op terrain.level 1 exact in terrain:terrain in places:coll in widths:column in depths:column in slope:float=0.5 out terrain:terrain out deepest_cut:float out highest_fill:float
 op terrain.level_along 1 exact in terrain:terrain in curve:curve in width:float=5 in slope:float=0.5 in above:float=0 optional keep:coll optional keep_widths:column optional keep_depths:column out terrain:terrain out deepest_cut:float out highest_fill:float
 op ground.drape 1 exact in terrain:terrain in curve:curve in step:float=2 in above:float=0 out curve:curve
+op ground.descend 1 exact in terrain:terrain in curve:curve in width:float=10 in spacing:float=50 in below:float=0.5 in least_fall:float=5e-04 out curve:curve
+op terrain.basin 1 exact in terrain:terrain in area:profile in frame:frame in depth:float=2 in slope:float=0.3 out terrain:terrain
 op lane_width.add 1 exact optional before:lane_width in key:string in distance:float in width:float out items:lane_width
 op road.lane 1 exact optional before:lanes in key:string in crossfall:float=-0.02 in class:string="lane" in material:string="asphalt" optional widths_before:lane_width param side:road_side param widths:lane_width out lanes:lanes
 op corridor.fit 1 exact in terrain:terrain in curve:curve in lanes:lanes in cut:float=1.5 in fill:float=2 in verge:float=1 in limit:float=40 in step:float=50 in material:string="grass" out corridor:corridor out deepest_cut:float out highest_fill:float
