@@ -192,6 +192,8 @@ All of these are built. `terrain.level`, `terrain.level_along`, `ground.drape` a
 | `terrain.level_along` | Op | terrain, curve, width, slope, above, places to keep → terrain, deepest cut, highest fill | Gives a line a bed that is level across | – | G5 | Yes, in stage 2 of plan 9 | M |
 | `corridor.keep_clear` | Op | corridor, places, widths, depths, distance → corridor | Gives the road back, or an error if it covers a level place | – | G5 | Yes, in stage 5b of plan 9 | S |
 | `ground.drape` | Op | terrain, curve, step, above → curve | Lays a line of straight pieces on the ground | (corner, number) for each added point | G5 | Yes, in stage 2 of plan 9 | S |
+| `water.lake` | Op | terrain, water before, places, levels, closed → water, areas, volumes, depths | Fills hollows up to a level | Row of the place | – | Yes, in stage 1 of [plan 11](../../plans/2026-12-30-water.md) | M |
+| `water.at` | Op | water, terrain, places, farthest → depth, distance, surface | How deep water is, and how far the shore is | Kept | – | Yes, in the same stage | M |
 
 ### Stage 4. Scatter (completes G4)
 
