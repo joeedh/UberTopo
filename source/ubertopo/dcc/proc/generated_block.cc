@@ -2,6 +2,7 @@
 
 #include "ubertopo/dcc/complex_block.h"
 #include "ubertopo/dcc/proc/generated_faces.h"
+#include "ubertopo/dcc/proc/kit.h"
 
 #include "coredcc/api/struct.h"
 #include "coredcc/base/iface/owned.h"
@@ -58,7 +59,8 @@ GeneratedState generated_state(const cd::Library &lib, const Generated &block)
     return GeneratedState::NotRun;
   }
   const GeneratedOutput &s = *block.shown;
-  bool same = s.graph == block.graph() && s.output == block.output;
+  const ProcOps *ops = kit_ops(lib.runtime());
+  bool same = s.graph == block.graph() && s.output == block.output && s.revision == (ops ? ops->revision : 0);
   for (const UsedGraph &u : s.used) {
     same = same && u == used_graph(lib, u.id);
   }
@@ -482,7 +484,7 @@ cd::ApiStruct generated_struct()
   s.addField(output_def(), &Generated::output);
 
   add_reader(s, cd::PropertyDef::stringProp("state"),
-             "NotRun, NoGraph, Failed, Stale (the document changed since the last update) or Ready.",
+             "NotRun, NoGraph, Failed, Stale (the document or a plugin's nodes changed since the last update) or Ready.",
              [](const cd::Library &lib, const Generated &g) {
                return cd::PropValue::ofString(generated_state_name(generated_state(lib, g)));
              });

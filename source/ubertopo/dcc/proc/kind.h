@@ -57,7 +57,8 @@ proc::string proc_socket_name(const proc::TypeDef &type);
  *   make it.
  * - Calling it again with the same ops, or with more, is fine, and two tables may have types in common.
  *   AlreadyExists for an op that is registered with another version, for one that is named `script`, and for a
- *   socket type of the name that has other items or is of another sort. It can't be replaced in one Runtime.
+ *   socket type of the name that has other items or is of another sort. What it registers can't be replaced; only the
+ *   ops of plugins can (plugin_ops.h).
  * - Graphs that are read from then on have their old nodes migrated with @p steps and the former names in @p table
  *   (migrations.h). InvalidArgument for two steps of one version, and for one that would never run.
  */

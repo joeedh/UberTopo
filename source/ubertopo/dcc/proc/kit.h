@@ -26,16 +26,39 @@ inline constexpr const char *kProcKit = "ubertopo.procedural";
  * `rt.kits().add(ubertopo_procedural_kit())`. */
 coredcc::KitDef ubertopo_procedural_kit();
 
-/** What the kit's node types were registered from. A ProcBridge and proc::run() for the Runtime's graphs need exactly
- * these. */
+/** What the node types of procedural graphs were registered from. A ProcBridge and proc::run() for the Runtime's graphs
+ * need exactly these. */
 struct ProcOps {
+  /** The ops of the product first, and after them those of plugins. */
   proc::OpTable table;
   /** How `terrain.grid` reads an `ubertopo.Heights`. */
   ProcSnapshots snapshots;
+  /** Goes up with each change of the ops of plugins. A plugin that has only commands doesn't move it. */
+  uint64_t revision = 0;
 };
 
-/** The ops of the kit in this Runtime, or null if it isn't loaded or failed to load. Each Runtime has its own. They
- * never change or move, and they live as long as the Runtime. */
+/** The ops of the kit in this Runtime, or null if it isn't loaded or failed to load. Each Runtime has its own. They stay
+ * at this address as long as the Runtime lives, but the table changes when a plugin with nodes is loaded, replaced or
+ * removed. `revision` tells that.
+ *
+ * - After a change, a ProcBridge that was made before must not be used again, since it keeps indices of ops and socket
+ *   types. The same goes for a ProcGraph that it gave, and for any index of an op.
+ * - The indices of the types stay, and so do those of the product's ops. A proc::Cache and a proc::State can be kept.
+ * - The table doesn't change while a ProcOpsInUse is there. */
 const ProcOps *kit_ops(const coredcc::Runtime &rt);
+
+/** While one is there, loading, replacing or removing a plugin with nodes is Busy in this Runtime. For whoever runs graphs
+ * with kit_ops() and calls somebody else in between, who might do that: Generators::update() has one, because it tells
+ * watchers of new shapes between two blocks. Does nothing without the kit. */
+class ProcOpsInUse {
+public:
+  explicit ProcOpsInUse(const coredcc::Runtime &rt);
+  ~ProcOpsInUse();
+  ProcOpsInUse(const ProcOpsInUse &) = delete;
+  ProcOpsInUse &operator=(const ProcOpsInUse &) = delete;
+
+private:
+  int *count_ = nullptr;
+};
 
 } // namespace ubertopo::dcc

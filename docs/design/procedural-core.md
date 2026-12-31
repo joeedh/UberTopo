@@ -370,7 +370,7 @@ first in the evaluator's plan (its §5, step 8).
   - The parts that a type lists (`TypeFns::parts`) count once as well, such as a column that several collections share.
     [What a new type has to list](procedural-placements.md#types-whose-values-share-objects).
   - Results are thrown out only when a run has ended, also with an error, the longest unused first. So the limit never changes a result.
-  - Keys are made from content, so a lost result costs one call of its own op, or one rename, and what comes after it is found again. An op
+  - The key of an op that a plugin has also has its build ([more](procedural-plugin-ops.md)). Keys are made from content, so a lost result costs one call of its own op, or one rename, and what comes after it is found again. An op
     with a large grid needs the samples again for that, so the run needs its data source.
 - **A run has a limit of its own** (`RunLimits::max_bytes`, 2 GB by default) for all values that it holds, because none can go before the run ends. It fails with
   `TooLarge` at the node that went over. Equal instances of a group share their objects, so each adds only its ids.

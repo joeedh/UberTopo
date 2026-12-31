@@ -81,7 +81,7 @@ for (const ubertopo::dcc::GeneratedRun &run : *runs) {
 | `NotRun` | `update` hasn't seen the block: it is new, loaded or a copy | Nothing |
 | `NoGraph` | `graph` is null, or the graph is deleted | Nothing |
 | `Failed` | What the block should show has an error or can't be drawn ([below](#errors)). `error` says why | Nothing |
-| `Stale` | `graph`, `output`, a graph that the block uses, or a block with [heights](procedural-terrain.md#heights-in-a-document) that the graph uses has changed since the last `update` | The old output |
+| `Stale` | `graph`, `output`, a graph that the block uses, or a block with [heights](procedural-terrain.md#heights-in-a-document) that the graph uses has changed since the last `update`. Or [nodes of a plugin](procedural-plugin-ops.md) were added, replaced or removed, whether the graph has one or not | The old output |
 | `Ready` | The block is up to date | The output |
 
 - `state` is worked out when it is read, so it is never `Ready` for an old output.

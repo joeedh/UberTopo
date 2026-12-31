@@ -6,6 +6,7 @@
 #include "ubertopo/dcc/proc/height_block.h"
 #include "ubertopo/dcc/proc/height_commands.h"
 #include "ubertopo/dcc/proc/kind.h"
+#include "ubertopo/dcc/proc/kit_state.h"
 #include "ubertopo/gen/all_ops.h"
 
 #include "coredcc/graph/commands.h"
@@ -14,13 +15,6 @@
 namespace ubertopo::dcc {
 
 namespace cd = coredcc;
-
-/** Keeps the kit's ops in the Runtime. Made only when the kit is loaded, so kit_ops() finds none otherwise. */
-struct ProcOpsExt {
-  static constexpr const char *kExtName = "ubertopo.ProcOps";
-  explicit ProcOpsExt(cd::Runtime *) {}
-  ProcOps ops;
-};
 
 static cd::Status register_kit(cd::Runtime &rt)
 {
@@ -38,7 +32,7 @@ static cd::Status register_kit(cd::Runtime &rt)
   CDCC_TRY(register_generated_commands(rt));
   CDCC_TRY(register_generated_overlaps(rt));
   CDCC_TRY(register_height_commands(rt));
-  rt.ext<ProcOpsExt>().ops = std::move(ops);
+  rt.ext<detail::ProcOpsExt>().ops = std::move(ops);
   return cd::Status();
 }
 
@@ -56,8 +50,23 @@ cd::KitDef ubertopo_procedural_kit()
 
 const ProcOps *kit_ops(const cd::Runtime &rt)
 {
-  const ProcOpsExt *found = rt.findExt<ProcOpsExt>();
+  const detail::ProcOpsExt *found = rt.findExt<detail::ProcOpsExt>();
   return found ? &found->ops : nullptr;
+}
+
+ProcOpsInUse::ProcOpsInUse(const cd::Runtime &rt)
+{
+  if (detail::ProcOpsExt *found = rt.findExt<detail::ProcOpsExt>()) {
+    count_ = &found->in_use;
+    ++*count_;
+  }
+}
+
+ProcOpsInUse::~ProcOpsInUse()
+{
+  if (count_) {
+    --*count_;
+  }
 }
 
 } // namespace ubertopo::dcc

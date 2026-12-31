@@ -72,7 +72,8 @@ struct ProcCounts {
 class ProcBridge {
 public:
   /** @p table and @p snapshots must be those that the node types were registered from. All of them, and
-   * @p lib, must outlive the bridge. */
+   * @p lib, must outlive the bridge. The table must not change, since the bridge keeps indices of its ops and types:
+   * make another bridge when ProcOps::revision has moved (kit.h). */
   ProcBridge(const coredcc::Library &lib, const proc::OpTable &table, const ProcSnapshots &snapshots,
              const proc::Limits &limits = proc::Limits());
 

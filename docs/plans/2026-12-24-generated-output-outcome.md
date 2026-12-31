@@ -43,7 +43,7 @@
 
 ### For stage 2
 
-- **Get the table with `dcc::kit_ops(rt)`.** A `ProcBridge` and `proc::run()` need its `table` and `snapshots`. Both keep their addresses until the `Runtime` goes away, so `Generators` has to go away before the `Runtime`.
+- **Get the table with `dcc::kit_ops(rt)`.** A `ProcBridge` and `proc::run()` need its `table` and `snapshots`. Both keep their addresses until the `Runtime` goes away. Since 2026-12-31 the table changes when a plugin with nodes is loaded, replaced or removed, and a `ProcBridge` has to be made again then ([more](../design/procedural-plugin-ops.md)). `Generators` does that. It keeps pointers into the Runtime, so `Generators` has to go away before the `Runtime`.
 - **Register the block type and its commands in `register_kit()`** in `dcc/proc/kit.cc`.
 - **In tests,** `Doc` and `ProofDoc` take a function that loads the kits. `load_kits()` in `test_dcc_proc_kit.cc` is one. `ProofDoc(load_kits, building_recipe(), test::proof_hashes, 0, true)` makes G1 in such a host.
 - **A new op** goes into `add_all_ops()`, and `test_shape_all_ops --write DIR` writes the file again. A changed line in it means that an op has changed, which [PD-017](../procedural-decisions.md#pd-013-to-pd-017-the-evaluator-cores-five-questions-2026-12-23) forbids for the ops in the kept texts.

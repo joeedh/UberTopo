@@ -77,6 +77,9 @@ public:
    * - A graph with an error is run again whenever the document has changed, because the error's place may be in another
    *   group then. The cache has most of the results.
    * - It writes nothing that is saved or undone. The scene is told of a block's new mesh (invalidateData).
+   * - After a plugin with nodes was loaded, replaced or removed (ProcOps::revision), every graph is translated and run
+   *   again. The cache has the results of all ops that didn't change, and a block whose content comes out the same keeps
+   *   its version. While update() runs, such a change is Busy.
    * - Busy while coredcc evaluates a graph or a scene, or while the document is loaded, saved or swept. coredcc doesn't
    *   know when a host draws, so the host must not call it from a function that a render calls.
    * - FailedPrecondition for a Context of another document, or without the kit `ubertopo.procedural`. */
@@ -102,7 +105,8 @@ public:
   {
     return counts_;
   }
-  /** Results of ops, for all graphs of the document. Its limit can be set. */
+  /** Results of ops, for all graphs of the document. Its limit can be set. Those of a plugin's op that was replaced or
+   * removed stay until the limit throws them out. */
   proc::Cache &cache()
   {
     return cache_;
@@ -144,6 +148,8 @@ private:
   shape::KeptTriangles kept_;
   GeneratorCounts counts_;
   bool list_bodies_ = false;
+  /** ProcOps::revision that the bridges were made for. */
+  uint64_t revision_ = 0;
   /** Library::epoch() at the last forget_unused(). */
   uint64_t cleaned_at_ = 0;
 };

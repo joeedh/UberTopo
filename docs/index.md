@@ -62,6 +62,7 @@ Index of everything under `docs/`. Update this file whenever a doc is added, mov
 
 - [procedural-ir-text.md](design/procedural-ir-text.md) — The text of a procedural graph as `proc/` reads and writes it: the graph text, the values text, lists, grids, literals, types, switches, what is checked, limits, hashes, and the promise to read old texts
 - [procedural-migrations.md](design/procedural-migrations.md) — How to change an op, an enum or a list so that saved documents still load: versions, steps, former names, what happens at load, what the tests find and what they can't
+- [procedural-plugin-ops.md](design/procedural-plugin-ops.md) — How ops of plugins are added, replaced and removed while documents are open: the internal functions, the revision of the table, builds in the cache's keys, what hosts that run graphs have to do
 
 - [procedural-placements.md](design/procedural-placements.md) — Frames, prototypes with connectors, and placements: the agreed columns, mirroring, what each `place.*` op does and refuses, the reader for hosts, and what a type with shared parts tells the cache
 - [procedural-assembly-copies.md](design/procedural-assembly-copies.md) — Copies of a finished assembly with `assembly.place`, each with its own pose: masts and gates as examples, wires between the copies, putting two tables together with `merge`, the whole line as one object with `assembly.merge`, joined bodies, the way back to a copy, errors, times
