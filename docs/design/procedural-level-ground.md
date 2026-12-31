@@ -11,7 +11,7 @@ Curved ground can't be cut. So the heights have to change before `terrain.body` 
 | `ground.drape` | Lays a line of straight pieces on the ground, such as a fence |
 | `corridor.keep_clear` | Gives an error if a road digs into the level ground |
 
-Two more ops prepare the ground for water: `terrain.basin` digs a hollow, and `ground.descend` gives a river's line its heights ([stage 3 of the plan for water](../plans/2026-12-30-water/stage-3-rivers.md)).
+Two more ops prepare the ground for water: `terrain.basin` digs a hollow, and `ground.descend` gives a river's line its heights ([guide to water](procedural-water.md)).
 
 ## The order of the steps
 

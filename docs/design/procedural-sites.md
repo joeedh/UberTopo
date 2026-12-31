@@ -7,6 +7,7 @@ Status: **built** by [plan 9](../plans/2026-12-28-small-site.md) on 2026-12-28 (
 | Ground and roads | [procedural-terrain.md](procedural-terrain.md) |
 | Level ground, the drive's bed, lines on the ground | [procedural-level-ground.md](procedural-level-ground.md) |
 | A drive that joins the road | [procedural-drive-joins-road.md](procedural-drive-joins-road.md) |
+| Lakes and rivers, which the example doesn't have | [procedural-water.md](procedural-water.md) |
 | One building | [procedural-buildings.md](procedural-buildings.md) |
 | Fence | [procedural-barriers.md](procedural-barriers.md) |
 | Posts, connectors, joints | [procedural-placements.md](procedural-placements.md) |
