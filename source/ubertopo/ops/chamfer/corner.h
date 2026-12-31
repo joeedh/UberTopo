@@ -76,12 +76,15 @@ enum class CornerPlaneKind : uint8_t {
   EndAgainstFace, /* the same with its front on the other side */
   EndAlongEdge,   /* an end face across a selected edge, with its front towards the far end of the edge */
   EndAgainstEdge, /* the same with its front on the other side */
+  Patch,          /* a face of a patch (corner_style.h). It has no id, only a number */
 };
 
 /** One of the planes. Several names can fit an end face; it gets the first kind that fits, with the smallest id. */
 struct CornerPlane {
   ident::PersistentId id;
   CornerPlaneKind kind = CornerPlaneKind::Face;
+  /** For a face of a patch, its place in CornerWay::patch. */
+  uint32_t number = 0;
 
   bool is_chamfer() const
   {
@@ -89,12 +92,16 @@ struct CornerPlane {
   }
   bool is_end() const
   {
-    return kind > CornerPlaneKind::Chamfer;
+    return kind > CornerPlaneKind::Chamfer && kind < CornerPlaneKind::Patch;
+  }
+  bool is_patch() const
+  {
+    return kind == CornerPlaneKind::Patch;
   }
   friend bool operator==(const CornerPlane &, const CornerPlane &) = default;
   friend bool operator<(const CornerPlane &a, const CornerPlane &b)
   {
-    return a.id == b.id ? a.kind < b.kind : a.id < b.id;
+    return a.id == b.id ? (a.kind == b.kind ? a.number < b.number : a.kind < b.kind) : a.id < b.id;
   }
 };
 
@@ -115,13 +122,24 @@ struct CornerPlanePair {
  * The name can be empty: then all planes meet in one point, or in none. */
 using CornerWayName = litestl::util::Vector<CornerPlanePair>;
 
-/** One way to join the planes. */
+/** One way to join the planes, or the corner with a patch that solve_corner_style() makes. */
 struct CornerWay {
   struct Point {
     /** Relative to the vertex, in the units of the distances. */
     double at[3] = {0, 0, 0};
-    /** All faces and chamfers that have this point as a corner, in order. No two points have the same ones. */
+    /** All faces and chamfers that have this point as a corner, in order. No two points have the same ones, unless there
+     * is a patch. */
     litestl::util::Vector<CornerPlane> planes;
+    /** Only from solve_corner_style(): the old edges and contact lines that end here, in order. Each is named by the two
+     * planes that it lies between, and ends at one point only. Every point has at least one. If an edge between two faces
+     * in one plane ends on a contact line, that line still counts as ending where it did before. */
+    litestl::util::Vector<CornerPlanePair> rays;
+  };
+  /** A face of the patch. */
+  struct PatchFace {
+    /** Counter-clockwise seen from its front, which is on the same side as those of the faces around it. */
+    litestl::util::Vector<uint32_t> outline;
+    double normal[3] = {0, 0, 0};
   };
   /** A new edge from point `a` to point `b`. Seen from the front of `left`, that face is on its left. */
   struct Edge {
@@ -143,8 +161,12 @@ struct CornerWay {
   /** The end face's plane, which goes through the vertex, and its normal. Only if there is one. */
   CornerPlane end_plane;
   double end_normal[3] = {0, 0, 0};
+  /** Only from solve_corner_style(): the faces of the patch. One of them if the patch is flat, else triangles. Edges
+   * between neighbouring faces in one plane can end on a side of the patch, and then a triangle has a fourth corner there. */
+  litestl::util::Vector<PatchFace> patch;
   /** All edges between two of the points. */
   litestl::util::Vector<Edge> new_edges;
+  /** This, the length and the volume are for choosing between ways. solve_corner_style() leaves them empty. */
   CornerWayName name;
   /** The total length of the new edges. Edges that only divide neighbouring faces in one plane don't count, and neither
    * do the parts that they cut off from contact lines. */

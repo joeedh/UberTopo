@@ -102,6 +102,7 @@ moved there verbatim in W20 (2026-12-08). Add new UV entries there.
 - A fast path never runs, and every test passes
 - Random corners differ between Windows and Linux with the same seed
 - A check for rounding faults reports short edges that really lean
+- A test of ties passes although rounding decides them
 
 ## [Memory, lifetimes and sanitizers](debugging/memory.md)
 

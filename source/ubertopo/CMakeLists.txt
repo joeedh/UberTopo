@@ -106,7 +106,8 @@ add_library(ubertopo_ops STATIC ops/mesh_arrays.cc ops/primitives.cc ops/extrude
   ops/chamfer/chamfer_values.cc
   ops/chamfer/corner.cc ops/chamfer/corner_divide.cc ops/chamfer/corner_fill.cc ops/chamfer/corner_log.cc
   ops/chamfer/corner_meet.cc ops/chamfer/corner_region.cc
-  ops/chamfer/corner_ring.cc ops/chamfer/corner_search.cc)
+  ops/chamfer/corner_ring.cc ops/chamfer/corner_search.cc
+  ops/chamfer/corner_style.cc ops/chamfer/corner_way.cc)
 target_link_libraries(ubertopo_ops PUBLIC ubertopo_topo)
 
 # shape/: outlines, shapes and the bodies made of them, as values and ops of procedural graphs (plan

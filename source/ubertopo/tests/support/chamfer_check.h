@@ -139,20 +139,199 @@ inline bool shorter_cut(const ex::World &w, int points, const ex::Face &f, const
   return false;
 }
 
+/* The entry of the ring that each face and each chamfer belongs to. */
+struct Entries {
+  std::vector<ex::Entry> ring;
+  std::vector<const ex::Entry *> of_face, of_chamfer;
+
+  explicit Entries(const ex::Corner &c) : ring(ex::ring_of(c)), of_face(c.size()), of_chamfer(c.size())
+  {
+    for (const ex::Entry &e : ring) {
+      if (e.chamfer) {
+        of_chamfer[size_t(e.source)] = &e;
+      }
+      for (const int f : e.faces) {
+        of_face[size_t(f)] = &e;
+      }
+    }
+  }
+};
+
+/* An end face or a face of a patch. */
+template <typename P> struct Closing {
+  ops::CornerPlane name;
+  std::vector<int> at;
+  /* itself, or triangles that cover it if it is only nearly flat */
+  std::vector<ex::FaceIn<P>> parts;
+};
+
+/* The outlines of a way as polygons that are closed with far points. The names of closing faces come last. */
+struct Polygons {
+  std::vector<ex::Face> faces;
+  std::vector<ops::CornerPlane> names;
+
+  const ex::Face &of(const ops::CornerPlane &name) const
+  {
+    return faces[size_t(std::find(names.begin(), names.end(), name) - names.begin())];
+  }
+};
+
+/* Checks the outlines and the new edges of a way: null if all is well. The points of the way are the first ones in @p w,
+ * with the same numbers. */
+template <typename P>
+const char *wrong_outlines(const ex::Corner &c, const Entries &entries, const ops::ChamferCorner &in,
+                           const ops::CornerWay &way, ex::World &w, const std::vector<Closing<P>> &closing, Polygons &out)
+{
+  const int k = int(c.size());
+  const int points = int(way.points.size());
+  std::vector<ex::Face> &polygons = out.faces;
+  std::vector<ops::CornerPlane> &names = out.names;
+  size_t corners = 0;
+  const auto named = [&](const auto &from, const ops::CornerPlane &name) {
+    corners += from.size();
+    return from.size() > 0 && std::all_of(from.begin(), from.end(), [&](auto p) {
+             return int(p) < points && std::count(way.points[int(p)].planes.begin(), way.points[int(p)].planes.end(), name);
+           });
+  };
+  /* the first and last point of an outline lie on the lines of its edges */
+  const auto on_line = [&](int point, size_t edge, int s) {
+    if (c.selected[edge]) {
+      const size_t f = s == 0 ? (edge + size_t(k) - 1) % size_t(k) : edge;
+      return side(entries.of_chamfer[edge]->plane, w[point]) == 0 && side(entries.of_face[f]->plane, w[point]) == 0;
+    }
+    const ex::B3 r = ex::cross(w[point].x, ex::big(c.ray[edge]));
+    return r[0].sign() == 0 && r[1].sign() == 0 && r[2].sign() == 0;
+  };
+  const auto ray_end = [&](size_t i, int s) {
+    return c.selected[i] ? ex::far_point(c.square(i, s), c.foot[i][size_t(s)], c.ray[i])
+                         : ex::far_point({0, 0, 0}, 0, c.ray[i]);
+  };
+  for (int i = 0; i < k; i++) {
+    const size_t a = size_t(i), b = size_t((i + 1) % k);
+    ex::Face f;
+    f.plane = entries.of_face[a]->plane;
+    f.at.push_back(w.add(ray_end(a, 1)));
+    std::vector<I3> dirs;
+    ex::sweep(f.plane.n, c.ray[a], c.ray[b], dirs);
+    for (const I3 d : dirs) {
+      f.at.push_back(w.add(ex::far_point({0, 0, 0}, 0, d)));
+    }
+    f.at.push_back(w.add(ray_end(b, 0)));
+    const ops::CornerPlane name{in.faces[i].id};
+    if (!named(way.faces[i], name)) {
+      return "a face's outline";
+    }
+    f.at.insert(f.at.end(), way.faces[i].begin(), way.faces[i].end());
+    if (!on_line(int(way.faces[i][0]), b, 0) || !on_line(f.at.back(), a, 1)) {
+      return "a face's outline doesn't end on its edges";
+    }
+    polygons.push_back(f);
+    names.push_back(name);
+    if (!c.selected[a]) {
+      if (way.chamfers[i].size() > 0) {
+        return "a chamfer on an edge that isn't selected";
+      }
+      continue;
+    }
+    ex::Face h;
+    h.plane = entries.of_chamfer[a]->plane;
+    h.at = {w.add(ray_end(a, 0)), w.add(ray_end(a, 1))};
+    const ops::CornerPlane chamfer{in.edges[i].id, ops::CornerPlaneKind::Chamfer};
+    if (!named(way.chamfers[i], chamfer)) {
+      return "a chamfer's outline";
+    }
+    h.at.insert(h.at.end(), way.chamfers[i].begin(), way.chamfers[i].end());
+    if (!on_line(int(way.chamfers[i][0]), a, 1) || !on_line(h.at.back(), a, 0)) {
+      return "a chamfer's outline doesn't end on its contact lines";
+    }
+    polygons.push_back(h);
+    names.push_back(chamfer);
+  }
+  for (const ex::Face &f : polygons) {
+    if (!w.simple(f)) {
+      return "an outline isn't simple";
+    }
+  }
+  for (size_t i = 0; i < polygons.size(); i++) {
+    for (size_t j = 0; j < i; j++) {
+      if (w.cross_each_other(polygons[i], polygons[j])) {
+        return "two faces cross";
+      }
+    }
+  }
+  std::vector<std::vector<int>> outlines;
+  for (const ex::Face &f : polygons) {
+    outlines.push_back(f.at);
+  }
+  for (size_t i = 0; i < closing.size(); i++) {
+    if (!named(closing[i].at, closing[i].name)) {
+      return "the outline of an end face or a patch";
+    }
+    for (const ex::FaceIn<P> &f : closing[i].parts) {
+      if (!w.simple(f)) {
+        return "the outline of an end face or a patch isn't simple";
+      }
+      for (const ex::Face &g : polygons) {
+        if (w.cross_each_other(f, g)) {
+          return "an end face or a patch crosses another face";
+        }
+      }
+      for (size_t j = 0; j < i; j++) {
+        for (const ex::FaceIn<P> &g : closing[j].parts) {
+          if (w.cross_each_other(f, g)) {
+            return "two faces of a patch cross";
+          }
+        }
+      }
+    }
+    names.push_back(closing[i].name);
+    outlines.push_back(closing[i].at);
+  }
+  for (const ops::CornerWay::Point &q : way.points) {
+    corners -= q.planes.size();
+  }
+  if (corners != 0) {
+    return "a point names a plane that doesn't have it";
+  }
+  std::vector<bool> finite(w.points.size(), false);
+  std::fill(finite.begin(), finite.begin() + points, true);
+  if (!ex::World::one_fan_each(outlines, finite)) {
+    return "a point without one fan";
+  }
+
+  /* the list of new edges */
+  size_t edges = 0;
+  for (size_t i = 0; i < outlines.size(); i++) {
+    for (size_t x = 0; x < outlines[i].size(); x++) {
+      const int a = outlines[i][x], b = outlines[i][(x + 1) % outlines[i].size()];
+      if (a >= points || b >= points || a > b) {
+        continue;
+      }
+      edges++;
+      bool listed = false;
+      for (const ops::CornerWay::Edge &e : way.new_edges) {
+        for (size_t j = 0; j < outlines.size(); j++) {
+          listed = listed || (int(e.a) == a && int(e.b) == b && e.left == names[i] && e.right == names[j] && j != i &&
+                              ex::World::has_edge(outlines[j], a, b));
+        }
+      }
+      if (!listed) {
+        return "a new edge isn't listed";
+      }
+    }
+  }
+  if (edges != way.new_edges.size()) {
+    return "the number of new edges";
+  }
+  return nullptr;
+}
+
 /* One way of the solver as exact polygons: null if all is well, or what is wrong. */
 inline const char *wrong_with(const ex::Corner &c, const ops::ChamferCorner &in, const ops::CornerWay &way)
 {
   const int k = int(c.size());
-  const std::vector<ex::Entry> ring = ex::ring_of(c);
-  std::vector<const ex::Entry *> of_face(static_cast<size_t>(k)), of_chamfer(static_cast<size_t>(k));
-  for (const ex::Entry &e : ring) {
-    if (e.chamfer) {
-      of_chamfer[size_t(e.source)] = &e;
-    }
-    for (const int f : e.faces) {
-      of_face[size_t(f)] = &e;
-    }
-  }
+  const Entries entries(c);
+  const std::vector<ex::Entry> &ring = entries.ring;
   std::optional<ex::Entry> end;
   if (way.end.size() > 0) {
     for (const ex::End &e : ex::ends_of(c)) {
@@ -178,7 +357,7 @@ inline const char *wrong_with(const ex::Corner &c, const ops::ChamferCorner &in,
     for (int i = 0; i < k && !p.is_end(); i++) {
       if (p.is_chamfer() ? in.edges[i].id == p.id : in.faces[i].id == p.id) {
         index = i;
-        return p.is_chamfer() ? of_chamfer[size_t(i)] : of_face[size_t(i)];
+        return p.is_chamfer() ? entries.of_chamfer[size_t(i)] : entries.of_face[size_t(i)];
       }
     }
     return nullptr;
@@ -272,126 +451,16 @@ inline const char *wrong_with(const ex::Corner &c, const ops::ChamferCorner &in,
     }
   }
 
-  /* the outlines, closed with far points */
-  const int points = int(way.points.size());
-  std::vector<ex::Face> polygons;
-  std::vector<ops::CornerPlane> names;
-  const auto far = [&](const ex::Point &p) { return w.add(p); };
-  const auto list = [&](const litestl::util::Vector<uint32_t> &from, ex::Face &f, const ops::CornerPlane &name) {
-    for (const uint32_t p : from) {
-      if (int(p) >= points) {
-        return false;
-      }
-      const auto &planes = way.points[int(p)].planes;
-      if (std::find(planes.begin(), planes.end(), name) == planes.end()) {
-        return false;
-      }
-      f.at.push_back(int(p));
-    }
-    return from.size() > 0;
-  };
-  /* the first and last point of an outline lie on the lines of its edges */
-  const auto on_line = [&](int point, size_t edge, int s) {
-    if (c.selected[edge]) {
-      const size_t f = s == 0 ? (edge + size_t(k) - 1) % size_t(k) : edge;
-      return side(of_chamfer[edge]->plane, w[point]) == 0 && side(of_face[f]->plane, w[point]) == 0;
-    }
-    const ex::B3 r = ex::cross(w[point].x, ex::big(c.ray[edge]));
-    return r[0].sign() == 0 && r[1].sign() == 0 && r[2].sign() == 0;
-  };
-  const auto ray_end = [&](size_t i, int s) {
-    return c.selected[i] ? ex::far_point(c.square(i, s), c.foot[i][size_t(s)], c.ray[i])
-                         : ex::far_point({0, 0, 0}, 0, c.ray[i]);
-  };
-  for (int i = 0; i < k; i++) {
-    const size_t a = size_t(i), b = size_t((i + 1) % k);
-    ex::Face f;
-    f.plane = of_face[a]->plane;
-    f.at.push_back(far(ray_end(a, 1)));
-    std::vector<I3> dirs;
-    ex::sweep(f.plane.n, c.ray[a], c.ray[b], dirs);
-    for (const I3 d : dirs) {
-      f.at.push_back(far(ex::far_point({0, 0, 0}, 0, d)));
-    }
-    f.at.push_back(far(ray_end(b, 0)));
-    const ops::CornerPlane name{in.faces[i].id};
-    if (!list(way.faces[i], f, name)) {
-      return "a face's outline";
-    }
-    if (!on_line(int(way.faces[i][0]), b, 0) || !on_line(f.at.back(), a, 1)) {
-      return "a face's outline doesn't end on its edges";
-    }
-    polygons.push_back(f);
-    names.push_back(name);
-    if (!c.selected[a]) {
-      if (way.chamfers[i].size() > 0) {
-        return "a chamfer on an edge that isn't selected";
-      }
-      continue;
-    }
-    ex::Face h;
-    h.plane = of_chamfer[a]->plane;
-    h.at = {far(ray_end(a, 0)), far(ray_end(a, 1))};
-    const ops::CornerPlane chamfer{in.edges[i].id, ops::CornerPlaneKind::Chamfer};
-    if (!list(way.chamfers[i], h, chamfer)) {
-      return "a chamfer's outline";
-    }
-    if (!on_line(int(way.chamfers[i][0]), a, 1) || !on_line(h.at.back(), a, 0)) {
-      return "a chamfer's outline doesn't end on its contact lines";
-    }
-    polygons.push_back(h);
-    names.push_back(chamfer);
-  }
+  /* the outlines */
+  std::vector<Closing<ex::Plane>> closing;
   if (end) {
-    ex::Face f;
-    f.plane = end->plane;
-    if (!list(way.end, f, way.end_plane)) {
-      return "the end face's outline";
-    }
-    polygons.push_back(f);
-    names.push_back(way.end_plane);
+    closing.push_back({way.end_plane, {way.end.begin(), way.end.end()}, {}});
+    closing[0].parts.push_back({end->plane, closing[0].at});
   }
-  for (const ex::Face &f : polygons) {
-    if (!w.simple(f)) {
-      return "an outline isn't simple";
-    }
-  }
-  for (size_t i = 0; i < polygons.size(); i++) {
-    for (size_t j = 0; j < i; j++) {
-      if (w.cross_each_other(polygons[i], polygons[j])) {
-        return "two faces cross";
-      }
-    }
-  }
-  std::vector<bool> finite(w.points.size(), false);
-  std::fill(finite.begin(), finite.begin() + points, true);
-  if (!ex::World::one_fan_each(polygons, finite)) {
-    return "a point without one fan";
-  }
-
-  /* the list of new edges */
-  size_t edges = 0;
-  for (size_t i = 0; i < polygons.size(); i++) {
-    for (size_t x = 0; x < polygons[i].at.size(); x++) {
-      const int a = polygons[i].at[x], b = polygons[i].at[(x + 1) % polygons[i].at.size()];
-      if (a >= points || b >= points || a > b) {
-        continue;
-      }
-      edges++;
-      bool listed = false;
-      for (const ops::CornerWay::Edge &e : way.new_edges) {
-        for (size_t j = 0; j < polygons.size(); j++) {
-          listed = listed || (int(e.a) == a && int(e.b) == b && e.left == names[i] && e.right == names[j] && j != i &&
-                              ex::World::has_edge(polygons[j].at, a, b));
-        }
-      }
-      if (!listed) {
-        return "a new edge isn't listed";
-      }
-    }
-  }
-  if (edges != way.new_edges.size()) {
-    return "the number of new edges";
+  const int points = int(way.points.size());
+  Polygons polygons;
+  if (const char *why = wrong_outlines(c, entries, in, way, w, closing, polygons)) {
+    return why;
   }
 
   /* Their length. Neighbours in the ring don't count: an edge that divides faces in one plane can cut the line between them
@@ -427,9 +496,7 @@ inline const char *wrong_with(const ex::Corner &c, const ops::ChamferCorner &in,
     if (!cut) {
       return "joined faces without an edge between them";
     }
-    const size_t f = size_t(std::find(names.begin(), names.end(), cut->left) - names.begin()),
-                 g = size_t(std::find(names.begin(), names.end(), cut->right) - names.begin());
-    if (shorter_cut(w, points, polygons[f], polygons[g], int(cut->a), int(cut->b))) {
+    if (shorter_cut(w, points, polygons.of(cut->left), polygons.of(cut->right), int(cut->a), int(cut->b))) {
       return "a joined face could be divided by a shorter edge";
     }
   }

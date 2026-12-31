@@ -1,6 +1,6 @@
 # Chamfers: the styles of a corner
 
-Part of [the plan for chamfers](../2026-12-30-chamfers.md), first part of its stage 3. Status: **ready to build.** A prototype has tested the rules, an agent
+Part of [the plan for chamfers](../2026-12-30-chamfers.md), first part of its stage 3. Status: **step 1 is built** ([as built](#step-1-as-built)), steps 2 to 4 are open. A prototype has tested the rules, an agent
 with fresh context has reviewed the plan, and its findings are worked in. [The measurements and the review](corner-styles-evidence.md) have a file of their own.
 
 - **[measured]** marks what the prototype showed. **[assumed]** marks what nobody has tried.
@@ -32,7 +32,7 @@ After seeing pictures of the corners in `ops::chamfer`, Blender and OpenCASCADE 
   edges of a box on a slab. This isn't a fallback, and the result says that the style was used.
 - **Round patches** aren't a style of chamfers. They belong to fillets.
 - **`flat` and `square` can add a little material although all chamfers are convex,** or remove some although all are concave, if some edges at the vertex are kept.
-  `point` never does. It happened at about 5% of such random corners with four edges, with at most half a cubed distance [measured]. `automatic` isn't affected, as it uses `point` there.
+  `point` never does. With four edges and some of them kept, it happened at 6 to 7% of the random corners that can be seen from one side, and at 21 to 25% of those of any shape [measured, step 1]. `automatic` isn't affected, as it uses `point` there.
 - **No further style is proposed.** The prototype tried four other ways to end the borders in `flat`. None was better, and none looked different enough
   to be offered as a style.
 
@@ -220,6 +220,66 @@ All of this is [assumed]. It extends the rules of [stage 2](stage-2.md).
 4. Pictures of the usual bodies in all styles for the owner, before the pull request is merged.
 
 The other parts of stage 3 (open sheets, edges in one line, several fans) come afterwards and must name what they do with each style.
+
+## Step 1, as built
+
+- **Files:** `corner_style.{h,cc}` has `solve_corner_style`. `corner_way.{h,cc}` has what it shares with `solve_corner`, which gives the same results as before.
+- **Data for step 2:** `CornerWay::patch` has the patch faces, `CornerPlaneKind::Patch` with a number names their planes, and `CornerWay::Point::rays` lists the rays that end at a point.
+- **Two selected edges are the least.** With fewer, the solver refuses with `BadInput`, so the operator has to use `solve_corner` there.
+- **A style that doesn't fit** is no refusal. `misfit` says why, and nothing is logged.
+- **"Decided for all faces at once" in rule 2 changes nothing.** An edge that ends behind the vertex has a selected edge beside it, so at most one of its faces lies between
+  two kept edges. The code goes through the faces one by one.
+
+### What the measurements confirm
+
+- **The faded limit passes the exact check.** About 21,600 random corners in both styles, 2,400 of them with a nearly straight edge, gave no difference between the solver and a second
+  version of the rules in the tests. In 257 results where one of four selected edges was nearly straight, the two lines of a face ended at different points.
+- **The fade removes jumps.** At four edges, one of them nearly straight, a sweep of one distance has 0.35 to 0.43 jumps on average if all edges are selected, and 0.92 to 0.96 with a hard limit.
+  With some edges selected it is 0.23 to 0.25 instead of 0.50 to 0.57.
+- **Factor 1 in rule 4 is good enough for the share that fits and for jumps.** Factor 3 fits at almost the same share of corners. The largest difference was at five edges that can't be seen from one side: 464 of 800 with factor 1, 488 with factor 3.
+  Factor 3 has slightly fewer jumps at corners with some edges kept: 0.13 to 0.23 instead of 0.16 to 0.26 at five edges.
+- **Corners with three edges** always fit and never jump in the random sweeps. Cube corners with more edges have 0.1 jumps in a sweep.
+- **`flat` adds no material** at 300 corners with three edges whose selected edges are all convex, and removes none where they are all concave.
+- **With four edges and some kept, it happens more often than the 5% above.** That number fits corners that can be seen from one side: 43 of 600 with `flat` and 38 of 600 with `square`.
+  At random corners of any shape it was 124 and 151 of 600, by at most half the largest distance. With all four edges selected, and with `point`, it never happened.
+- **`PatchCrosses` is rare but real:** 13 of 39,710 results. In each of them a division exists, but the shortest one crosses itself.
+- **`NoFan` never happened.** The check stays as a safeguard.
+
+Share of corners that fit, in the long form of `test_ops_chamfer_style_random`:
+
+| Corner | Selected | `flat` | `square` |
+|---|---|---|---|
+| 3 edges, and cubes | all or some | 100% | 100% |
+| 4 edges, mixed | all | 99.9% | 99.8% |
+| 4 edges, mixed | some | 97.4% | 99.1% |
+| 4 edges, seen from one side, mixed | some | 93.4% | 99.0% |
+| 5 edges, mixed | some | 88.6% | 92.1% |
+| 5 edges, not seen from one side | some | 59.1% | 75.3% |
+| 6 edges, mixed | some | 85.5% | 88.0% |
+| 4 edges, one nearly straight | some | 95.5% | 97.4% |
+
+### Tests
+
+- **`test_ops_chamfer_style`:** the examples, symmetry, the tent, corners that don't fit, points that are almost in one place, refusals, material.
+- **`test_ops_chamfer_style_random`:** the exact check and the shares. **`test_ops_chamfer_style_jumps`:** the sweeps. Both have a long form.
+- **Deliberate mistakes:** 37 of 42 are caught. These survive, all of them safeguards that no corner reached, also in the long random form:
+  - without `one_fan_each`;
+  - without the check for a point that comes twice in the patch;
+  - without the check that a patch face has a simple outline;
+  - no lower limit for a triangle's area except zero;
+  - without clearing the way after a misfit, which is still empty at that point.
+
+### Not tested
+
+- Sanitizer builds and compilers other than clang-cl.
+- A step or a lattice at random corners. Only fixed corners have them.
+
+### For step 2
+
+- **Two points can have the same `planes`,** so exact coordinates and IDs have to use `rays` as well.
+- **Patch planes have no ID** (`kNoId`), only their number.
+- **An edge between faces in one plane** can end on a side of the patch. A triangle then has a fourth corner on one of its sides.
+- **There is no limit like `kMostReach`.** Two rays that are almost parallel can meet very far in front of the vertex, so only `TooLong` stops such a chamfer.
 
 ## Tests
 

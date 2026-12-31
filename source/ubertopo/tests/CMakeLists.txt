@@ -227,10 +227,16 @@ ut_test(test_ops_chamfer_values.cc ops ubertopo_ops)
 ut_test(test_ops_chamfer_material.cc ops ubertopo_ops)
 ut_test(test_ops_chamfer_sweep.cc ops ubertopo_ops)
 ut_test(test_ops_chamfer_corner_rules.cc ops ubertopo_ops)
+ut_test(test_ops_chamfer_style.cc ops ubertopo_ops)
+ut_test(test_ops_chamfer_style_random.cc ops ubertopo_ops)
+ut_test(test_ops_chamfer_style_jumps.cc ops ubertopo_ops)
 # 173 s in Release (2026-12-30). The short run is about a twentieth of it, with the same seeds.
 ut_test_whole(test_ops_chamfer_corner_long test_ops_chamfer_corner --long)
 # 200 s in Release (2026-12-30)
 ut_test_whole(test_ops_chamfer_sweep_long test_ops_chamfer_sweep --long)
+# 127 s and 15 s in Release (2026-12-30)
+ut_test_whole(test_ops_chamfer_style_random_long test_ops_chamfer_style_random --long)
+ut_test_whole(test_ops_chamfer_style_jumps_long test_ops_chamfer_style_jumps --long)
 ut_test(test_ops_split_move.cc ops ubertopo_ops)
 ut_test(test_edit_fractions.cc ops ubertopo_ops)
 ut_test(test_edit_cut_cycles.cc ops ubertopo_ops)
@@ -539,6 +545,8 @@ set(ut_san_slow
   test_shape_move_bands
   # 7 s in Release, 33 s with gcc under ASan and UBSan without optimization (2026-12-30); nearly all of it is the exact check
   test_ops_chamfer_corner
+  # 3.9 s and 2.2 s in Release, mostly the exact check; not yet measured under a sanitizer
+  test_ops_chamfer_style_random test_ops_chamfer_style
   # 8 s and 5 s in Release; 87 s and 50 s with gcc under ASan and UBSan without optimization, on a busy machine (2026-12-30)
   test_ops_chamfer test_ops_chamfer_sweep
   # 4 s in Release, 45 s with gcc under ASan and UBSan without optimization (2026-12-30)
