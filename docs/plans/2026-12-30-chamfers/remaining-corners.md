@@ -1,6 +1,7 @@
 # The remaining corners of stage 3
 
-Status: **draft 2 (2026-12-31), reviewed. Step 0 is built, steps 1 to 5 are not.** This is the plan for the three kinds of corners that `ops::chamfer` still
+Status: **draft 2 (2026-12-31), reviewed. Steps 0 and 1 are built, steps 2 to 5 are not.** [What was built](remaining-corners-as-built.md)
+is in its own file. This is the plan for the three kinds of corners that `ops::chamfer` still
 refuses: `EdgesInLine`, `OpenEdge` and `SeveralFans`. It replaces their rows in the table "Special corners" of
 [the main plan](../2026-12-30-chamfers.md#special-corners).
 
@@ -233,26 +234,11 @@ This step is independent of the rest and should be merged on its own, because th
   misses in 20,000 prisms this way.
 - **The hashes** of a few lattice and `float` bodies change here, on purpose. The step lists them.
 
-#### As built (2026-12-31)
-
-The numbers and the changed results are in the [evidence](remaining-corners-evidence.md#step-0-as-built).
-
-- **A point on an old edge** is moved to where the edge goes through the chamfer's plane (`Planner::along_edge`), as the plan says. It is moved only if the chamfer's plane would
-  otherwise be missed by more than 2 lattice steps, 8 `float` steps, or a billionth of the coordinates.
-  - The plan's trial did this only if the edge crosses the plane at more than about 6 degrees. That limit left 68 of the 76 random prisms wrong that the trial didn't repair. The other 8 had joined points.
-- **Joined points:** a patch is refused if joining moves one of its points more than 3 steps out of a plane. The solver then goes on as before, usually with `point`.
-- **Every new point is checked after rounding** (`Planner::in_place`): its chamfers, its faces, and the old edges that end there. This check covers `find_convex()` and the retry in `plan_and_edit()`, so
-  neither has one of its own. It allows 4 steps on the lattice and 16 with `float`. Otherwise the refusal is `BadCorner`.
-- **`float` had both errors too,** which the plan didn't know. A chamfer was up to 0.075 units off its plane.
-  - Two triangles that differ by less than the merge distance now count as one plane, if the edge between them isn't selected. Before, two old edges could get the same end.
-  - Points closer than 8 `float` steps become one, not 16.
-- **The shared checks:** the end face as planned. The check for contact lines also took a narrow half of a divided face for another face, if rounding tilted it by more than 0.001. The limit is now 0.003.
-- **Result:** no wrong result is left in about 320,000 random calls. One chamfer that the checks accepted is now refused. It is about 15 steps wide and was 3.4 steps off. With `double`, nothing changed.
-- **Tests:** `test_ops_chamfer_lattice`. It has 2 seconds of cases in the push tier, and 20,000 random prisms with `--long`. Eleven deliberate mistakes in a copy of the code each made it fail.
-- **Run in Release with clang-cl, all passed:** the short chamfer tests, `test_ops_chamfer_csg --long`, `test_ops_chamfer_lattice --long`, and the long sweeps of all four styles. Not run: the long versions of
-  `test_ops_chamfer_corner`, `test_ops_chamfer_style_random` and `test_ops_chamfer_style_jumps`, other compilers, and sanitizers.
+**Built** (2026-12-31), see [as built](remaining-corners-as-built.md#step-0-two-errors-that-exist-already).
 
 ### Step 1: edges in one line, the solver
+
+**Built** (2026-12-31), see [as built](remaining-corners-as-built.md#step-1-edges-in-one-line-the-solver). It also lists what step 2 has to know.
 
 - `corner_ring.cc`: accept two groups, but only for `solve_corner()`. `solve_corner_style()` still answers `EdgesInLine`, so that no caller gets the other points and IDs. `CornerCode::EdgesInLine` stays for a corner whose faces are all in one plane.
 - `corner_search.cc`: the place of the edge across, for a loop with two chamfers in one plane.

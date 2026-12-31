@@ -1,7 +1,7 @@
 # Evidence for the review of the remaining corners
 
 This file has the numbers and test bodies behind the review in [remaining-corners.md](remaining-corners.md) (2026-12-31). All runs were made with the code on master at
-38373521 or with the plan's prototype. The programs are not in the repository. "Steps" are lattice steps, 1024 for each unit. The shared checks allow a chamfer point to be 4.04 steps off its plane.
+38373521 or with the plan's prototype. The programs are not in the repository. The sections "as built" were added when the steps were built. "Steps" are lattice steps, 1024 for each unit. The shared checks allow a chamfer point to be 4.04 steps off its plane.
 
 ## Two errors on master
 
@@ -86,6 +86,37 @@ Both versions ran on the same random bodies, with the corrected checks. "Wrong" 
 - **Hexagonal prism above:** no chamfer is more than 4.04 steps off at 6,000 angles, with distance 1 (43 before) and 2 (56 before). The worst is 2.0 steps.
 - **The trial of the first fix** on 30,000 prisms with a divided top: 183 wrong without it, 76 with it, and 8 if its limit for the angle between edge and chamfer is removed. All 8 have joined points. The first
   3,200 had 21 wrong ones here and 9 with the trial, not 17 and 3, so these aren't quite the review's runs.
+
+## Step 1 as built
+
+### Results that must not change
+
+The old and the new code ran on the same random input. Everything they returned was compared bit by bit.
+
+| Input | Compared | Different |
+|---|---|---|
+| Corners that aren't in the middle of a straight edge, with `solve_corner()` and `solve_corner_style()` | 164,144 | 0 |
+| Corners in the middle of a straight edge, only with `solve_corner_style()` | 2,113 | 0 |
+| Calls of `ops::chamfer` with `double` | 7,971 | 0 |
+| The same with `float` | 7,971 | 0 |
+| The same on the lattice | 7,971 | 0 |
+
+- **The corners** come from the generators in the existing tests, with divided and hidden faces, and have settings for all three kinds of coordinates. Points, IDs, normals, names, messages and the lines of the log were compared.
+- **The bodies** are convex hulls, blocks of cubes, divided boxes and prisms, half of them with faces removed. The content hash and the refusal's name and message were compared. 10,484 of the 23,913 calls succeeded, and 2,228 were refused with
+  `EdgesInLine`.
+
+### New results
+
+3,465,539 random corners from the test's generator, 12 seeds with 300,000 each, gave the expected outlines without exception. Another 134,461 were skipped because they are too close to a limit.
+
+### Deliberate mistakes
+
+Each was made in a copy of the code, one at a time. All were found by `test_ops_chamfer_line`, except the one in the operator, which `test_ops_chamfer_refuse` found.
+
+- **Dividing edges at the corners of the step:** never moved; moved only half as far; the reach grows with the merge distance; moved to corners that aren't where the edge first meets the outline.
+- **The edge across:** always at the vertex; the other side is ignored; the other side is asked first; no limit; a limit just below 1; the farthest dividing edge instead of the nearest; ties decided by order.
+- **The rest:** the code stays `NoWay`; `solve_corner_style()` accepts these corners; the two sides aren't sorted; `in_straight_edge()` ignores its distance; the operator doesn't refuse.
+- **Not found:** the vertex itself also counts as a corner that an edge can be moved to. This changes nothing, because an edge that gets that far ends at the vertex anyway. The condition only matters for distances of about two lattice steps.
 
 ## Straight rims
 

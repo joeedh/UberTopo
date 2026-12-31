@@ -1,6 +1,7 @@
 #include "ubertopo/ops/chamfer/corner_ring.h"
 
 #include <algorithm>
+#include <optional>
 
 namespace ubertopo::ops::corner_detail {
 
@@ -18,6 +19,133 @@ bool unit(const double in[3], V3 &out)
   const V3 v{in[0] / most, in[1] / most, in[2] / most};
   out = (1 / length(v)) * v;
   return true;
+}
+
+/** The faces and edges of a corner in the order of the ring, before there are planes. */
+struct Reading {
+  /** The input's index of the ring's first face. */
+  int start = 0;
+  /** The normals of the faces and the directions of the edges. */
+  Vector<V3> normal, dir;
+  /** The largest distance, or 0 if no edge is selected. */
+  double most = 0;
+  /** Points closer than this are one. */
+  double merge = 1e-9;
+  /** The faces by planes, counted as in the ring, and the edge that each group starts with. */
+  Vector<Group> groups;
+  Vector<int> edges;
+
+  int input(int i) const
+  {
+    return (start + i) % int(normal.size());
+  }
+};
+
+Refusal bad(std::string message, ident::PersistentId id = ident::kNoId)
+{
+  return Refusal{CornerCode::BadInput, id, std::move(message)};
+}
+
+/** Checks the input and finds the groups. If no edge is selected, @p distance takes the place of the largest distance.
+ * Without it, such a corner is refused. */
+Refusal read_input(const ChamferCorner &c, std::optional<double> distance, Reading &out)
+{
+  const int k = int(c.faces.size());
+  if (k < 2 || c.edges.size() != c.faces.size()) {
+    return bad("a corner needs at least two faces, and as many edges as faces");
+  }
+  if (!(c.step >= 0) || !(c.grid >= 0) || !(c.flat >= 0) || !(c.flat < 0.1) || !std::isfinite(c.step) ||
+      !std::isfinite(c.grid))
+  {
+    return bad("the rounding step, the grid or the flat angle is out of range");
+  }
+
+  /* the ring starts at the smallest face id */
+  for (int i = 1; i < k; i++) {
+    if (c.faces[i].id < c.faces[out.start].id) {
+      out.start = i;
+    }
+  }
+  const auto input = [&](int i) { return (out.start + i) % k; };
+
+  for (int i = 0; i < k; i++) {
+    const ChamferCorner::Face &f = c.faces[input(i)];
+    const ChamferCorner::Edge &e = c.edges[input(i)];
+    V3 n, d;
+    if (!unit(f.normal, n)) {
+      return bad("a face has no normal", f.id);
+    }
+    if (!unit(e.direction, d)) {
+      return bad("an edge has no direction", e.id);
+    }
+    out.normal.append(n);
+    out.dir.append(d);
+    if (e.selected) {
+      for (const double x : e.distance) {
+        if (!(x > 0) || !std::isfinite(x)) {
+          return bad("a distance isn't positive", e.id);
+        }
+        out.most = std::max(out.most, x);
+      }
+    }
+    for (int j = 0; j < i; j++) {
+      if (c.faces[input(j)].id == f.id) {
+        return {CornerCode::FaceTwice, f.id, "a face is at the vertex twice"};
+      }
+      if (c.edges[input(j)].id == e.id) {
+        return bad("an edge is at the vertex twice", e.id);
+      }
+    }
+  }
+  if (out.most == 0 && !distance) {
+    return {CornerCode::NothingSelected, ident::kNoId, "no edge is selected"};
+  }
+  const double size = out.most > 0 ? out.most : *distance;
+  if (size > 0) {
+    out.merge = std::max(1e-9, 16 * c.step / size);
+    if (out.merge > (c.grid > 0 ? kMostMerge : 0.01) || c.grid / size > 0.5) {
+      return bad("the distances are too small for the coordinates");
+    }
+  }
+
+  /* which edges lie between faces in one plane */
+  Vector<bool> flat;
+  int first = -1; /* an edge where a group starts */
+  for (int i = 0; i < k; i++) {
+    const V3 a = out.normal[(i + k - 1) % k], b = out.normal[i];
+    const ident::PersistentId id = c.edges[input(i)].id;
+    if (std::fabs(dot(a, out.dir[i])) > kEdgeOff || std::fabs(dot(b, out.dir[i])) > kEdgeOff) {
+      return bad("an edge doesn't lie in the planes of its faces", id);
+    }
+    flat.append(false);
+    /* Points closer than `merge` are one. So if an angle is smaller than that, both faces go through the same points, but
+     * the line where their planes meet can be anywhere. */
+    const bool same = !c.edges[input(i)].selected && dot(a, b) > 0 && length(cross(a, b)) <= out.merge;
+    if (same || length(cross(a, b)) <= std::max(c.flat, 1e-9)) {
+      if (dot(a, b) < 0) {
+        return {CornerCode::FoldedFaces, id, "the two faces of an edge lie on each other"};
+      }
+      if (c.edges[input(i)].selected) {
+        return {CornerCode::FlatEdge, id, "a selected edge lies between two faces in one plane"};
+      }
+      flat[i] = true;
+    }
+    else if (first < 0) {
+      first = i;
+    }
+  }
+  if (first < 0) {
+    return {CornerCode::EdgesInLine, ident::kNoId, "all faces at the vertex lie in one plane"};
+  }
+  for (int j = 0; j < k; j++) {
+    const int i = (first + j) % k;
+    if (!flat[i]) {
+      out.groups.append(Group());
+      out.edges.append(i);
+    }
+    out.groups.last().faces.append(i);
+  }
+  return {};
 }
 
 } // namespace
@@ -43,104 +171,25 @@ bool Ring::same_plane(int p, int q) const
          length(cross(a.n, b.n)) <= merge && std::fabs(a.d - b.d) <= merge;
 }
 
-Refusal make_ring(const ChamferCorner &c, Ring &ring)
+Refusal make_ring(const ChamferCorner &c, Ring &ring, bool straight)
 {
-  const int k = int(c.faces.size());
-  const auto bad = [](std::string message, ident::PersistentId id = ident::kNoId) {
-    return Refusal{CornerCode::BadInput, id, std::move(message)};
-  };
-  if (k < 2 || c.edges.size() != c.faces.size()) {
-    return bad("a corner needs at least two faces, and as many edges as faces");
+  Reading r;
+  if (const Refusal no = read_input(c, {}, r); no.code != CornerCode::Ok) {
+    return no;
   }
-  if (!(c.step >= 0) || !(c.grid >= 0) || !(c.flat >= 0) || !(c.flat < 0.1) || !std::isfinite(c.step) ||
-      !std::isfinite(c.grid))
-  {
-    return bad("the rounding step, the grid or the flat angle is out of range");
+  const int m = int(r.groups.size());
+  if (m < 2 || (m == 2 && !straight)) {
+    return {CornerCode::EdgesInLine, ident::kNoId, "the vertex is in the middle of a straight edge"};
   }
-
-  /* the ring starts at the smallest face id */
-  int start = 0;
-  for (int i = 1; i < k; i++) {
-    if (c.faces[i].id < c.faces[start].id) {
-      start = i;
-    }
-  }
-  const auto input = [&](int i) { return (start + i) % k; };
-
-  Vector<V3> normal, dir;
-  double most = 0;
-  bool any = false;
-  for (int i = 0; i < k; i++) {
-    const ChamferCorner::Face &f = c.faces[input(i)];
-    const ChamferCorner::Edge &e = c.edges[input(i)];
-    V3 n, d;
-    if (!unit(f.normal, n)) {
-      return bad("a face has no normal", f.id);
-    }
-    if (!unit(e.direction, d)) {
-      return bad("an edge has no direction", e.id);
-    }
-    normal.append(n);
-    dir.append(d);
-    if (e.selected) {
-      any = true;
-      for (const double x : e.distance) {
-        if (!(x > 0) || !std::isfinite(x)) {
-          return bad("a distance isn't positive", e.id);
-        }
-        most = std::max(most, x);
-      }
-    }
-    for (int j = 0; j < i; j++) {
-      if (c.faces[input(j)].id == f.id) {
-        return {CornerCode::FaceTwice, f.id, "a face is at the vertex twice"};
-      }
-      if (c.edges[input(j)].id == e.id) {
-        return bad("an edge is at the vertex twice", e.id);
-      }
-    }
-  }
-  if (!any) {
-    return {CornerCode::NothingSelected, ident::kNoId, "no edge is selected"};
-  }
+  const Vector<V3> &normal = r.normal, &dir = r.dir;
+  const double most = r.most;
+  const auto input = [&](int i) { return r.input(i); };
   ring.unit = most;
-  ring.merge = std::max(1e-9, 16 * c.step / most);
+  ring.merge = r.merge;
   ring.touch = 1e-11;
   ring.grid = c.grid / most;
   ring.rounding = std::max(ring.merge, ring.grid);
-  if (ring.merge > (c.grid > 0 ? kMostMerge : 0.01) || ring.grid > 0.5) {
-    return bad("the distances are too small for the coordinates");
-  }
-
-  /* which edges lie between faces in one plane */
-  Vector<bool> flat;
-  int first = -1; /* an edge where a group starts */
-  for (int i = 0; i < k; i++) {
-    const V3 a = normal[(i + k - 1) % k], b = normal[i];
-    const ident::PersistentId id = c.edges[input(i)].id;
-    if (std::fabs(dot(a, dir[i])) > kEdgeOff || std::fabs(dot(b, dir[i])) > kEdgeOff) {
-      return bad("an edge doesn't lie in the planes of its faces", id);
-    }
-    flat.append(false);
-    /* Points closer than `merge` are one. So if an angle is smaller than that, both faces go through the same points, but
-     * the line where their planes meet can be anywhere. */
-    const bool same = !c.edges[input(i)].selected && dot(a, b) > 0 && length(cross(a, b)) <= ring.merge;
-    if (same || length(cross(a, b)) <= std::max(c.flat, 1e-9)) {
-      if (dot(a, b) < 0) {
-        return {CornerCode::FoldedFaces, id, "the two faces of an edge lie on each other"};
-      }
-      if (c.edges[input(i)].selected) {
-        return {CornerCode::FlatEdge, id, "a selected edge lies between two faces in one plane"};
-      }
-      flat[i] = true;
-    }
-    else if (first < 0) {
-      first = i;
-    }
-  }
-  if (first < 0) {
-    return {CornerCode::EdgesInLine, ident::kNoId, "all faces at the vertex lie in one plane"};
-  }
+  ring.groups = r.groups;
 
   /* one normal for each group, from the face with the smallest id; faces further on that lie in the same plane, whichever
    * way they face, get it too */
@@ -149,17 +198,8 @@ Refusal make_ring(const ChamferCorner &c, Ring &ring)
     V3 n;
   };
   Vector<Start> starts;
-  for (int j = 0; j < k; j++) {
-    const int i = (first + j) % k;
-    if (!flat[i]) {
-      ring.groups.append(Group());
-      starts.append({i, V3()});
-    }
-    ring.groups.last().faces.append(i);
-  }
-  const int m = int(ring.groups.size());
-  if (m < 3) {
-    return {CornerCode::EdgesInLine, ident::kNoId, "the vertex is in the middle of a straight edge"};
+  for (const int e : r.edges) {
+    starts.append({e, V3()});
   }
   for (int g = 0; g < m; g++) {
     int best = ring.groups[g].faces[0];
@@ -246,6 +286,7 @@ Refusal make_ring(const ChamferCorner &c, Ring &ring)
       if (j > 0) {
         V3 u = dir[i] - dot(dir[i], starts[g].n) * starts[g].n;
         group.inner.append(int(ring.rays.size()));
+        group.inner_ids.append(c.edges[input(i)].id);
         ring.rays.append({(1 / length(u)) * u, V3()});
       }
       group.faces[j] = input(i);
@@ -255,3 +296,28 @@ Refusal make_ring(const ChamferCorner &c, Ring &ring)
 }
 
 } // namespace ubertopo::ops::corner_detail
+
+namespace ubertopo::ops {
+
+bool in_straight_edge(const ChamferCorner &c, StraightEdge &out, double distance)
+{
+  using namespace corner_detail;
+  Reading r;
+  if (read_input(c, distance, r).code != CornerCode::Ok || r.groups.size() != 2) {
+    return false;
+  }
+  /* the ring's face 0 has the smallest id */
+  const Vector<int> &one = r.groups[0].faces;
+  const int from = std::find(one.begin(), one.end(), 0) != one.end() ? 0 : 1;
+  for (const int s : {0, 1}) {
+    const int g = (from + s) % 2;
+    out.edges[s] = uint32_t(r.input(r.edges[g]));
+    out.faces[s].clear();
+    for (const int i : r.groups[g].faces) {
+      out.faces[s].append(uint32_t(r.input(i)));
+    }
+  }
+  return true;
+}
+
+} // namespace ubertopo::ops

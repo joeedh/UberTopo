@@ -613,8 +613,8 @@ void test_refusals()
       c.faces[chosen].normal[i] = c.faces[(chosen + 2) % 3].normal[i];
     }
   });
-  /* the middle of a straight edge */
-  refused(CornerCode::EdgesInLine, none, [](ChamferCorner &c) {
+  /* the middle of a straight edge, where each part is wider on one side */
+  refused(CornerCode::EdgesInLine, good.vertex, [](ChamferCorner &c) {
     c.faces.pop_back();
     c.edges.pop_back();
     const double n[2][3] = {{0, 0, 1}, {0, 1, 0}};
@@ -623,7 +623,8 @@ void test_refusals()
       c.edges[i].direction[0] = i ? -1 : 1;
       c.edges[i].direction[1] = c.edges[i].direction[2] = 0;
       c.edges[i].selected = true;
-      c.edges[i].distance[0] = c.edges[i].distance[1] = 1;
+      c.edges[i].distance[0] = 2;
+      c.edges[i].distance[1] = 1;
     }
   });
   /* the third face goes through the first */

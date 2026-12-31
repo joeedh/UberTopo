@@ -162,6 +162,7 @@ moved there verbatim in W20 (2026-12-08). Add new UV entries there.
 - Two triangles of a corner patch lie on each other, and the solver says they only touch
 - A chamfer leaves its plane beside a divided face
 - An unfolded face loses length beside a very short edge
+- A dividing edge ends in the wrong place after its neighbor was moved
 
 ## [Topology, attributes and editing](debugging/topology.md)
 

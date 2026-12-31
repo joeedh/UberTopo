@@ -166,6 +166,12 @@ template <geom::CoordType C> EditCode Planner<C>::solve()
   for (uint32_t ri = 0; ri < p_.corners.size(); ri++) {
     PlanCornerRing &r = p_.corners[ri];
     const ChamferCorner in = corner_of(r);
+    /* solve_corner() has an answer, but the rules for side A and for the material don't know such corners yet */
+    if (StraightEdge line; in_straight_edge(in, line)) {
+      r.solution.code = CornerCode::EdgesInLine;
+      r.solution.message = "the vertex is in the middle of a straight edge";
+      return refuse_corner(r);
+    }
     bool fell_back = false;
     if (first_) {
       r.style = first_->corners[ri].style;

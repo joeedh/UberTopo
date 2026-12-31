@@ -103,6 +103,7 @@ struct Group {
   Vector<int> faces;
   /** The edges between them, as indices of Ring::rays: one less than there are faces. */
   Vector<int> inner;
+  Vector<ident::PersistentId> inner_ids;
 };
 
 struct RingPlane {
@@ -141,6 +142,11 @@ struct Ring {
   {
     return int(planes.size());
   }
+  /** True if the vertex is in the middle of a straight edge. */
+  bool straight() const
+  {
+    return groups.size() == 2;
+  }
   int next(int p) const
   {
     return p + 1 == size() ? 0 : p + 1;
@@ -165,7 +171,8 @@ struct Refusal {
   std::string message;
 };
 
-/** Checks the input and makes the ring. */
-Refusal make_ring(const ChamferCorner &corner, Ring &ring);
+/** Checks the input and makes the ring. A corner in the middle of a straight edge has only two groups of faces. It is
+ * refused unless @p straight is set. */
+Refusal make_ring(const ChamferCorner &corner, Ring &ring, bool straight = false);
 
 } // namespace ubertopo::ops::corner_detail

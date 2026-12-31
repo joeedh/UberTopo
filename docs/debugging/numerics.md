@@ -416,3 +416,12 @@ Part of [the debugging guide](../debugging.md): predicates, determinism, certifi
 - **Fix / technique:** take the direction across first, `unit(cross(normal, edge))`, and then `along = cross(across, normal)`. Both lie in the plane, whatever the edge is
   (`Mixer::of_patch` in `ops/chamfer/chamfer_values.cc`).
 - **How to spot it:** test with one very narrow chamfer beside wide ones. If all are equally narrow, the lost lengths are as small as rounding.
+
+## A dividing edge ends in the wrong place after its neighbor was moved
+
+- **Symptom:** a chamfer corner in the middle of a straight edge has the right corners, but the outline of one face is wrong. It happens only if two dividing edges on one side end close to each other, or
+  close to the same corner of the step. That was 6 of 6,000 random corners.
+- **Cause:** a dividing edge that misses a corner by rounding is moved to end there. The face was then cut along the moved edge, and the next edge was tested against the outline that was left. That edge could now meet the cut instead of the contact
+  line, or be moved to the new end of its neighbor.
+- **Fix / technique:** when input is moved to nearby points, find all targets first, in the original outline. Only then start to change it (`Divider::divide` in `ops/chamfer/corner_divide.cc`).
+- **How to spot it:** put half of the random dividing edges within 0.002 of square, and up to three on one side, and compare whole outlines (`test_ops_chamfer_line`). Evenly spread angles almost never show it.

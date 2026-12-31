@@ -145,8 +145,13 @@ template <geom::CoordType C> void test_kinds()
     UT_CHECK(b.built);
     const PersistentId v = b.k.vert_id(b.vert({0, 0, 3}));
     const EdgeRef low = b.edge({0, 0, 0}, {0, 0, 3}), high = b.edge({0, 0, 3}, {0, 0, 6});
-    refused<C>(b, b.input({low, high}, 1), ChamferRefusal::EdgesInLine, ElemKind::Vertex, v);
-    refused<C>(b, b.input({low}, 1), ChamferRefusal::EdgesInLine, ElemKind::Vertex, v);
+    for (const auto style : {ops::ChamferCornerStyle::Automatic, ops::ChamferCornerStyle::Point, ops::ChamferCornerStyle::Flat,
+                             ops::ChamferCornerStyle::Square})
+    {
+      b.style = style;
+      refused<C>(b, b.input({low, high}, 1), ChamferRefusal::EdgesInLine, ElemKind::Vertex, v);
+      refused<C>(b, b.input({low}, 1), ChamferRefusal::EdgesInLine, ElemKind::Vertex, v);
+    }
   }
   {
     /* the same where the top is divided into two faces: they count as one */

@@ -103,8 +103,13 @@ private:
   };
   /** The place where a line through the vertex, coming from t = @p from down to @p to, first meets the outline. */
   Hit first_hit(const Outline &o, V2 u, double from, double to) const;
+  /** The corner of the outline that a line from t = kFar to 0 misses by so little that rounding can explain it, or -1. The
+   * line's first hit is @p hit. */
+  int near_corner(const Outline &o, V2 u, const Hit &hit) const;
   /** Makes the hit a corner of piece @p at and of the face beyond it. Returns the corner's place in the chain. */
   int corner_at(int at, const Side &side, V3 p);
+  /** The place of a point in the chain of a piece, or -1. */
+  int place(int at, int point) const;
 };
 
 Divider::Hit Divider::first_hit(const Outline &o, V2 u, double from, double to) const
@@ -133,20 +138,39 @@ Divider::Hit Divider::first_hit(const Outline &o, V2 u, double from, double to) 
   return best;
 }
 
+int Divider::near_corner(const Outline &o, V2 u, const Hit &hit) const
+{
+  /* On a lattice, `merge` can grow to 16 steps if the edit has failed before. That is too far to move an edge. */
+  const double near = 2 * (ring_.grid > 0 ? ring_.grid : ring_.merge);
+  double first = near; /* the vertex itself can be a corner too, and every line comes close to that */
+  int best = -1;
+  for (const Side &s : o.sides()) {
+    const int corner = s.a >= 0 ? s.a : s.b; /* the one at s.p */
+    const double t = dot(u, s.p);
+    if (t > first && std::fabs(cross(u, s.p)) <= near && (t >= hit.t || o.sides()[hit.side].has(corner))) {
+      first = t;
+      best = corner;
+    }
+  }
+  return best;
+}
+
+int Divider::place(int at, int point) const
+{
+  const Chain &c = out_[at].chain;
+  for (int i = 0; i < int(c.pts.size()); i++) {
+    if (c.pts[i] == point) {
+      return i;
+    }
+  }
+  return -1;
+}
+
 int Divider::corner_at(int at, const Side &side, V3 p)
 {
-  const auto place = [&](int point) {
-    const Chain &c = out_[at].chain;
-    for (int i = 0; i < int(c.pts.size()); i++) {
-      if (c.pts[i] == point) {
-        return i;
-      }
-    }
-    return -1;
-  };
   for (const int v : {side.a, side.b}) {
     if (v >= 0 && points_.same(ring_, points_.at[v], p)) {
-      return place(v);
+      return place(at, v);
     }
   }
   const int point = int(points_.at.size());
@@ -171,7 +195,7 @@ int Divider::corner_at(int at, const Side &side, V3 p)
     pts.append(point);
     std::rotate(pts.data() + before, pts.data() + pts.size() - 1, pts.data() + pts.size());
   }
-  return place(point);
+  return place(at, point);
 }
 
 bool Divider::divide(int at, const Group &group)
@@ -208,12 +232,18 @@ bool Divider::divide(int at, const Group &group)
   /* which edges get to the vertex, inside the face */
   const double none = ring_.merge;
   Vector<int> arrive;
+  /* For each edge the corner that it is moved to, or -1. All are found before the first cut, because a cut along a moved
+   * edge isn't quite where the edge was. */
+  Vector<int> corners;
   {
     const Outline whole = outline(at);
     for (int e = 0; e < count; e++) {
-      if (first_hit(whole, plane.flat(ring_.rays[group.inner[e]].dir), kFar, -none).side < 0) {
+      const V2 u = plane.flat(ring_.rays[group.inner[e]].dir);
+      const Hit hit = first_hit(whole, u, kFar, -none);
+      if (hit.side < 0) {
         arrive.append(e);
       }
+      corners.append(ring_.straight() && hit.side >= 0 ? near_corner(whole, u, hit) : -1);
     }
   }
   /* The other edges, from both ends, so that the faces of `arrive` are left in one piece. */
@@ -223,14 +253,20 @@ bool Divider::divide(int at, const Group &group)
     if (e >= first && e <= last) {
       break;
     }
-    const V3 dir = ring_.rays[group.inner[e]].dir;
-    const Outline o = outline(at);
-    const Hit hit = first_hit(o, plane.flat(dir), kFar, -none);
-    if (hit.side < 0) {
-      return false;
+    int i = -1;
+    if (corners[e] >= 0) {
+      i = place(at, corners[e]);
     }
-    /* exactly the vertex if the outline still goes through it: an edge between two old faces can do that */
-    const int i = corner_at(at, o.sides()[hit.side], hit.t <= ring_.merge ? V3() : hit.t * dir);
+    else {
+      const V3 dir = ring_.rays[group.inner[e]].dir;
+      const Outline o = outline(at);
+      const Hit hit = first_hit(o, plane.flat(dir), kFar, -none);
+      if (hit.side < 0) {
+        return false;
+      }
+      /* exactly the vertex if the outline still goes through it: an edge between two old faces can do that */
+      i = corner_at(at, o.sides()[hit.side], hit.t <= ring_.merge ? V3() : hit.t * dir);
+    }
     if (i < 0) {
       return false;
     }

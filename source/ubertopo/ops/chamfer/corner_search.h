@@ -27,6 +27,12 @@ using Partition = Vector<Vector<int>>;
  */
 bool find_convex(const Ring &ring, Found &out);
 
+/**
+ * Where the edge across starts and ends if the chamfers of both parts of a straight edge lie in one plane. @p ray is one of
+ * the four rays along the contact lines, and the result is the end on that line.
+ */
+V3 end_of_edge_across(const Ring &ring, int ray);
+
 /** All ways, by trying every triangulation of the ring. For at most kMostCornerPlanes planes. */
 class Search {
 public:

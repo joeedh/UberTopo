@@ -395,7 +395,7 @@ static CornerSolution solve_ring(const ChamferCorner &corner, const Ring &ring, 
 CornerSolution solve_corner(const ChamferCorner &corner, const CornerWayName *chosen)
 {
   Ring ring;
-  const Refusal bad = make_ring(corner, ring);
+  const Refusal bad = make_ring(corner, ring, true);
   if (bad.code != CornerCode::Ok) {
     CornerSolution out;
     out.code = bad.code;
@@ -408,6 +408,11 @@ CornerSolution solve_corner(const ChamferCorner &corner, const CornerWayName *ch
     /* a way with a narrow strip is better than none: rounding rarely turns the strip inside out */
     ring.rounding = 0;
     out = solve_ring(corner, ring, chosen);
+  }
+  if (out.code == CornerCode::NoWay && ring.straight()) {
+    /* no gap in the solver, so it isn't logged */
+    out.code = CornerCode::EdgesInLine;
+    out.message = "the chamfers of the two parts of a straight edge cross";
   }
   if (out.code == CornerCode::NoWay || out.code == CornerCode::TooManyPlanes) {
     log_corner(corner, out.code);
