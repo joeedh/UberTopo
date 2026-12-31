@@ -162,8 +162,10 @@ target_link_libraries(ubertopo_road PUBLIC ubertopo_terrain ubertopo_shape ubert
 add_library(ubertopo_water STATIC gen/water/at_op.cc gen/water/body_cells.cc gen/water/body_op.cc
             gen/water/cover_op.cc gen/water/fill.cc gen/water/fine_grid.cc gen/water/joined.cc gen/water/lake_op.cc gen/water/river_fill.cc
             gen/water/channel_op.cc gen/water/river_gaps.cc gen/water/river_line.cc gen/water/river_op.cc gen/water/shore.cc gen/water/water.cc
-            gen/water/water_body.cc gen/water/water_ops.cc)
-target_link_libraries(ubertopo_water PUBLIC ubertopo_terrain ubertopo_shape ubertopo_curves ubertopo_proc)
+            gen/water/water_body.cc gen/water/water_ops.cc
+            gen/water/crossings/crossing_keys.cc gen/water/crossings/crossings_op.cc
+            gen/water/crossings/near_water.cc gen/water/crossings/road_over_water.cc)
+target_link_libraries(ubertopo_water PUBLIC ubertopo_road ubertopo_terrain ubertopo_shape ubertopo_curves ubertopo_proc)
 add_library(ubertopo_generators STATIC gen/all_ops.cc)
 target_link_libraries(ubertopo_generators PUBLIC ubertopo_shape ubertopo_terrain ubertopo_road ubertopo_water)
 

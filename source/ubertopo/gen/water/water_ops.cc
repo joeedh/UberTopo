@@ -2,6 +2,7 @@
 
 #include "ubertopo/gen/water/water_ops.h"
 
+#include "ubertopo/gen/road/lanes.h"
 #include "ubertopo/proc/nodes/columns/column_call.h"
 #include "ubertopo/shape/body/body.h"
 #include "ubertopo/shape/path/path.h"
@@ -79,8 +80,11 @@ bool add_water_ops(OpTable &table, string &why)
   const TypeId coll = table.find_type(kCollType), column = table.find_type(kColumnType);
   const TypeId terrain = table.find_type(terrain::kTerrainType);
   const TypeId body = table.find_type(shape::kBodyType), curve = table.find_type(shape::kCurveType);
-  if (coll == kNoType || column == kNoType || terrain == kNoType || body == kNoType || curve == kNoType) {
-    why = "the ops on water need the types coll, column, curve, body and terrain in the table first";
+  const TypeId lanes = table.find_type(road::kLanesType);
+  if (coll == kNoType || column == kNoType || terrain == kNoType || body == kNoType || curve == kNoType ||
+      lanes == kNoType)
+  {
+    why = "the ops on water need the types coll, column, curve, body, terrain and lanes in the table first";
     return false;
   }
   TypeDef type;
@@ -154,9 +158,19 @@ bool add_water_ops(OpTable &table, string &why)
   channel.outputs = {OutputDef{"terrain", terrain}, OutputDef{"deepest_cut", kFloat}};
   channel.fn = terrain_channel;
   channel.tier = OpTier::Exact;
+  OpDef crossings;
+  crossings.name = "water.crossings";
+  crossings.inputs = {in("terrain", terrain), in("water", water),  in("curve", curve),
+                      in("lanes", lanes),     number("room", 2),   number("margin", 3),
+                      number("ramp", 60),     number("cut", 1.5),  number("fill", 2),
+                      number("verge", 1),     number("limit", 40)};
+  crossings.outputs = {OutputDef{"items", coll}};
+  crossings.fn = water_crossings;
+  crossings.tier = OpTier::Exact;
   return table.add_op(std::move(lake), why) >= 0 && table.add_op(std::move(river), why) >= 0 &&
          table.add_op(std::move(at), why) >= 0 && table.add_op(std::move(cover), why) >= 0 &&
-         table.add_op(std::move(made), why) >= 0 && table.add_op(std::move(channel), why) >= 0;
+         table.add_op(std::move(made), why) >= 0 && table.add_op(std::move(channel), why) >= 0 &&
+         table.add_op(std::move(crossings), why) >= 0;
 }
 
 } // namespace ubertopo::water

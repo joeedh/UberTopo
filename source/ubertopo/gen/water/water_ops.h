@@ -8,10 +8,10 @@
 namespace ubertopo::water {
 
 /** Adds the type `water` and the ops on it. The table needs the types `coll`, `column`, `curve` and `body`
- * (shape::add_all_ops()) and `terrain` (terrain::add_terrain_ops()) first. */
+ * (shape::add_all_ops()), `terrain` (terrain::add_terrain_ops()) and `lanes` (road::add_road_ops()) first. */
 bool add_water_ops(proc::OpTable &table, string &why);
 
-/* By file: lake_op.cc, river_op.cc, at_op.cc, cover_op.cc, body_op.cc and channel_op.cc. */
+/* By file: lake_op.cc, river_op.cc, at_op.cc, cover_op.cc, body_op.cc, channel_op.cc and crossings/crossings_op.cc. */
 
 /** Fills lakes. Each row of `places` is one: its frame says where the water begins, of which only x and y count, and
  * `levels` has the height of its surface in metres. A lake has all the ground below its level that the water can get to
@@ -58,6 +58,18 @@ void water_body(proc::OpCall &call);
  * The ground only gets lower. So a line that goes on in a lake that is deeper than the river changes nothing there.
  * `deepest_cut` is how much lower a sample is at most. */
 void terrain_channel(proc::OpCall &call);
+
+/** Finds the stretches of a road that are over water, for the input `gaps` of corridor.fit. The slopes beside the road
+ * count too (crossings/road_over_water.h). `curve` is the line of the road with the heights that it would have without
+ * water, and `terrain` is the ground that the road is fitted to.
+ *
+ * Each row has its `key` (crossings/crossing_keys.h), where the stretch begins and ends (`from` and `to`, along the
+ * curve), the `level` of the highest water in it, and the `height` that the line has to have there: then all lanes are
+ * `room` metres above the water, and corridor.fit can build a wall at both ends. curve.raise makes such a line. `frame`
+ * is the middle of the stretch on that line. Without any water under the road there are no rows.
+ *
+ * `cut`, `fill`, `verge` and `limit` have to be those of corridor.fit, and `ramp` that of curve.raise. */
+void water_crossings(proc::OpCall &call);
 
 /* What the ops and their messages share. */
 
