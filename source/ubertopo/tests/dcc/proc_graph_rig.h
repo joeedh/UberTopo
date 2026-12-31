@@ -22,6 +22,7 @@
 #include "ubertopo/proc/run/op_call.h"
 
 #include <initializer_list>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -112,7 +113,9 @@ inline std::string lines(const proc::Vector<dcc::ProcPlace> &places)
 
 /* Declared in the order they must be destroyed in, backwards. */
 struct Doc {
-  dcc::ProcOps own; /* empty if the ops are those of the kit */
+  /* Null if the ops are those of the kit. Not a member itself: its 15 kB for each document used up the stack of a test
+   * with many of them. */
+  std::unique_ptr<dcc::ProcOps> own;
   cd::Runtime rt;
   const dcc::ProcOps &ops;
   const proc::OpTable &table;
@@ -126,7 +129,7 @@ struct Doc {
   /* @p setup registers what the table's types need. */
   explicit Doc(proc::OpTable t, dcc::ProcSnapshots kinds = {}, cd::Status (*setup)(cd::Runtime &) = nullptr,
                std::span<const dcc::MigrationStep> steps = {})
-      : own{std::move(t), std::move(kinds)}, ops(own), table(ops.table), snapshots(ops.snapshots), lib(&rt),
+      : own(new dcc::ProcOps{std::move(t), std::move(kinds)}), ops(*own), table(ops.table), snapshots(ops.snapshots), lib(&rt),
         executor(&rt, &history), ctx(&rt, &lib, cd::PointerRef())
   {
     prepare();
