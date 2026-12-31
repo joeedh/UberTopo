@@ -1,0 +1,56 @@
+graph 1 wedge
+space -0x1.6666666666666p-1 -0x1.6666666666666p-1 -0x1.6666666666666p-1 0x1.6666666666666p-1 0x1.6666666666666p-1 0x1.6666666666666p-1
+cell 0x1.47ae147ae147bp-5
+nodes 50 root 49
+x
+y
+z
+const 0x0.0p+0
+const 0x1.9033028268008p-1
+mul 0 4
+add 3 5
+const 0x1.19a8f735aebfbp-1
+mul 1 7
+add 6 8
+const -0x1.2d034b492e554p-2
+mul 2 10
+add 9 11
+const 0x0.0p+0
+const -0x1.ee8503a7ec44ap-2
+mul 0 14
+add 13 15
+const 0x1.a9ffda8bb2769p-1
+mul 1 17
+add 16 18
+const 0x1.1781ddd30b78dp-2
+mul 2 20
+add 19 21
+const 0x0.0p+0
+const 0x1.9436ab6e582d6p-2
+mul 0 24
+add 23 25
+const -0x1.246c7622df222p-4
+mul 1 27
+add 26 28
+const 0x1.d4ffed45d93b4p-1
+mul 2 30
+add 29 31
+const 0x0.0p+0
+sub 33 32
+const -0x1.182ed2a080991p-3
+const -0x1.5e3a8748a0bf5p-2
+mul 12 36
+add 35 37
+const 0x1.e11f642522d1cp-1
+mul 32 39
+add 38 40
+const 0x1.999999999999ap-2
+sub 12 42
+abs 22
+const 0x1.999999999999ap-2
+sub 44 45
+max 34 41
+max 43 46
+max 47 48
+points 0
+cubes 32:0:0

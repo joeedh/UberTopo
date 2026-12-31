@@ -27,3 +27,18 @@ Problems in `implicit/eval/` (values, intervals and shortened graphs of distance
   steps per cell that is about one step, so rounding puts them on the same points.
 - **Fix / technique:** place the grid so that large flat faces lie in the middle of a cell (not tried yet). Smaller cells make it worse, since they have fewer steps.
 - **How to spot it:** express the places of the bad pairs in cells. If one coordinate is nearly the same whole number for most of them, this is the cause.
+
+## A model that is minus infinity inside gets vertices far from its surface
+
+- **Symptom:** vertices of a ball lie up to 0.48 cells from it, if its values are minus infinity inside and finite outside. The mesh is closed, and with infinite values outside everything is right.
+- **Cause:** the model was cut off at its space by `max(value, distance outside the space)`. That turns minus infinity into the distance, a finite number, so the rule "an infinite slope isn't used" didn't
+  apply. The slope then went over a jump and pointed in a wrong direction.
+- **Fix / technique:** minus infinity stays as it is inside the space (`ClosedModel::values` in `implicit/mesh/divide.cc`).
+- **How to spot it:** print the slopes at crossing points together with the six values they come from. A finite jump in the model itself still has the same effect.
+
+## Two meshers split a few quads along different diagonals
+
+- **Symptom:** the vertices of two implementations are equal to 1e-11 cells, but a few quads at straight edges have the other diagonal.
+- **Cause:** three corners of such a quad lie on a straight edge of the shape. One diagonal gives a triangle without area. Its normal is only rounding error, and so is the answer to whether it is folded.
+- **Fix / technique:** none needed. One implementation gives the same answer every time, and later steps have to expect triangles without area anyway.
+- **How to spot it:** calculate the areas of the triangles that differ.

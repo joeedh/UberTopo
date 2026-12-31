@@ -24,6 +24,12 @@ using ubertopo::implicit::Op;
 inline constexpr const char *kModelNames[] = {"q1C", "q1D", "q2C", "q2D", "q3C", "q3D",
                                               "q4C", "q4D", "q5C", "q5D", "q6C", "q6D"};
 
+/** Of one unit of a model, as its task stated it. The files don't have it. */
+inline double meters_per_unit(std::string_view model)
+{
+  return model.starts_with("p") ? 0.001 : model.starts_with("q2") || model.starts_with("q6") ? 1 : 0.01;
+}
+
 struct CubeLevel {
   int32_t cells = 0; /* cells along a cube's edge */
   int64_t cubes = 0, kept = 0;

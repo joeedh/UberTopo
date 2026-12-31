@@ -6,7 +6,7 @@
 set(UT_SHARED_MEMBERS
   ubertopo_curves ubertopo_spatial ubertopo_topo ubertopo_ops ubertopo_csg ubertopo_uv ubertopo_uv_debug
   ubertopo_proc ubertopo_shape ubertopo_terrain ubertopo_road ubertopo_water ubertopo_generators ut_proc_ops
-  ubertopo_implicit
+  ubertopo_implicit ubertopo_implicit_mesh
   ut_uv_cases ut_uv_eval ut_uvlab_lib ut_shared_probe
   platform util math attr predicates detmath solve)
 set(UT_SHARED_INTERFACES ubertopo_geom ubertopo_ident)
@@ -188,6 +188,8 @@ ut_test(test_shared_sentinel.cc geom ut_shared_probe)
 # implicit/eval: in a group of its own, since it needs nothing else of UberTopo
 ut_test(test_implicit_eval.cc implicit ubertopo_implicit)
 ut_test_definition(test_implicit_eval UT_IMPLICIT_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/implicit")
+ut_test(test_implicit_mesh.cc implicit_mesh ubertopo_implicit_mesh)
+ut_test_definition(test_implicit_mesh UT_IMPLICIT_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/implicit")
 
 # Compile-fail tests (litestl's pattern): each snippet must be rejected with
 # the expected diagnostic; the control snippets must compile.
@@ -561,7 +563,11 @@ set(ut_san_slow
   # 5 s in Release, 217 to 300 s under sanitizers in CI (2026-12-31)
   test_ops_chamfer_patch_values
   # 4 s in Release, 45 s with gcc under ASan and UBSan without optimization (2026-12-30)
-  test_ops_chamfer_material)
+  test_ops_chamfer_material
+  # 10 to 20 s in each sanitizer job of a push
+  test_implicit_eval
+  # 0.3 s in Release, 2 s with gcc under each of ASan and TSan (2026-12-31)
+  test_implicit_mesh)
 set_property(TEST ${ut_san_slow} APPEND PROPERTY LABELS san_slow)
 set_tests_properties(${ut_san_slow} PROPERTIES COST 100)
 # This loop must stay after the last label assignment above (long or san_slow): it reads the labels.
@@ -672,6 +678,12 @@ target_link_libraries(ut_bench PRIVATE ut_uv_eval ubertopo_csg ubertopo_topo pla
 add_executable(ut_bench_implicit bench_implicit.cc)
 target_link_libraries(ut_bench_implicit PRIVATE ubertopo_implicit platform)
 target_compile_definitions(ut_bench_implicit PRIVATE UT_IMPLICIT_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/implicit")
+
+# The mesher: times, memory, and meshes as files.
+add_executable(ut_bench_implicit_mesh bench_implicit_mesh.cc)
+target_link_libraries(ut_bench_implicit_mesh PRIVATE ubertopo_implicit_mesh platform)
+target_compile_definitions(ut_bench_implicit_mesh PRIVATE
+  UT_IMPLICIT_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/implicit")
 
 # dcc/: built only with UBERTOPO_COREDCC.
 if (UBERTOPO_COREDCC)
