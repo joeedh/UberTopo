@@ -454,12 +454,12 @@ void test_value_sizes()
   }
 }
 
-/** A ridge exactly between two blocks. The slope of the surface there needs points on both sides of it, so the result
- * is the same as for a ridge within a block. */
+/** A ridge right beside a block. The slope at the block's border needs a point on the other side of the ridge, where the
+ * block's own shorter graph must still be right. So the result is the same as for a ridge within a block. */
 void test_ridge_between_blocks()
 {
-  const double cell = 0.0625; /* exact, as all places below are */
-  const double ridge = grid_origin(-0.5, cell) + 8 * cell;
+  const double cell = 0.0625;
+  const double ridge = grid_origin(-0.5, cell) + (8 - 5e-5) * cell; /* slopes need points 1e-4 cells away */
   Formula f;
   const int32_t x = f.add(Op::sub, f.add(Op::x), f.constant(ridge)), slope = f.add(Op::mul, x, f.constant(0.7)),
                 z = f.add(Op::sub, f.add(Op::z), f.constant(0.02));

@@ -26,7 +26,7 @@ static void test_too_many_repairs()
   int32_t waves[3];
   const Op axes[3] = {Op::x, Op::y, Op::z};
   for (int a = 0; a < 3; a++) {
-    waves[a] = f.add(Op::sin, f.add(Op::mul, f.add(axes[a]), f.constant(0.9 * (1 + 0.1 * a))));
+    waves[a] = f.add(Op::sin, f.add(Op::mul, f.add(axes[a]), f.constant(2.1 * (1 + 0.1 * a))));
   }
   f.add(Op::add, f.add(Op::mul, f.add(Op::mul, waves[0], waves[1]), waves[2]), f.constant(0.03));
   MeshOptions options = options_for(10, 1);
