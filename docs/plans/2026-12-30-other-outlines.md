@@ -1,6 +1,6 @@
 # Plan: buildings with other outlines, and moving outlines inwards
 
-- **Status:** draft 2, after the [pressure test](#what-the-pressure-test-changed). **Approved** ([PD-055](../procedural-decisions.md#pd-055-buildings-with-other-outlines-2026-12-30)). UberTopo's part, stages 1 to 3, is built ([1](2026-12-30-other-outlines/stage-1-insets.md), [2](2026-12-30-other-outlines/stage-2-roofs.md), [3](2026-12-30-other-outlines/stage-3-table.md)). forgedcc's stage 4 is left.
+- **Status:** draft 2, after the [pressure test](#what-the-pressure-test-changed). **Approved** ([PD-055](../procedural-decisions.md#pd-055-buildings-with-other-outlines-2026-12-30)). UberTopo's part, stages 1 to 3, is built ([1](2026-12-30-other-outlines/stage-1-insets.md), [2](2026-12-30-other-outlines/stage-2-roofs.md), [3](2026-12-30-other-outlines/stage-3-table.md)). Stage 4 is built in forgedcc ([forgedcc#175](https://github.com/joeedh/forgedcc/pull/175)).
 - **Where it comes from:** row 10 of the [task list](procedural-tasklist.md). The straight skeleton comes right after the minimum set (PD-006). [Plan 9](2026-12-28-small-site.md#for-the-owner) put off moving outlines, and buildings with other outlines from a table.
 - **Marks:** [read] means that it is in the code, [run] that a throwaway program showed it, [not run] that it is only reasoned.
 

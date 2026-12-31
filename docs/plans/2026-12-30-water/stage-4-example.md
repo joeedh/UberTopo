@@ -162,8 +162,7 @@ Until then, that test's comment that every pair of kept texts has a document isn
 ## What was not checked
 
 - **The permanent tests,** as described above.
-- **Pictures.** Nobody has seen the example drawn.
-- **The graph in a coredcc document,** and in forgedcc.
+- **The graph in a saved document.** Since then forgedcc has made it in a document from its text and drawn it.
 - **Other compilers and processors.** The code and the formula of the heights use only `+ - * /`, `sqrt` and `floor`.
 - **Combinations of changed inputs,** except for a river and a road that were moved together.
 
