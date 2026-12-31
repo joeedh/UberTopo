@@ -111,7 +111,7 @@ The long sweep with one seed. "OK" and `TooLong` count calls on the usual bodies
   | double | 0 | 0 | 0 | 0 |
 
   - The refusal is `Edit`, "this face wouldn't be flat after rounding". `point` had this limit before the styles. `automatic` shares it because it uses `point` where all edges are convex.
-  - Such a user has to choose `flat` for all corners. Whether `automatic` should do that by itself is a question for the owner.
+  - The owner decided (2026-12-30) that `automatic` then uses `flat` at all its corners: see [below](#automatic-uses-flat-if-rounding-bends-a-face). The numbers for `automatic` in the table are from before that.
   - The one refusal with `flat` had two contact lines less than one step apart. The solver makes one point of their ends, and that bends a chamfer.
 - **`scale` can be slightly too large with `square` on convex hulls.** The patches at both ends of a short edge can cross just below it. The refusal is then `Edit` instead of `TooLong`. It happened once
   each for double and the lattice.
@@ -204,3 +204,17 @@ The code is `Mixer::of_patch` in `chamfer_values.cc`. `chamfer.h` has the rule f
 
 - Sanitizer builds, and compilers other than clang-cl.
 - Patches beside faces with curved edges away from the corner.
+
+## `automatic` uses `flat` if rounding bends a face
+
+Asked "Should automatic switch to flat corners when sharp ones would be refused because of rounding?", the owner answered "yes" (2026-12-30).
+
+- **When:** the complex takes only exactly flat faces, the chamfer was refused as `NonPlanarFace`, and `automatic` has used `point` at a corner with at least two chamfers.
+- **What:** the whole chamfer is made again, with `flat` at all corners that are `automatic`. Corners with a chosen style keep it.
+- **`ChamferResult::flat_for_rounding`** says that this happened. If `flat` doesn't work either, the first refusal stays.
+- **Why it helps:** with `flat`, a chamfer ends at four points on two parallel lines, and a patch can consist of triangles.
+- **IDs:** when a changed distance makes a chamfer switch, the small elements at its corners get new IDs.
+- **Measured** on 900 random bodies for each type (box, box on a slab, notch, tower, uneven distances): it switched at all 900 with `float` and with the lattice, and at none with `double`. None was refused.
+- **Tests:** `test_flat_for_rounding` in `test_ops_chamfer_corners`. Four of six deliberate mistakes are caught. These survive:
+  - trying again where `automatic` has no corner that could change, which gives the same refusal;
+  - giving the second refusal instead of the first. No body was found where they differ.

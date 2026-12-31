@@ -342,6 +342,7 @@ void test_flatness()
     BuildHow how;
     how.projectable = allowed;
     Body<Lattice> b(box(4, 5, 6), how);
+    b.style = ops::ChamferCornerStyle::Point;
     const std::vector<ChamferEdge> in = {{b.edge({0, 0, 0}, {4, 0, 0}), {1000, 700}, {}},
                                          {b.edge({0, 0, 0}, {0, 5, 0}), {500, 811}, {}},
                                          {b.edge({0, 0, 0}, {0, 0, 6}), {300, 777}, {}},

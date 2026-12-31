@@ -35,9 +35,9 @@ template <geom::CoordType C> double step_at(double size)
 
 template <geom::CoordType C> class Planner {
 public:
-  Planner(topo::Editor<C> &ed, const ChamferInput &input, Plan<C> &plan, ChamferResult &out, double merge,
+  Planner(topo::Editor<C> &ed, const ChamferInput &input, Plan<C> &plan, ChamferResult &out, bool flat, double merge,
           const Plan<C> *first)
-      : ed_(ed), k_(ed.complex()), in_(input), p_(plan), out_(out), merge_(merge), first_(first),
+      : ed_(ed), k_(ed.complex()), in_(input), p_(plan), out_(out), flat_(flat), merge_(merge), first_(first),
         root_(chamfer_root(input.seed)), follow_(k_, input)
   {
   }
@@ -60,6 +60,7 @@ private:
   const ChamferInput &in_;
   Plan<C> &p_;
   ChamferResult &out_;
+  bool flat_; /* Automatic is Flat at all corners */
   double merge_;
   const Plan<C> *first_;
   PersistentId root_;

@@ -55,7 +55,10 @@ struct ChamferEdge {
 /** How the chamfers meet at a vertex (plan docs/plans/2026-12-30-chamfers/corner-styles.md). With only one chamfer at the
  * vertex, all styles are the same, and count as Point. */
 enum class ChamferCornerStyle : uint8_t {
-  /** Flat where both convex and concave edges are chamfered, otherwise Point. */
+  /** Flat where both convex and concave edges are chamfered, otherwise Point.
+   *
+   * If the complex takes only exactly flat faces and rounding has bent one, all chamfers are made again, with Flat at every
+   * corner that is Automatic (ChamferResult::flat_for_rounding). */
   Automatic,
   /** The planes of the chamfers and faces meet each other. If there are several ways, one can be chosen. */
   Point,
@@ -188,6 +191,8 @@ struct ChamferResult {
   };
   /** In the order of the input's edges. */
   litestl::util::Vector<Chamfer> chamfers;
+  /** Automatic means Flat at all corners here, because rounding would have bent a face with Point. */
+  bool flat_for_rounding = false;
   /** All ends of the chamfered edges, sorted by the vertex's id. */
   litestl::util::Vector<Corner> corners;
 

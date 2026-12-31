@@ -402,15 +402,11 @@ private:
   }
 };
 
-} // namespace
-} // namespace chamfer_detail
-
-template <geom::CoordType C> EditCode chamfer(topo::Editor<C> &ed, const ChamferInput &input, ChamferResult &out)
+/* Plans and makes the chamfers. @p flat makes Automatic use Flat at all corners. */
+template <geom::CoordType C>
+EditCode plan_and_edit(topo::Editor<C> &ed, const ChamferInput &input, bool flat, Plan<C> &plan, ChamferResult &out)
 {
-  using namespace chamfer_detail;
-  out = ChamferResult{};
-  Plan<C> plan;
-  if (const EditCode c = make_plan(ed, input, plan, out); c != EditCode::Ok) {
+  if (const EditCode c = make_plan(ed, input, plan, out, flat); c != EditCode::Ok) {
     return c;
   }
   EditCode code = Edit<C>(ed, plan, out).run();
@@ -426,13 +422,46 @@ template <geom::CoordType C> EditCode chamfer(topo::Editor<C> &ed, const Chamfer
       }
       Plan<C> other;
       ChamferResult result;
-      if (make_plan(ed, input, other, result, merge, &plan) == EditCode::Ok &&
+      if (make_plan(ed, input, other, result, flat, merge, &plan) == EditCode::Ok &&
           Edit<C>(ed, other, result).run() == EditCode::Ok)
       {
         code = EditCode::Ok;
         plan = std::move(other);
         out = std::move(result);
       }
+    }
+  }
+  return code;
+}
+
+/* True if Automatic has made a corner of several chamfers without a patch, and Flat wasn't tried there. */
+bool could_be_flat(const PlanCornerRing &r)
+{
+  return r.automatic && r.style == ChamferCornerStyle::Point && r.why == CornerMisfit::None &&
+         std::count_if(r.chamfer.begin(), r.chamfer.end(), [](int c) { return c >= 0; }) > 1;
+}
+
+} // namespace
+} // namespace chamfer_detail
+
+template <geom::CoordType C> EditCode chamfer(topo::Editor<C> &ed, const ChamferInput &input, ChamferResult &out)
+{
+  using namespace chamfer_detail;
+  out = ChamferResult{};
+  Plan<C> plan;
+  EditCode code = plan_and_edit(ed, input, false, plan, out);
+  if (code == EditCode::NonPlanarFace && !ed.complex().allows_projectable() &&
+      std::any_of(plan.corners.begin(), plan.corners.end(), could_be_flat))
+  {
+    /* The planes of uneven chamfers meet in points that can't be rounded so that the faces stay exactly flat. With Flat, a
+     * chamfer only has its four corners at the ends of two parallel lines, and a patch can consist of triangles. */
+    Plan<C> other;
+    ChamferResult result;
+    if (plan_and_edit(ed, input, true, other, result) == EditCode::Ok) {
+      code = EditCode::Ok;
+      plan = std::move(other);
+      out = std::move(result);
+      out.flat_for_rounding = true;
     }
   }
   if (code != EditCode::Ok) {

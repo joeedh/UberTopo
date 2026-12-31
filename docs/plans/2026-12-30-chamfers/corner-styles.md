@@ -22,7 +22,7 @@ After seeing pictures of the corners in `ops::chamfer`, Blender and OpenCASCADE 
 
 | Style | The corner |
 |---|---|
-| `automatic` (default) | `flat` at a mixed corner if it fits, otherwise `point` |
+| `automatic` (default) | `flat` at a mixed corner if it fits, otherwise `point`. If rounding would bend a face that has to be exactly flat, `flat` at all corners ([owner, 2026-12-30](corner-styles-as-built.md#automatic-uses-flat-if-rounding-bends-a-face)) |
 | `point` | No patch. The chamfers' planes meet each other. If there are several ways, one can be chosen, as now |
 | `flat` | A triangle between the points where the chamfers' borders meet on the faces. With more than three points: one flat face if they lie in one plane, otherwise several triangles |
 | `square` | Each chamfer ends square to its edge, and the patch fills what is left. On a box on a slab it has four sides, as in OpenCASCADE. If its points don't lie in one plane, it is made of triangles, never of a curved face |

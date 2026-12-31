@@ -150,6 +150,10 @@ template <geom::CoordType C> EditCode Planner<C>::read_choices()
     PlanCornerRing &r = p_.corners[it->second];
     r.style = c.style ? *c.style : c.way ? ChamferCornerStyle::Point : r.style;
   }
+  for (PlanCornerRing &r : p_.corners) {
+    r.automatic = r.style == ChamferCornerStyle::Automatic;
+    r.style = r.automatic && flat_ ? ChamferCornerStyle::Flat : r.style;
+  }
   return EditCode::Ok;
 }
 
@@ -620,17 +624,17 @@ EditCode refuse(ChamferResult &out, ChamferRefusal r, EditCode code, ElemKind ki
 }
 
 template <geom::CoordType C>
-EditCode make_plan(topo::Editor<C> &ed, const ChamferInput &input, Plan<C> &plan, ChamferResult &out, double merge,
-                   const Plan<C> *first)
+EditCode make_plan(topo::Editor<C> &ed, const ChamferInput &input, Plan<C> &plan, ChamferResult &out, bool flat,
+                   double merge, const Plan<C> *first)
 {
-  return Planner<C>(ed, input, plan, out, merge, first).run();
+  return Planner<C>(ed, input, plan, out, flat, merge, first).run();
 }
 
-template EditCode make_plan<double>(topo::Editor<double> &, const ChamferInput &, Plan<double> &, ChamferResult &, double,
-                                    const Plan<double> *);
-template EditCode make_plan<float>(topo::Editor<float> &, const ChamferInput &, Plan<float> &, ChamferResult &, double,
-                                   const Plan<float> *);
+template EditCode make_plan<double>(topo::Editor<double> &, const ChamferInput &, Plan<double> &, ChamferResult &, bool,
+                                    double, const Plan<double> *);
+template EditCode make_plan<float>(topo::Editor<float> &, const ChamferInput &, Plan<float> &, ChamferResult &, bool,
+                                   double, const Plan<float> *);
 template EditCode make_plan<geom::Lattice>(topo::Editor<geom::Lattice> &, const ChamferInput &, Plan<geom::Lattice> &,
-                                           ChamferResult &, double, const Plan<geom::Lattice> *);
+                                           ChamferResult &, bool, double, const Plan<geom::Lattice> *);
 
 } // namespace ubertopo::ops::chamfer_detail

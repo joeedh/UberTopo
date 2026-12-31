@@ -126,6 +126,8 @@ struct PlanCornerRing {
   std::vector<bool> turned;    /* seen from the ring's front, the face's back is in front */
   std::vector<EdgeRef> edges;
   std::vector<int> chamfer; /* the index in Plan::chamfers of each edge, or -1 */
+  /** The style isn't given, but Automatic. */
+  bool automatic = false;
   /** The style that is used, never Automatic, and why the one that was wanted doesn't fit. */
   ChamferCornerStyle style = ChamferCornerStyle::Point;
   CornerMisfit why = CornerMisfit::None;
@@ -203,12 +205,15 @@ topo::EditCode refuse(ChamferResult &out,
 /** Checks the input and the body, solves the corners, and checks the lengths.
  *
  * On a lattice, new points of a corner that are closer than @p merge steps become one. @p first is the plan without that,
- * and the corners then have the same styles as there. If one of them doesn't fit any more, the plan is refused. */
+ * and the corners then have the same styles as there. If one of them doesn't fit any more, the plan is refused.
+ *
+ * @param flat makes Automatic use Flat at all corners. */
 template <geom::CoordType C>
 topo::EditCode make_plan(topo::Editor<C> &ed,
                          const ChamferInput &input,
                          Plan<C> &plan,
                          ChamferResult &out,
+                         bool flat = false,
                          double merge = 0,
                          const Plan<C> *first = nullptr);
 

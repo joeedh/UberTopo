@@ -411,6 +411,106 @@ template <geom::CoordType C> void test_exactly_flat()
   }
 }
 
+/* Automatic uses Flat at all its corners if rounding would bend a face otherwise, and says so. */
+template <geom::CoordType C> void test_flat_for_rounding()
+{
+  constexpr bool rounds = !std::is_same_v<C, double>;
+  std::mt19937 rng(11);
+  int switched = 0;
+  const int count = 60;
+  for (int round = 0; round < count; round++) {
+    const Shape s = round % 4 == 0 ? box(4, 5, 6) : round % 4 == 1 ? slab() : round % 4 == 2 ? notch() : tower();
+    std::array<double, 24> distance;
+    for (double &d : distance) {
+      d = 0.2 + double(rng() % 16) / 15;
+    }
+    const auto run = [&](Style style, bool projectable, bool even) {
+      BuildHow how;
+      how.projectable = projectable;
+      Body<C> b(s, how);
+      b.style = style;
+      std::vector<ChamferEdge> in;
+      for (const EdgeRef e : b.all_edges()) {
+        const size_t i = b.k.edge_id(e).lo % 12;
+        in.push_back(b.input({e}, even ? 0.5 : distance[2 * i], even ? 0.5 : distance[2 * i + 1])[0]);
+      }
+      const PersistentId before = content_hash(b.k);
+      const auto r = b.run(in);
+      UT_CHECK(r.refusal == ChamferRefusal::None ? b.valid() : content_hash(b.k) == before);
+      return r;
+    };
+    UT_CHECK(!run(Style::Automatic, false, true).flat_for_rounding);
+    UT_CHECK(!run(Style::Automatic, true, false).flat_for_rounding);
+    const auto point = run(Style::Point, false, false), r = run(Style::Automatic, false, false);
+    UT_CHECK(!point.flat_for_rounding && (rounds || point.refusal == ChamferRefusal::None));
+    UT_CHECK(r.refusal == ChamferRefusal::None);
+    UT_CHECK(rounds || !r.flat_for_rounding);
+    switched += r.flat_for_rounding;
+    for (const Corner &c : r.corners) {
+      UT_CHECK(!r.flat_for_rounding || (c.style == Style::Flat && !c.fell_back));
+    }
+  }
+  UT_CHECK(rounds ? switched > count * 9 / 10 : switched == 0);
+
+  /* Three chamfers at one corner and two at the next. The style is given for the first one. */
+  const auto given_at_one = [&](std::optional<Style> given) {
+    Body<C> b(box(4, 5, 6));
+    const std::vector<ChamferEdge> in = {b.input({b.edge({0, 0, 0}, {4, 0, 0})}, 0.977, 0.683)[0],
+                                         b.input({b.edge({0, 0, 0}, {0, 5, 0})}, 0.489, 0.791)[0],
+                                         b.input({b.edge({0, 0, 0}, {0, 0, 6})}, 0.293, 0.759)[0],
+                                         b.input({b.edge({4, 0, 0}, {4, 5, 0})}, 0.979, 0.491)[0]};
+    std::vector<ops::ChamferCornerChoice> choices;
+    if (given) {
+      choices.push_back({b.vert({0, 0, 0}), given, {}});
+    }
+    const PersistentId v = b.k.vert_id(b.vert({0, 0, 0})), next = b.k.vert_id(b.vert({4, 0, 0}));
+    ops::ChamferInput input;
+    input.edges = in;
+    input.choices = choices;
+    ops::ChamferResult r;
+    ops::chamfer(*b.ed, input, r);
+    UT_CHECK(r.flat_for_rounding == (rounds && given != Style::Point));
+    if (rounds && given == Style::Point) {
+      UT_CHECK(r.refusal == ChamferRefusal::Edit && r.issue.code == EditCode::NonPlanarFace);
+      return;
+    }
+    UT_CHECK(r.refusal == ChamferRefusal::None);
+    for (const Corner &c : r.corners) {
+      const bool flat = c.vertex == v ? rounds || given == Style::Flat : c.vertex == next && rounds;
+      UT_CHECK(c.style == (flat ? Style::Flat : Style::Point) && !c.fell_back);
+    }
+  };
+  given_at_one({});
+  given_at_one(Style::Point);
+  given_at_one(Style::Flat);
+
+  /* Other refusals stay, also where Flat would fit. */
+  int fits = 0;
+  for (int round = 0; round < 200; round++) {
+    std::array<double, 24> distance;
+    for (double &d : distance) {
+      d = 0.5 + double(rng() % 16) / 6;
+    }
+    const auto run = [&](Style style) {
+      Body<C> b(box(4, 5, 6));
+      b.style = style;
+      std::vector<ChamferEdge> in;
+      for (const EdgeRef e : b.all_edges()) {
+        const size_t i = b.k.edge_id(e).lo % 12;
+        if (i < 4) {
+          in.push_back(b.input({e}, distance[2 * i], distance[2 * i + 1])[0]);
+        }
+      }
+      return b.run(in).refusal;
+    };
+    if (run(Style::Point) == ChamferRefusal::TooLong) {
+      UT_CHECK(run(Style::Automatic) == ChamferRefusal::TooLong);
+      fits += run(Style::Flat) == ChamferRefusal::None;
+    }
+  }
+  UT_CHECK(fits > 0);
+}
+
 /* Faces divided in their plane. The edge between two such halves can end in the middle of a side of the patch. */
 template <geom::CoordType C> void test_divided()
 {
@@ -650,6 +750,7 @@ int main()
     test_ids<C>();
     test_order<C>();
     test_exactly_flat<C>();
+    test_flat_for_rounding<C>();
     test_divided<C>();
     test_lengths<C>();
   };
