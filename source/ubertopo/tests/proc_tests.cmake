@@ -160,6 +160,10 @@ ut_test(test_proc_stand_record.cc proof ubertopo_generators ubertopo_shape ubert
 # also a large stand only there: test_dcc_proc_stand_large
 ut_test_whole(test_proc_stand_record_large test_proc_stand_record --large)
 ut_test(test_proc_stand_proof.cc proof ubertopo_generators ubertopo_shape ubertopo_proc)
+# a lake with an island, a river, a road on a dam and trees (plan 2026-12-30-water, stage 4)
+# 3 s of it are the full checks of its two bodies (measured alone, in RelWithDebInfo)
+ut_test(test_proc_lake_and_river.cc proof ubertopo_generators ubertopo_shape ubertopo_proc)
+set_property(TEST test_proc_lake_and_river APPEND PROPERTY LABELS san_slow)
 # a fenced site as one graph (plan 2026-12-28-small-site, stage 5)
 foreach (_ut_site test_small_site test_small_site_checks test_small_site_roads)
   ut_test(${_ut_site}.cc proof ubertopo_generators ubertopo_shape ubertopo_curves ubertopo_proc)

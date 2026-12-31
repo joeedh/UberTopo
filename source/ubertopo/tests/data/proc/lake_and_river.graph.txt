@@ -1,0 +1,448 @@
+ubertopo-proc 1
+op attr.get 1
+op attr.set 1
+op body.finish 1
+op column.by_text 1
+op column.compare 1
+op column.frame 1
+op column.is 1
+op column.lookup 1
+op column.math 1
+op column.vec3 1
+op corridor.clearance 1
+op corridor.fit 1
+op corridor.place 1
+op curve.alignment 1
+op filter 1
+op frame.make 1
+op ground.descend 1
+op ground.follow 1
+op ground.height 1
+op logic 1
+op place.at 1
+op place.offset 1
+op place.points 1
+op place.set 1
+op place.turn 1
+op profile.make 1
+op proto.entry 1
+op proto.make.body 1
+op prune.spacing 1
+op random.pick 1
+op random.turn 1
+op random.value 1
+op revolve 1
+op road.lane 1
+op section.make 1
+op select 1
+op series 1
+op shape.faces 1
+op shape.set_faces 1
+op terrain.basin 1
+op terrain.body 1
+op terrain.grid 1
+op terrain.level_along 1
+op text_number.add 1
+op water.at 1
+op water.body 1
+op water.cover 1
+op water.lake 1
+op water.river 1
+def d1 group
+  in 1 terrain "terrain"
+  in 2 curve "river"
+  in 3 coll "lake"
+  in 4 float "level"
+  in 5 float "bed_width"
+  in 6 float "bank_slope"
+  out 41 terrain "bed"
+  out 42 water "water"
+  out 43 terrain "cover"
+  out 44 coll "lakes"
+  node 101 ground.descend
+    terrain = in 1
+    curve = in 2
+    width = value
+    spacing = value
+    below = value
+    least_fall = value
+    lowest = in 4
+  node 102 terrain.level_along
+    terrain = in 1
+    curve = 101 curve
+    width = in 5
+    slope = in 6
+    above = value
+    keep = none
+    keep_widths = none
+    keep_depths = none
+  node 103 attr.get
+    param name "key"
+    items = in 3
+  node 104 text_number.add
+    before = none
+    text = value
+    number = in 4
+  node 105 column.by_text
+    keys = 103 values
+    before = 104 items
+  node 106 water.lake
+    terrain = 102 terrain
+    before = none
+    places = in 3
+    levels = 105 values
+    closed = value
+  node 107 water.river
+    terrain = 102 terrain
+    before = 106 water
+    curve = 101 curve
+    reach = value
+  node 108 water.cover
+    terrain = 102 terrain
+    water = 107 water
+  node 109 attr.set
+    param name "area"
+    items = in 3
+    values = 106 areas
+  node 110 attr.set
+    param name "volume"
+    items = 109 items
+    values = 106 volumes
+  node 111 attr.set
+    param name "deepest"
+    items = 110 items
+    values = 106 deepest
+  result 41 = 102 terrain
+  result 42 = 107 water
+  result 43 = 108 terrain
+  result 44 = 111 items
+def d2 group
+  in 1 section "outline"
+  out 41 proto "prototype"
+  node 101 revolve
+    section = in 1
+    segments = value
+    material = value
+  node 102 shape.faces
+    shape = 101 shape
+  node 103 attr.get
+    param name "class"
+    items = 102 faces
+  node 104 column.is
+    a = 103 values
+    text = value
+  node 105 select
+    choice = 104 flags
+    no = none
+    no_number = none
+    no_text = value
+    yes = none
+    yes_number = none
+    yes_text = value
+  node 106 attr.set
+    param name "material"
+    items = 102 faces
+    values = 105 values
+  node 107 shape.set_faces
+    shape = 101 shape
+    faces = 106 items
+  node 108 body.finish
+    shape = 107 shape
+    inside = value
+  node 109 proto.make.body
+    content = 108 body
+    before = none
+  result 41 = 109 prototype
+def d3 group
+  in 1 int "count"
+  in 2 int "seed"
+  in 3 float "from"
+  in 4 float "to"
+  in 5 float "radius"
+  out 41 coll "places"
+  node 101 series
+    first = value
+    count = in 1
+  node 102 random.value
+    param name "x"
+    items = 101 items
+    seed = in 2
+    from = in 3
+    to = in 4
+  node 103 random.value
+    param name "y"
+    items = 101 items
+    seed = in 2
+    from = in 3
+    to = in 4
+  node 104 column.math
+    param op mul
+    a = 102 values
+    b = none
+    number = value
+  node 105 column.vec3
+    x = 102 values
+    y = 103 values
+    z = 104 values
+  node 106 column.frame
+    at = 105 values
+    x = none
+    z = none
+    x_axis = value
+    z_axis = value
+  node 107 attr.set
+    param name "frame"
+    items = 101 items
+    values = 106 values
+  node 108 prune.spacing
+    items = 107 items
+    radius = in 5
+    radii = none
+    priority = none
+    seed = in 2
+  result 41 = 108 match
+def d4 group
+  in 1 coll "places"
+  in 2 water "water"
+  in 3 terrain "bed"
+  in 4 corridor "road"
+  in 5 float "from_water"
+  in 6 float "from_road"
+  out 41 coll "places"
+  node 101 water.at
+    water = in 2
+    terrain = in 3
+    at = in 1
+    farthest = value
+  node 102 column.compare
+    param op greater
+    a = 101 distance
+    b = none
+    number = in 5
+  node 103 corridor.clearance
+    points = in 1
+    corridor = in 4
+    farthest = value
+  node 104 column.compare
+    param op greater
+    a = 103 values
+    b = none
+    number = in 6
+  node 105 logic
+    param kind and
+    a = 102 flags
+    b = 104 flags
+  node 106 filter
+    items = in 1
+    flags = 105 flags
+  result 41 = 106 match
+def d5 group
+  in 1 coll "places"
+  in 2 coll "prototypes"
+  in 3 terrain "terrain"
+  in 4 int "seed"
+  out 41 coll "trees"
+  node 101 ground.height
+    terrain = in 3
+    at = in 1
+  node 102 place.offset
+    items = in 1
+    by = none
+    heights = 101 height
+  node 103 random.turn
+    param name "turn"
+    items = in 1
+    seed = in 4
+  node 104 place.turn
+    items = 102 items
+    by = none
+    each = 103 values
+  node 105 random.value
+    param name "size"
+    items = in 1
+    seed = in 4
+    from = value
+    to = value
+  node 106 attr.set
+    param name "scale"
+    items = 104 items
+    values = 105 values
+  node 107 random.pick
+    param name "species"
+    items = in 1
+    seed = in 4
+    before = none
+  node 108 column.lookup
+    param key "name"
+    param value "prototype"
+    keys = 107 values
+    from = in 2
+  node 109 attr.set
+    param name "prototype"
+    items = 106 items
+    values = 108 values
+  node 110 place.at
+    frames = 109 items
+    prototype = none
+    mirror = value
+  result 41 = 110 items
+def d6 root
+  out 1 coll "tile"
+  out 2 coll "water"
+  out 3 coll "trees"
+  out 4 coll "lakes"
+  node 11 frame.make
+    at = value
+    x = value
+    z = value
+  node 12 profile.make
+    before = none
+  node 13 frame.make
+    at = value
+    x = value
+    z = value
+  node 16 terrain.grid
+    spacing = value
+    margin = value
+  node 17 terrain.body
+    terrain = 24 terrain
+    block = value
+    material = value
+    depth = value
+    earth = value
+  node 18 terrain.basin
+    terrain = 16 terrain
+    area = 12 profile
+    frame = 13 frame
+    depth = value
+    slope = value
+  node 19 place.points
+    before = none
+  node 20 curve.alignment
+    before = none
+  node 21 curve.alignment
+    before = none
+  node 22 ground.follow
+    terrain = 23 43
+    curve = 21 curve
+    spacing = value
+    above = value
+  node 23 group d1
+    1 = 18 terrain
+    2 = 20 curve
+    3 = 19 items
+    4 = value
+    5 = value
+    6 = value
+  node 24 terrain.level_along
+    terrain = 23 41
+    curve = 22 curve
+    width = value
+    slope = value
+    above = value
+    keep = none
+    keep_widths = none
+    keep_depths = none
+  node 31 road.lane
+    before = none
+    key = value
+    crossfall = value
+    class = value
+    material = value
+    widths_before = none
+  node 32 road.lane
+    before = 31 lanes
+    key = value
+    crossfall = value
+    class = value
+    material = value
+    widths_before = none
+  node 33 road.lane
+    before = 32 lanes
+    key = value
+    crossfall = value
+    class = value
+    material = value
+    widths_before = none
+  node 34 road.lane
+    before = 33 lanes
+    key = value
+    crossfall = value
+    class = value
+    material = value
+    widths_before = none
+  node 41 corridor.fit
+    terrain = 24 terrain
+    curve = 22 curve
+    lanes = 34 lanes
+    cut = value
+    fill = value
+    verge = value
+    limit = value
+    step = value
+    material = value
+  node 42 corridor.place
+    ground = 17 body
+    corridor = 41 corridor
+  node 43 proto.make.body
+    content = 42 body
+    before = none
+  node 45 place.set
+    prototype = 43 prototype
+    frame = 11 frame
+    mirrored = value
+    key = value
+  node 51 water.body
+    terrain = 23 41
+    water = 23 42
+    steps = value
+    material = value
+  node 52 proto.make.body
+    content = 51 body
+    before = none
+  node 53 place.set
+    prototype = 52 prototype
+    frame = 11 frame
+    mirrored = value
+    key = value
+  node 61 section.make
+    before = none
+    closed = value
+  node 62 section.make
+    before = none
+    closed = value
+  node 63 group d2
+    1 = 61 section
+  node 64 group d2
+    1 = 62 section
+  node 65 proto.entry
+    before = none
+    name = value
+    prototype = 63 41
+  node 66 proto.entry
+    before = 65 items
+    name = value
+    prototype = 64 41
+  node 71 group d3
+    1 = value
+    2 = value
+    3 = value
+    4 = value
+    5 = value
+  node 72 group d4
+    1 = 71 41
+    2 = 23 42
+    3 = 23 41
+    4 = 41 corridor
+    5 = value
+    6 = value
+  node 73 group d5
+    1 = 72 41
+    2 = 66 items
+    3 = 24 terrain
+    4 = value
+  result 1 = 45 items
+  result 2 = 53 items
+  result 3 = 73 41
+  result 4 = 23 44
+end
