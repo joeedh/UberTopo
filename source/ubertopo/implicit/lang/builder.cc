@@ -244,6 +244,12 @@ int32_t Builder::pow(int32_t a, double exponent)
   return add(Op::pow, a, -1, -1, util::span<const double>(&exponent, 1));
 }
 
+int32_t Builder::mark(int32_t a, int32_t part)
+{
+  const double number = part;
+  return add(Op::mark, a, -1, -1, util::span<const double>(&number, 1));
+}
+
 int32_t Builder::shape(Op op, const int32_t (&point)[3], util::span<const double> numbers)
 {
   return add(op, point[0], point[1], point[2], numbers);

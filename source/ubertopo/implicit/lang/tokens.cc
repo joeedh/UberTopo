@@ -272,7 +272,8 @@ private:
       return fail({"a backtick can't be used here. The text has to be only the program, without ``` around it."});
     }
     if (c > ' ' && c < 0x7f) {
-      return fail({"the character ", Piece::quoted(text_.substr(i_, 1)), " can't be used here"});
+      return fail({"the character ", Piece::quoted(text_.substr(i_, 1)), " can't be used here",
+                   c == '!' ? ". Write `not`, or `~` for a condition on p." : ""});
     }
     return fail({"there is a control character with the number ", int(c), " here"});
   }
@@ -307,7 +308,8 @@ private:
       for (const char c : name) {
         const char lower = char(c | 0x20);
         if (lower == 'f' || lower == 't') {
-          return fail({"f-strings aren't available. To number parts, use the fourth argument of `part`."});
+          return fail({"f-strings aren't available. To number parts, write the number as the fourth argument, as in "
+                       "`part(d, 'limb', 'steel', i)`."});
         }
         raw |= lower == 'r';
         known &= lower == 'r' || lower == 'u';
@@ -355,7 +357,8 @@ private:
       while (in_name(look(length))) {
         length++;
       }
-      return fail({Piece::quoted(text_.substr(i_, length)), " is neither a number nor a name"});
+      return fail({Piece::quoted(text_.substr(i_, length)), " is neither a number nor a name",
+                   tidy ? ". To multiply, write `*`." : ""});
     }
     if (whole && written.size() > 1 && written[0] == '0' && written.find_first_not_of("0_") != std::string_view::npos) {
       return fail({"a whole number can't begin with 0"});

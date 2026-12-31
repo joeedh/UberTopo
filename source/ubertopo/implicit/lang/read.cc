@@ -1,5 +1,7 @@
 #include "ubertopo/implicit/lang/read.h"
 
+#include <utility>
+
 #include "ubertopo/implicit/lang/context.h"
 #include "ubertopo/implicit/lang/run.h"
 #include "ubertopo/implicit/lang/syntax.h"
@@ -33,9 +35,6 @@ bool read(std::string_view text, const ReadOptions &options, ModelText &out, Rea
     return false;
   }
   Builder &builder = context.builder;
-  if (builder.is_constant(distance)) {
-    return context.fail({"the result of `sdf` is ", builder.value(distance), " at all points. It has to depend on p."});
-  }
   const int32_t overlap = builder.constant(options.overlap);
   const int32_t root = builder.make(Op::sub, distance, overlap);
   if (!context.built()) {
@@ -50,6 +49,7 @@ bool read(std::string_view text, const ReadOptions &options, ModelText &out, Rea
     }
     return context.fail({error.message});
   }
+  out.parts = std::move(context.parts.texts);
   return true;
 }
 

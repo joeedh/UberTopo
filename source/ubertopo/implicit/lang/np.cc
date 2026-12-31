@@ -87,6 +87,10 @@ template <Combine how> bool combined(Context &context, const Arguments &a, Value
 /* The second argument without a name is `ord` in NumPy, but looks like the axis. */
 bool np_norm(Context &context, const Arguments &a, Value &out)
 {
+  if (a[1].is(Value::Kind::points)) {
+    return context.fail({"the second argument of `np.linalg.norm` can't depend on p. For the length of two coordinates, "
+                         "write `np.hypot(x, y)`."});
+  }
   if (a.given(1) && !a[1].is(Value::Kind::none)) {
     return context.fail(
         {"write the axis of `np.linalg.norm` as `axis=1`. Other lengths than the usual one aren't available."});
@@ -129,16 +133,15 @@ constexpr LibraryFunction kNp[] = {
 
 /* ---- Python's own ---- */
 
-bool one_number(Context &context, const char *name, const Value &value, Value &out)
+bool one_number(Context &context, std::string_view name, const Value &value, Value &out)
 {
   out = value;
   if (value.is(Value::Kind::array) && value.array->count() == 1) {
     out = Value::of(value.array->type, value.array->data[0]);
   }
   if (value.is(Value::Kind::points) || value.is(Value::Kind::rows)) {
-    return context.fail({Piece::quoted(name),
-                         " needs a known number, not values that depend on p. To round those down, use "
-                         "`np.floor`."});
+    return context.fail({Piece::quoted(name), " needs a known number, not values that depend on p. ",
+                         name == "int" ? "To round those down, write `np.floor(x)`." : "Those have decimals already."});
   }
   if (!out.is_scalar()) {
     const util::string what = describe(value);

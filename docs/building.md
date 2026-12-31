@@ -247,7 +247,7 @@ With `UT_WHOLE_SWEEPS=ON`, in Release on a CI runner, `test_daylit_road --whole`
 | `topo/query/` overlap, `filled.h`, `nearest.h` | `-R "test_overlap"` |
 | `ops/chamfer/`, `Editor::set_side_regions` | `-R "test_ops_chamfer\|test_edit_side_regions"` with `-DUT_WHOLE_SWEEPS=ON` (about 17 minutes in Release) |
 | `csg/` | `-R test_csg_` under `gcc-asan-full` (the CSG tests are `san_slow`) |
-| `implicit/`, `shape/implicit/` | `-R test_implicit_` with `-DUT_WHOLE_SWEEPS=ON` (about 8 minutes in Release) |
+| `implicit/`, `shape/implicit/` | `-R test_implicit_` with `-DUT_WHOLE_SWEEPS=ON` (about 11 minutes in Release) |
 | `dcc/`, the coredcc pin | `ctest --preset gcc-dcc-full`, or `-L dcc` in a local tree with coredcc on |
 | `spatial/`, `topo/face_bvh*`, `topo/query/` face queries, `topo/edit/editor_bvh.h` | `-R "test_treelets\|test_bvh\|test_batch\|test_spans\|test_locate\|test_edit_bvh"` |
 | litestl containers, hashing, wide integers, predicates | `-L long -R "\.cc_out$"` |

@@ -214,8 +214,9 @@ elseif (NOT CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
 endif()
 
 # implicit/lang/: from a program's text to such a graph (plan 2026-12-31-implicit-reader). A run part: no coredcc.
-add_library(ubertopo_implicit_lang STATIC implicit/lang/arrays.cc implicit/lang/builder.cc implicit/lang/calculate.cc
-            implicit/lang/combine.cc implicit/lang/context.cc implicit/lang/functions.cc implicit/lang/hints.cc
+add_library(ubertopo_implicit_lang STATIC implicit/lang/additions.cc implicit/lang/arrays.cc
+            implicit/lang/bad_value.cc implicit/lang/builder.cc implicit/lang/calculate.cc implicit/lang/combine.cc
+            implicit/lang/context.cc implicit/lang/functions.cc implicit/lang/hints.cc
             implicit/lang/library.cc implicit/lang/message.cc implicit/lang/names.cc implicit/lang/np.cc
             implicit/lang/parse.cc implicit/lang/read.cc implicit/lang/run.cc implicit/lang/tokens.cc
             implicit/lang/value.cc)

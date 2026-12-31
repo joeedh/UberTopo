@@ -52,7 +52,7 @@ util::string describe(const Value &value)
       say({"the function ", Piece::quoted(value.function->definition->name_text)});
       break;
     case Value::Kind::library:
-      say({"the function ", Piece::quoted(value.library->name)});
+      say({"the function ", Piece::quoted(std::string_view(full_name(*value.library)))});
       break;
     case Value::Kind::list:
       elements("a list");

@@ -11,6 +11,7 @@
 #include "ubertopo/implicit/lang/builder.h"
 #include "ubertopo/implicit/lang/memory.h"
 #include "ubertopo/implicit/lang/message.h"
+#include "ubertopo/implicit/lang/syntax.h"
 
 namespace ubertopo::implicit::lang {
 
@@ -20,6 +21,13 @@ inline constexpr int kMostColumns = 64;    /* numbers for each point */
 inline constexpr int kMostCalls = 40;      /* inside each other */
 inline constexpr int kMostNested = 200;    /* expressions and blocks inside each other, over all calls */
 
+/** The parts that `part` has named, by their numbers. */
+struct Parts {
+  Names names; /* with their indices, as in `limb[3]` */
+  util::Vector<PartText> texts;
+  util::Vector<int32_t> lines; /* where each was named first */
+};
+
 class Context {
 public:
   Context(Memory &memory, double overlap, ReadFault &fault) : memory(memory), overlap(overlap), fault_(fault) {}
@@ -28,6 +36,7 @@ public:
 
   Memory &memory;
   Builder builder;
+  Parts parts;
   const double overlap;
 
   /** Faults and nodes belong to this place from now on. */

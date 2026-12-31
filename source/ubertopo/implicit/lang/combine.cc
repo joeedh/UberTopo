@@ -50,7 +50,8 @@ bool combine_numbers(Context &context, Combine how, const double *data, int32_t 
 {
   if (count == 0) {
     out = 0;
-    return how == Combine::sum || how == Combine::norm ? true : context.fail({"this needs at least one element"});
+    return how == Combine::sum || how == Combine::norm ||
+           context.fail({"this list is empty, but at least one element is needed"});
   }
   double all = how == Combine::norm ? data[0] * data[0] : data[0];
   for (int32_t i = 1; i < count; i++) {
@@ -95,11 +96,26 @@ bool combine_array(Context &context, Combine how, const Array &array, bool has_a
   return true;
 }
 
-bool mixes_points(Context &context)
+bool mixes_points(Context &context, Combine how, const Value &value)
 {
+  if (value.is(Value::Kind::points) && value.points->columns) {
+    return context.fail({"this would combine all points, but each point is calculated by itself. Write `axis=1` to "
+                         "combine the columns."});
+  }
+  if (value.is(Value::Kind::points)) {
+    const char *name = how == Combine::minimum ? "min" :
+                       how == Combine::maximum ? "max" :
+                       how == Combine::sum     ? "sum" :
+                       how == Combine::mean    ? "mean" :
+                                                 "linalg.norm";
+    return context.fail({"this would combine all points, but each point is calculated by itself. There is only one "
+                         "number for each point here, so there is nothing to combine. For several values, write a "
+                         "list: `np.",
+                         name, "([a, b], axis=0)`."});
+  }
   return context.fail(
-      {"this would combine all points, but each point is calculated by itself. Write `axis=1` to combine the "
-       "columns of an array such as p, and `axis=0` for a list `[a, b, ...]` of values."});
+      {"this would combine all points, but each point is calculated by itself. Write `axis=0` for a list "
+       "`[a, b, ...]` of values."});
 }
 
 /** Conditions count as numbers. */
@@ -123,6 +139,13 @@ bool combine(Context &context, Combine how, const Value &value, const Value &axi
 {
   const bool has_axis = !axis.is(Value::Kind::unset) && !axis.is(Value::Kind::none);
   int64_t along = 0;
+  if ((how == Combine::minimum || how == Combine::maximum) &&
+      (axis.is(Value::Kind::points) || axis.is(Value::Kind::rows)))
+  {
+    return context.fail({"the second argument is the axis, which can't depend on p. For the ",
+                         how == Combine::minimum ? "smaller of two values, write `np.minimum(a, b)`." :
+                                                   "larger of two values, write `np.maximum(a, b)`."});
+  }
   if (has_axis && !to_whole(context, axis, "the axis", along)) {
     return false;
   }
@@ -149,11 +172,14 @@ bool combine(Context &context, Combine how, const Value &value, const Value &axi
   }
   if (value.is(Value::Kind::points)) {
     const Points &columns = *value.points;
-    if (!check_axis(columns.columns ? 2 : 1)) {
+    if (columns.columns == 0) {
+      return mixes_points(context, how, value);
+    }
+    if (!check_axis(2)) {
       return false;
     }
     if (!has_axis || along == 0) {
-      return mixes_points(context);
+      return mixes_points(context, how, value);
     }
     Value list;
     if (!make_list(context, Value::Kind::list, columns.columns, list)) {
@@ -171,7 +197,7 @@ bool combine(Context &context, Combine how, const Value &value, const Value &axi
   }
   /* A list of values for each point. What its other axes are, depends on the values. */
   if (!has_axis || along != 0) {
-    return mixes_points(context);
+    return mixes_points(context, how, value);
   }
   return combine_list(context, how, *value.list, out) && context.built();
 }

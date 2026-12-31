@@ -41,6 +41,9 @@ util::span<const LibraryFunction> np_functions();
 util::span<const LibraryFunction> python_functions();
 util::span<const LibraryFunction> shape_functions();
 
+/** As a program writes it: `np.sin`, or `box`. */
+util::string full_name(const LibraryFunction &function);
+
 struct NamedValue {
   std::string_view name;
   Value value;

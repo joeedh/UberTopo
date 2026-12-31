@@ -173,21 +173,21 @@ bool explain(Context &context, Fn fn, double a, double b)
     case Fn::floor_divide:
     case Fn::modulo:
       if (b == 0) {
-        return context.fail({"division by zero"});
+        return context.fail({"there is a division by zero here"});
       }
       break;
     case Fn::power:
       if (a == 0) {
-        return context.fail({"division by zero: 0 to a negative power"});
+        return context.fail({"there is a division by zero here: 0 to a negative power"});
       }
       if (a < 0 && !is_whole(b)) {
         return context.fail({"a negative number (", a, ") can't be raised to the power ", b, ", which isn't whole"});
       }
       break;
     case Fn::sqrt:
-      return context.fail({"the square root of a negative number (", a, ")"});
+      return context.fail({"this is the square root of a negative number, ", a});
     case Fn::log:
-      return context.fail({"the logarithm of ", a, ", which isn't above 0"});
+      return context.fail({"this is the logarithm of ", a, ", which isn't above 0"});
     case Fn::sin:
     case Fn::cos:
     case Fn::tan:
@@ -259,7 +259,7 @@ int32_t node(Context &context, Fn fn, int32_t x, int32_t y, int32_t z)
       }
       const double q = b.value(y);
       if (q == 0) {
-        context.fail({"division by zero"});
+        context.fail({"there is a division by zero here"});
         return -1;
       }
       if (q > 0) {
@@ -422,8 +422,8 @@ bool operand(Context &context, const Value &value, Operand &out)
         return false;
       }
       if (points) {
-        return context.fail({"a list of values for each point can't be used in a calculation. Write "
-                             "`np.stack([...], axis=1)`."});
+        return context.fail({"a list of values for each point can't be calculated with. Calculate with each element by "
+                             "itself, or write `np.stack([x, y, z], axis=1)` for points."});
       }
       if (!to_array(context, value, out.array)) {
         return false;
@@ -448,10 +448,12 @@ bool operand(Context &context, const Value &value, Operand &out)
       return context.fail({"`None` can't be used in a calculation. Does the function that made it end with `return`?"});
     case Value::Kind::text:
       return context.fail(
-          {"texts can't be calculated with or joined. To number parts, use the fourth argument of `part`."});
+          {"texts can't be calculated with or joined. To number parts, write the number as the fourth argument, as in "
+           "`part(d, 'limb', 'steel', i)`."});
     default: {
       const util::string what = describe(value);
-      return context.fail({std::string_view(what), " can't be used in a calculation. Are its arguments missing?"});
+      return context.fail(
+          {std::string_view(what), " can't be used in a calculation. Are its arguments in parentheses missing?"});
     }
   }
   out.type = out.array->type;
@@ -718,7 +720,8 @@ bool matrix_product(Context &context, const Value &a, const Value &b, Value &out
   if (y.points) {
     return context.fail({x.points
                              ? "`@` and `np.dot` can't combine two values for each point. Write `np.sum(a*b, axis=1)`."
-                             : "values for each point have to be on the left side of `@`: `p @ matrix`"});
+                             : "values for each point have to be on the left side of `@`: `p @ matrix`, with the rows and "
+                               "columns of the matrix exchanged"});
   }
   if (x.points && x.points->columns == 0) {
     return context.fail({"`@` would add up all points here. For a sum in each point, write `np.sum(..., axis=1)`."});
@@ -728,7 +731,8 @@ bool matrix_product(Context &context, const Value &a, const Value &b, Value &out
   const int32_t inner = x.size[1], rows = x.size[0], columns = vector ? 1 : y.size[1];
   if (inner != (vector ? y.size[1] : y.size[0])) {
     const util::string left = describe(a), right = describe(b);
-    return context.fail({"the sizes don't fit in `", std::string_view(left), " @ ", std::string_view(right), "`"});
+    return context.fail({"the sizes of the two sides of `@` don't fit: ", std::string_view(left), " and ",
+                         std::string_view(right)});
   }
   const auto right = [&](int32_t k, int32_t j) { return y.array->data[vector ? k : k * columns + j]; };
   if (!context.step(int64_t(x.points ? 1 : rows) * columns * inner)) {

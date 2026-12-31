@@ -1,4 +1,4 @@
-#include "ubertopo/implicit/lang/functions.h"
+#include "ubertopo/implicit/lang/library.h"
 
 #include <cmath>
 
@@ -8,13 +8,6 @@
 
 namespace ubertopo::implicit::lang {
 
-namespace {
-
-/* The evaluator's check() takes no larger ones, and no smaller half axes and edges. */
-constexpr double kMostSize = 1e100;
-constexpr double kLeastSquare = 1e-100;
-
-/** Points with 3 columns, as p. */
 bool points_of(Context &context, const Value &value, std::string_view function, const Points *&out)
 {
   if (!value.is(Value::Kind::points) || value.points->columns != 3 || value.points->condition) {
@@ -22,28 +15,46 @@ bool points_of(Context &context, const Value &value, std::string_view function, 
     return context.fail({"the first argument of ",
                          Piece::quoted(function),
                          " has to be p, or points made from it with x, y and z, not ",
-                         std::string_view(what)});
+                         std::string_view(what),
+                         value.is(Value::Kind::rows) || (value.is_sequence() && value.list->count == 3) ?
+                             ". Write `np.stack([x, y, z], axis=1)`." :
+                         value.is(Value::Kind::points) && value.points->columns == 0 &&
+                                 (function == "move" || function == "turn" || function == "mirror") ?
+                             ". Change the points first, and make the shape from them: `sphere(move(p, (x, y, z)), "
+                             "r)`." :
+                             ""});
   }
   out = value.points;
   return true;
 }
 
-/** A known number up to kMostSize. @p name: of the argument. */
+/** What to write for a size that changes from point to point. */
+static std::string_view hint_for_changing(std::string_view name)
+{
+  return name == "r"       ? " Calculate such a distance yourself, as in `np.hypot(x, y) - r`." :
+         name == "degrees" ? " For a twist, calculate the turned coordinates with `np.cos` and `np.sin`." :
+         name == "by"      ? " To move each point differently, write `p - np.stack([a, b, c], axis=1)`." :
+                             "";
+}
+
 bool number_of(Context &context, const Value &value, std::string_view name, double &out)
 {
   if (value.is(Value::Kind::points) || value.is(Value::Kind::rows)) {
-    return context.fail({Piece::quoted(name), " can't depend on p here. It has to be the same for all points."});
+    return context.fail({Piece::quoted(name), " can't depend on p here. It has to be the same for all points.",
+                         hint_for_changing(name)});
   }
   const bool one = value.is(Value::Kind::array) && value.array->count() == 1;
   if (!value.is_scalar() && !one) {
     const util::string what = describe(value);
-    return context.fail({Piece::quoted(name), " has to be a number, not ", std::string_view(what)});
+    return context.fail({Piece::quoted(name), " has to be a number, not ", std::string_view(what),
+                         name == "r" && value.is_sequence() ?
+                             ". To place a shape, move the points: `move(p, (x, y, z))`." :
+                             ""});
   }
   out = one ? value.array->data[0] : value.as_number();
   return std::fabs(out) <= kMostSize || context.fail({Piece::quoted(name), " is too large: ", out});
 }
 
-/** A size, which can't be negative. */
 bool size_of(Context &context, const Value &value, std::string_view name, double &out)
 {
   if (value.is(Value::Kind::unset)) {
@@ -54,16 +65,17 @@ bool size_of(Context &context, const Value &value, std::string_view name, double
          (out >= 0 || context.fail({Piece::quoted(name), " can't be negative, but is ", out}));
 }
 
-/** @p count known numbers. */
-bool vector_of(Context &context, const Value &value, std::string_view name, int count, double *out)
+bool vector_of(Context &context, const Value &value, std::string_view name, int count, double *out,
+               std::string_view two)
 {
   const auto wrong = [&] {
     const util::string what = describe(value);
-    return context.fail({Piece::quoted(name),
+    return context.fail({name == "points" ? "each element of " : "",
+                         Piece::quoted(name),
                          " has to be ",
                          count,
                          " numbers",
-                         count == 3 ? " x, y, z" : " x, y",
+                         count == 3 ? " x, y, z" : count == 2 ? two : "",
                          ", not ",
                          std::string_view(what)});
   };
@@ -72,7 +84,8 @@ bool vector_of(Context &context, const Value &value, std::string_view name, int 
     return false;
   }
   if (points) {
-    return context.fail({Piece::quoted(name), " can't depend on p here. It has to be the same for all points."});
+    return context.fail({Piece::quoted(name), " can't depend on p here. It has to be the same for all points.",
+                         hint_for_changing(name)});
   }
   if (!value.is_sequence() && !value.is(Value::Kind::array)) {
     return wrong();
@@ -93,7 +106,70 @@ bool vector_of(Context &context, const Value &value, std::string_view name, int 
   return true;
 }
 
-/** The distance that a shape made. */
+bool count_of(Context &context, const Value &value, std::string_view name, int32_t &out)
+{
+  if (!value.is_sequence() && !value.is(Value::Kind::array)) {
+    const util::string what = describe(value);
+    return context.fail({Piece::quoted(name), " has to be a list, not ", std::string_view(what)});
+  }
+  return length(context, value, out);
+}
+
+bool same_vertex(const double *a, const double *b)
+{
+  const double dx = a[0] - b[0], dy = a[1] - b[1];
+  return !(dx * dx + dy * dy >= kLeastSquare);
+}
+
+bool outline_of(Context &context, const Value &value, int32_t &count, double *out, std::string_view two)
+{
+  int32_t given;
+  if (!count_of(context, value, "outline", given)) {
+    return false;
+  }
+  count = 0;
+  for (int32_t i = 0; i < given; i++) {
+    Value vertex;
+    if (!context.step(2) || !element(context, value, i, vertex) ||
+        !vector_of(context, vertex, "outline", 2, out + 2 * count, two))
+    {
+      return false;
+    }
+    count += count == 0 || !same_vertex(out + 2 * count, out + 2 * count - 2);
+  }
+  while (count > 1 && same_vertex(out + 2 * count - 2, out)) {
+    count--;
+  }
+  return true;
+}
+
+bool has_three_vertices(const double *v, int32_t count)
+{
+  for (int32_t i = 2; i < count; i++) {
+    if (!same_vertex(v + 2 * i, v) && !same_vertex(v + 2 * i, v + 2)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool distance(Context &context, const Value &value, std::string_view function)
+{
+  if (value.is_scalar() || (value.is(Value::Kind::points) && value.points->columns == 0 && !value.points->condition)) {
+    return true;
+  }
+  const util::string what = describe(value);
+  return context.fail({Piece::quoted(function),
+                       " needs distances, one number for each point, not ",
+                       std::string_view(what),
+                       value.has_list() ?
+                           function == "union" || function == "intersect" ?
+                           ". For a list, write a star before it, as in `union(*parts)`." :
+                           ". Join the shapes of a list first, with `union(*parts)`." :
+                       value.is(Value::Kind::none) ? ". Does the function that made it end with `return`?" :
+                                                     ""});
+}
+
 bool one_node(Context &context, int32_t node, Value &out)
 {
   Points *made;
@@ -104,6 +180,8 @@ bool one_node(Context &context, int32_t node, Value &out)
   out = Value::of_points(made);
   return true;
 }
+
+namespace {
 
 bool make_shape(Context &context, Op op, const Points &p, util::span<const double> numbers, Value &out)
 {
@@ -168,16 +246,6 @@ bool cone(Context &context, const Arguments &a, Value &out)
          size_of(context, a[4], "rb", n[7]) && make_shape(context, Op::cone, *p, n, out);
 }
 
-/** How many elements the list in an argument has. */
-bool count_of(Context &context, const Value &value, std::string_view name, int32_t &out)
-{
-  if (!value.is_sequence() && !value.is(Value::Kind::array)) {
-    const util::string what = describe(value);
-    return context.fail({Piece::quoted(name), " has to be a list, not ", std::string_view(what)});
-  }
-  return length(context, value, out);
-}
-
 bool sweep(Context &context, const Arguments &a, Value &out)
 {
   const Points *p;
@@ -206,13 +274,6 @@ bool sweep(Context &context, const Arguments &a, Value &out)
   return make_shape(context, Op::sweep, *p, util::span<const double>(n, 4 * size_t(count)), out);
 }
 
-/** Whether the evaluator would take two vertices of an outline as the same. */
-bool same_vertex(const double *a, const double *b)
-{
-  const double dx = a[0] - b[0], dy = a[1] - b[1];
-  return !(dx * dx + dy * dy >= kLeastSquare);
-}
-
 bool extrude(Context &context, const Arguments &a, Value &out)
 {
   const Points *p;
@@ -224,26 +285,12 @@ bool extrude(Context &context, const Arguments &a, Value &out)
     return false;
   }
   double *numbers = context.memory.array<double>(1 + 2 * size_t(given));
-  double *v = numbers + 1;
   numbers[0] = height;
-  int32_t count = 0;
-  for (int32_t i = 0; i < given; i++) {
-    Value vertex;
-    if (!context.step(2) || !element(context, a[1], i, vertex) ||
-        !vector_of(context, vertex, "outline", 2, v + 2 * count))
-    {
-      return false;
-    }
-    count += count == 0 || !same_vertex(v + 2 * count, v + 2 * count - 2);
+  int32_t count;
+  if (!outline_of(context, a[1], count, numbers + 1)) {
+    return false;
   }
-  while (count > 1 && same_vertex(v + 2 * count - 2, v)) {
-    count--;
-  }
-  bool three = false;
-  for (int32_t i = 2; i < count && !three; i++) {
-    three = !same_vertex(v + 2 * i, v) && !same_vertex(v + 2 * i, v + 2);
-  }
-  if (!three) {
+  if (!has_three_vertices(numbers + 1, count)) {
     return context.fail({"the outline of `extrude` needs at least 3 different points"});
   }
   return make_shape(context, Op::extrude, *p, util::span<const double>(numbers, 1 + 2 * size_t(count)), out);
@@ -283,6 +330,10 @@ bool turn(Context &context, const Arguments &a, Value &out)
   }
   else if (a[1].is(Value::Kind::text)) {
     return context.fail({"the axis can be 'x', 'y', 'z' or a vector, not ", Piece::quoted(a[1].text())});
+  }
+  else if (a[1].is_scalar()) {
+    return context.fail(
+        {"the second argument of `turn` is the axis and the third the angle, as in `turn(p, 'z', 90)`"});
   }
   else if (!vector_of(context, a[1], "axis", 3, axis)) {
     return false;
@@ -324,7 +375,8 @@ bool mirror(Context &context, const Arguments &a, Value &out)
   }
   const int axis = axis_index(a[1]);
   if (axis < 0) {
-    return context.fail({"the axis of `mirror` has to be 'x', 'y' or 'z'"});
+    const util::string what = describe(a[1]);
+    return context.fail({"the axis of `mirror` has to be 'x', 'y' or 'z', not ", std::string_view(what)});
   }
   Points *made;
   if (!make_points(context, 3, false, made)) {
@@ -338,19 +390,6 @@ bool mirror(Context &context, const Arguments &a, Value &out)
 }
 
 /* ---- joints ---- */
-
-/** One number for each point, or a known number. */
-bool distance(Context &context, const Value &value, std::string_view function)
-{
-  if (value.is_scalar() || (value.is(Value::Kind::points) && value.points->columns == 0 && !value.points->condition)) {
-    return true;
-  }
-  const util::string what = describe(value);
-  return context.fail({Piece::quoted(function),
-                       " needs distances, one number for each point, not ",
-                       std::string_view(what),
-                       value.has_list() ? ". For a list, write a star before it, as in `union(*parts)`." : ""});
-}
 
 template <Fn fn> bool join(Context &context, const Arguments &a, Value &out)
 {
@@ -463,6 +502,10 @@ constexpr LibraryFunction kShapes[] = {
     {"smooth_union", "a b k", smooth_union_of},
     {"smooth_cut", "d tool k", smooth_cut},
     {"fade", "p point k radius", fade},
+    {"part", "d name material i?", part},
+    {"curve", "points n", curve},
+    {"revolve", "p outline", revolve},
+    {"around", "p count", around},
 };
 
 } // namespace

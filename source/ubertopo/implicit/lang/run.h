@@ -9,7 +9,7 @@
 
 namespace ubertopo::implicit::lang {
 
-/** Runs the program's lines and then `sdf(p)`. @p out: the node of the distance. It may still be a constant. */
+/** Runs the program's lines and then `sdf(p)`. @p out: the node of the distance, which isn't a constant. */
 bool run(Context &context, const Syntax &syntax, int32_t &out);
 
 /** Only runs the lines, and gives the value that @p name has at the end, or unset. For tests. */

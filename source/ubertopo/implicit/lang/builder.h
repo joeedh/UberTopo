@@ -61,6 +61,8 @@ public:
   int32_t negative(int32_t a);
   /** @p exponent is finite and above 0. */
   int32_t pow(int32_t a, double exponent);
+  /** The same as @p a, as the surface of a part. */
+  int32_t mark(int32_t a, int32_t part);
   int32_t shape(Op op, const int32_t (&point)[3], util::span<const double> numbers);
 
   /** Moves the nodes that @p root needs to @p out, in the same order. @p lines: for each of them, the line that made it

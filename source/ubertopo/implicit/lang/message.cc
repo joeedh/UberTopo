@@ -10,7 +10,13 @@ namespace {
 constexpr size_t kMostQuoted = 60;
 constexpr size_t kLongestName = 40; /* longer ones get no suggestion */
 
-/** How many letters have to be changed, added, removed or swapped with their neighbor. */
+char small_letter(char c)
+{
+  return c >= 'A' && c <= 'Z' ? char(c - 'A' + 'a') : c;
+}
+
+/** How many letters have to be changed, added, removed or swapped with their neighbor. A capital letter counts as the
+ * small one. */
 int edit_distance(std::string_view a, std::string_view b)
 {
   int rows[3][kLongestName + 1];
@@ -21,7 +27,8 @@ int edit_distance(std::string_view a, std::string_view b)
   for (size_t i = 1; i <= a.size(); i++) {
     now[0] = int(i);
     for (size_t j = 1; j <= b.size(); j++) {
-      int least = std::min(std::min(last[j], now[j - 1]) + 1, last[j - 1] + (a[i - 1] == b[j - 1] ? 0 : 1));
+      const int other = small_letter(a[i - 1]) == small_letter(b[j - 1]) ? 0 : 1;
+      int least = std::min(std::min(last[j], now[j - 1]) + 1, last[j - 1] + other);
       if (i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1]) {
         least = std::min(least, before[j - 2] + 1);
       }

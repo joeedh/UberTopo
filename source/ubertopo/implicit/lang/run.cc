@@ -51,6 +51,12 @@ public:
     return context_.step(syntax_.locals.count) && block(syntax_.block, program_);
   }
 
+  /** The `return` of the function that ended last, or line 0 if it had none. */
+  Position returned_at() const
+  {
+    return returned_at_;
+  }
+
   /** The program's own value of a name, or unset. */
   Value value_of(std::string_view name) const
   {
@@ -110,6 +116,7 @@ private:
           return false;
         }
         returned_ = true;
+        returned_at_ = s.at;
         return true;
       case Statement::Kind::assign: {
         Value value;
@@ -156,6 +163,7 @@ private:
   {
     const Name name = s.targets[0]->name;
     Value before, by, after;
+    context_.move_to(s.targets[0]->at);
     if (!look_up(name, scope, before) || !evaluate(*s.value, scope, by)) {
       return false;
     }
@@ -244,6 +252,9 @@ private:
     if (value.is(Value::Kind::points)) {
       return points_as_values(target);
     }
+    if (value.is_scalar()) {
+      return wrong_count(target.item_count, 1);
+    }
     if (!context_.enter() || !length(context_, value, count)) {
       return false;
     }
@@ -310,6 +321,10 @@ private:
     if (const std::string_view hint = hint_for_name(wanted); !hint.empty()) {
       return context_.fail({Piece::quoted(wanted), " isn't available. ", hint});
     }
+    if (np_[name].is(Value::Kind::library)) {
+      const util::string called = full_name(*np_[name].library);
+      return context_.fail({Piece::quoted(wanted), " isn't available. Write `", std::string_view(called), "(...)`."});
+    }
     for (const LibraryFunction &f : shape_functions()) {
       suggestion.consider(f.name);
     }
@@ -317,6 +332,7 @@ private:
       suggestion.consider(f.name);
     }
     suggestion.consider("np");
+    suggestion.consider("pi");
     if (suggestion.best().empty()) {
       return context_.fail({"unknown name ", Piece::quoted(wanted)});
     }
@@ -629,6 +645,7 @@ private:
       Piece(f.name).append_to(all);
       Piece(" ").append_to(all);
     }
+    suggestion.consider("pi");
     if (!suggestion.best().empty()) {
       return context_.fail({found, " isn't available. Did you mean `np.", suggestion.best(), "`?"});
     }
@@ -655,7 +672,7 @@ private:
   UT_OWN_FRAME bool no_attribute(const Expression &e, const Value &value)
   {
     const std::string_view name = text(e.name);
-    const std::string_view of = e.items[0]->kind == Expression::Kind::name ? text(e.items[0]->name) : "x";
+    const std::string_view of = e.items[0]->kind == Expression::Kind::name ? text(e.items[0]->name) : "";
     if (e.name == append_) {
       if (value.is(Value::Kind::list)) {
         return context_.fail({"`.append` has to be called, as in `values.append(x)`"});
@@ -664,7 +681,13 @@ private:
       return context_.fail({"only lists have `.append`, not ", std::string_view(what)});
     }
     util::string hint, called;
-    hint_for_attribute(of.substr(0, 40), name, hint);
+    hint_for_attribute(value, of.substr(0, 40), name, hint);
+    if (hint.size() == 0 && np_[e.name].is(Value::Kind::library)) {
+      const util::string function = full_name(*np_[e.name].library);
+      for (const Piece &piece : {Piece("Write `"), Piece(std::string_view(function)), Piece("(...)`.")}) {
+        piece.append_to(hint);
+      }
+    }
     Piece(".").append_to(called);
     Piece(name.substr(0, 60)).append_to(called);
     return context_.fail({Piece::quoted(called), " isn't available", hint.size() ? ". " : "", std::string_view(hint)});
@@ -711,14 +734,19 @@ private:
   UT_OWN_FRAME bool not_a_function(const Expression &callee, const Value &value)
   {
     const util::string what = describe(value);
+    const char *hint = value.is_scalar() || value.is(Value::Kind::points) || value.is(Value::Kind::array) ?
+                           ". To multiply, write `*`." :
+                       value.is_sequence() ? ". Is a comma missing before the `(`?" :
+                                             "";
     if (callee.kind == Expression::Kind::name) {
       return context_.fail(
           {Piece::quoted(text(callee.name)),
            " isn't a function here, but ",
            std::string_view(what),
-           library_[callee.name].is(Value::Kind::library) ? ". Give that value another name than the function." : ""});
+           library_[callee.name].is(Value::Kind::library) ? ". Give that value another name than the function." :
+                                                            hint});
     }
-    return context_.fail({std::string_view(what), " isn't a function"});
+    return context_.fail({std::string_view(what), " isn't a function", hint});
   }
 
   UT_OWN_FRAME bool appended_list(const Expression &callee, Scope &scope, Value &out)
@@ -869,6 +897,7 @@ private:
   /* `return` was reached, and everything up to the call ends. */
   bool returned_ = false;
   Value result_;
+  Position returned_at_;
 };
 
 bool Interpreter::prepare(const Function &function, util::span<const Value> values, util::span<const NamedValue> named,
@@ -891,6 +920,7 @@ bool Interpreter::run_function(const Function &function, Scope &scope, Value &ou
     return false;
   }
   out = returned_ ? result_ : Value::of_none();
+  returned_at_ = returned_ ? returned_at_ : Position();
   returned_ = false;
   return true;
 }
@@ -911,8 +941,9 @@ bool not_a_distance(Context &context, const Value &value)
   const util::string what = describe(value);
   return context.fail({"`sdf` returns ",
                        std::string_view(what),
-                       ", but it has to return one number for each point, which depends on "
-                       "p"});
+                       ", but it has to return one number for each point, which depends on p",
+                       value.is_sequence() ? ". To join shapes, write `union(a, b)`, or `union(*parts)` for a list." :
+                                             ""});
 }
 
 } // namespace
@@ -934,7 +965,8 @@ bool run(Context &context, const Syntax &syntax, int32_t &out)
     return context.fail({"`sdf` needs an argument p, the points"});
   }
   if (definition.parameter_count > 1) {
-    return context.fail({"`sdf` can only have one argument, the points p"});
+    return context.fail({"`sdf` can only have one argument, the points p. Their coordinates are `p[:, 0]`, `p[:, 1]` "
+                         "and `p[:, 2]`."});
   }
   Points *points;
   if (!make_points(context, 3, false, points)) {
@@ -951,8 +983,15 @@ bool run(Context &context, const Syntax &syntax, int32_t &out)
   {
     return false;
   }
-  if (!distance.is(Value::Kind::points) || distance.points->columns || distance.points->condition) {
-    return not_a_distance(context, distance);
+  const bool is_distance =
+      distance.is(Value::Kind::points) && distance.points->columns == 0 && !distance.points->condition;
+  const bool constant = is_distance && context.builder.is_constant(distance.points->node[0]);
+  if (!is_distance || constant) {
+    const Position end = interpreter.returned_at();
+    context.move_to(end.line > 0 ? end : definition.at);
+    return constant ? context.fail({"the result of `sdf` is ", context.builder.value(distance.points->node[0]),
+                                    " at all points. It has to depend on p."}) :
+                      not_a_distance(context, distance);
   }
   out = distance.points->node[0];
   return true;

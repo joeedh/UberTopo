@@ -16,11 +16,14 @@ bool three_dimensions(Context &context)
   return context.fail({"arrays have at most 2 dimensions. Combine the elements one by one in a loop, for example with "
                        "`np.min([...], axis=0)`."});
 }
-bool no_elements(Context &context, const Value &value)
+bool no_elements(Context &context, const Value &value, bool in_loop)
 {
   const util::string what = describe(value);
-  return context.fail({std::string_view(what), " has no elements",
-                       value.is(Value::Kind::text) ? ". Write the texts in a list, as in `['x', 'y']`." : ""});
+  const char *hint = value.is(Value::Kind::text) ? ". Write the texts in a list, as in `['x', 'y']`." :
+                     value.is(Value::Kind::none) ? ". Does the function that made it end with `return`?" :
+                     in_loop && value.is(Value::Kind::whole) ? ". To count, write `range(...)`." :
+                                                    "";
+  return context.fail({std::string_view(what), " has no elements", hint});
 }
 bool mixes_points(Context &context, const char *hint)
 {
@@ -86,11 +89,16 @@ bool length(Context &context, const Value &value, int32_t &out)
     out = value.array->size[0];
     return true;
   }
+  if (value.is(Value::Kind::points) && value.points->columns == 0) {
+    const util::string what = describe(value);
+    return context.fail({"a list is needed here, not ", std::string_view(what)});
+  }
   if (value.is(Value::Kind::points)) {
     return context.fail(
-        {"the number of points isn't known, so there can't be a loop over them. The columns are `p[:, i]`."});
+        {"the number of points isn't known, since each point is calculated by itself. The coordinates of p are "
+         "`p[:, 0]`, `p[:, 1]` and `p[:, 2]`."});
   }
-  return no_elements(context, value);
+  return no_elements(context, value, true);
 }
 
 bool element(Context &context, const Value &value, int32_t i, Value &out)
@@ -282,7 +290,8 @@ bool pick_place(Context &context, double number, int32_t size, int32_t &out)
     return context.fail({"an index has to be a whole number, not ", number, ". Write `int(...)` or `//`."});
   }
   if (!(number >= -size && number < size)) {
-    return context.fail({"the index ", number, " is out of range: there are ", size, " elements"});
+    return context.fail({"the index ", number, " is out of range: there ", size == 1 ? "is " : "are ", size,
+                         size == 1 ? " element" : " elements", size > 0 ? ", and the first has the index 0" : ""});
   }
   out = int32_t(number) + (number < 0 ? size : 0);
   return true;
@@ -556,7 +565,7 @@ bool subscript(Context &context, const Value &value, util::span<const Index> ind
   if (value.is(Value::Kind::points)) {
     return subscript_points(context, *value.points, indices, out);
   }
-  return no_elements(context, value);
+  return no_elements(context, value, false);
 }
 
 /* ---- stacking ---- */

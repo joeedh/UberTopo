@@ -17,7 +17,7 @@ constexpr Hint kRefused[] = {
     {"while", "Use `for i in range(n)`."},
     {"break", "Use `if` for the passes that should do something."},
     {"continue", "Use `if` for the passes that should do something."},
-    {"lambda", "Use `def`."},
+    {"lambda", "Write a function with `def` in a line of its own."},
     {"class", "Use functions, lists and tuples."},
     {"try", "A mistake always stops the program."},
     {"raise", "A mistake always stops the program."},
@@ -166,10 +166,11 @@ private:
   bool unexpected(std::string_view expected)
   {
     const Token &token = now();
+    const Token *open = open_bracket();
     if (token.kind == Token::Kind::keyword) {
       refused(token);
     }
-    if (token.is(Symbol::left_brace)) {
+    if (token.is(Symbol::left_brace) && expected != "`:`") {
       return fail(token.at, {"dicts and sets aren't available. Use a list of tuples."});
     }
     if (token.is(Symbol::dots)) {
@@ -181,12 +182,22 @@ private:
     if (token.is(Symbol::caret) || token.is(Symbol::shift_left) || token.is(Symbol::shift_right)) {
       return fail(token.at, {Piece::quoted(token.text), " isn't available. A power is written `a**b`."});
     }
+    if (i_ > 0 && other_language(tokens_[int(i_ - 1)])) {
+      return false;
+    }
     const char *what = token.kind == Token::Kind::newline || token.kind == Token::Kind::dedent ? "the end of the line" :
                        token.kind == Token::Kind::end                                         ? "the end of the text" :
                        token.kind == Token::Kind::indent ? "a line that is indented further" :
                        token.kind == Token::Kind::text   ? "a text" :
                                                            nullptr;
     const Piece found = what ? Piece(what) : Piece::quoted(token.text);
+    if (!open && (token.is(Symbol::right_parenthesis) || token.is(Symbol::right_bracket))) {
+      return fail(token.at, {"there is no opening bracket for this ", found});
+    }
+    if (open && !expected.empty() && open->at.line != token.at.line) {
+      return fail(token.at, {"expected ", expected, ", but found ", found, ". The ", Piece::quoted(open->text),
+                             " in line ", open->at.line, " isn't closed yet."});
+    }
     if (expected.empty()) {
       return fail(token.at, {found, " isn't expected here"});
     }
@@ -194,6 +205,41 @@ private:
       return fail(token.at, {"expected ", expected, ", but found `=`. To compare, write `==`."});
     }
     return fail(token.at, {"expected ", expected, ", but found ", found});
+  }
+  /** Refuses what other languages have at this place. @p before: the token before the present one. */
+  bool other_language(const Token &before)
+  {
+    const Token &token = now();
+    if (token.is(Symbol::slash_slash)) {
+      return !fail(token.at, {"a value can't begin with `//`. A comment begins with `#`."});
+    }
+    if ((token.is(Symbol::ampersand) && before.is(Symbol::ampersand)) ||
+        (token.is(Symbol::bar) && before.is(Symbol::bar)))
+    {
+      return !fail(before.at, {token.is(Symbol::bar) ? "`||` isn't available. Write `or`, and `|`" :
+                                                       "`&&` isn't available. Write `and`, and `&`",
+                               " for conditions on p, as in `(x > 0) ", token.text, " (y > 0)`."});
+    }
+    if (token.kind == Token::Kind::name && before.kind == Token::Kind::name && token.at.line == before.at.line) {
+      return !fail(token.at, {Piece::quoted(token.text), " can't stand after ", Piece::quoted(before.text),
+                              ". The text has to be only the program, and comments begin with `#`."});
+    }
+    return false;
+  }
+  /** The innermost bracket before the present token that isn't closed, or null. */
+  const Token *open_bracket() const
+  {
+    int closed = 0;
+    for (size_t i = i_; i > 0; i--) {
+      const Token &token = tokens_[int(i - 1)];
+      if (token.is(Symbol::right_parenthesis) || token.is(Symbol::right_bracket)) {
+        closed++;
+      }
+      else if ((token.is(Symbol::left_parenthesis) || token.is(Symbol::left_bracket)) && --closed < 0) {
+        return &token;
+      }
+    }
+    return nullptr;
   }
   bool expect(Symbol symbol, std::string_view name)
   {
@@ -205,13 +251,13 @@ private:
     if (accept(symbol)) {
       return true;
     }
-    const std::string_view closing = symbol == Symbol::right_parenthesis ? "`)`" : "`]`";
+    const std::string_view closing = symbol == Symbol::right_parenthesis ? "`,` or `)`" : "`,` or `]`";
     if (now().at.line == open.at.line) {
       return unexpected(closing);
     }
     refused(now());
-    return fail(now().at, {"expected ", closing, " or `,`, because ", Piece::quoted(open.text), " in line ",
-                           open.at.line, " isn't closed yet"});
+    return fail(now().at, {"expected ", closing, ", because the ", Piece::quoted(open.text), " in line ", open.at.line,
+                           " isn't closed yet"});
   }
 
   /* ---- what is collected before its number is known ---- */
@@ -772,6 +818,12 @@ private:
 
   /* ---- targets ---- */
 
+  bool cant_change_part(Position at)
+  {
+    return fail(at, {"a part of a list or an array can't be changed. Make a new one: `np.stack([x, y, z], axis=1)` for "
+                     "points, `np.where(condition, a, b)` to change only some points, or `[... for ... in ...]` for a "
+                     "list."});
+  }
   /** Checks that @p e can be assigned, and notes its names. */
   bool target(const Expression &e)
   {
@@ -788,9 +840,7 @@ private:
       return true;
     }
     if (e.kind == Expression::Kind::subscript) {
-      return fail(e.at,
-                  {"a part of a list or an array can't be assigned. Build a new one, for example with `np.stack` or "
-                   "`[... for ... in ...]`."});
+      return cant_change_part(e.at);
     }
     return fail(e.at, {"only names can be assigned"});
   }
@@ -881,7 +931,8 @@ private:
     }
     if (accept("return")) {
       if (!in_function_) {
-        return fail(token.at, {"`return` is outside a function"});
+        return fail(token.at,
+                    {"`return` is outside a function. Its line has to be indented as the others of the function."});
       }
       Statement *s = add_statement(Statement::Kind::give_back, token.at);
       return now().kind == Token::Kind::newline || now().is(Symbol::semicolon) || expressions(s->value);
@@ -934,6 +985,9 @@ private:
   bool change(const Expression &name)
   {
     const Token &token = now();
+    if (name.kind == Expression::Kind::subscript) {
+      return cant_change_part(name.at);
+    }
     if (name.kind != Expression::Kind::name) {
       return fail(token.at, {"only a name can be changed with ", Piece::quoted(token.text)});
     }

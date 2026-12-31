@@ -13,6 +13,7 @@
 #include "litestl/util/string.h"
 #include "litestl/util/vector.h"
 #include "ubertopo/implicit/eval/formula.h"
+#include "ubertopo/implicit/eval/graph.h"
 
 namespace ubertopo::implicit {
 
@@ -34,11 +35,16 @@ struct PartText {
 struct ModelText {
   Formula formula;
   util::Vector<PartText> parts; /* by the number in the marks */
-  util::Vector<int32_t> lines;  /* for each node, the line that made it first */
+  util::Vector<int32_t> lines;  /* for each node, the line that made it first. 0 for x, y and z of p */
 };
 
 /** False if the text has a mistake, and then @p fault says where. Otherwise the formula passes check(). It can be
  * called on many threads at once. */
 bool read_model(std::string_view text, const ReadOptions &options, ModelText &out, ReadFault &fault);
+
+/** The line whose calculation made the result not finite at a point, for the mesher's fault `not_a_number`, or 0 if the
+ * result is finite there. @p model has to be built from the formula of @p text. If several lines have the same
+ * calculation, it is the first of them. */
+int line_of_bad_value(const Model &model, const ModelText &text, const double (&at)[3]);
 
 } // namespace ubertopo::implicit

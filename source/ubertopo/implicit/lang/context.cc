@@ -55,7 +55,7 @@ bool Context::not_built()
     case Builder::Problem::not_finite:
       return fail({"the result isn't a finite number at any point"});
     case Builder::Problem::division_by_zero:
-      return fail({"division by zero"});
+      return fail({"there is a division by zero here"});
   }
   return false;
 }
