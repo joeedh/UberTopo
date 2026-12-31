@@ -190,7 +190,8 @@ foreach (_ut_ground test_ground_level test_ground_level_along test_ground_drape 
 endforeach ()
 # gen/road: lanes, and roads that are fitted to the ground (the same plan)
 foreach (_ut_road test_road_lanes test_road_corridor test_road_names test_road_random test_road_threads test_road_place
-         test_road_place_random test_road_clearance test_road_keep_clear test_road_mouth test_road_apron)
+         test_road_place_random test_road_clearance test_road_keep_clear test_road_mouth test_road_apron
+         test_road_bridge)
   ut_test(${_ut_road}.cc road ubertopo_generators ubertopo_shape ubertopo_proc)
 endforeach ()
 ut_test(test_road_place_large.cc long ubertopo_generators ubertopo_shape ubertopo_proc)
