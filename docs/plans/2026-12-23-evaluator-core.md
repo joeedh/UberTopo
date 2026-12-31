@@ -33,7 +33,7 @@ The spike's `proc/` becomes the evaluator that generators G1 to G3 are built on:
 | The strict tier as a run option | all, for test fixtures |
 
 **Rule for the size of this plan:** a node or feature is built here only if a path of G1, G2 or G3 in
-[procedural-generators §4](../design/procedural-generators/nodes.md) uses it. Adding an op later changes neither text format nor any
+[procedural-generators §4](../design/procedural-generators/order.md) uses it. Adding an op later changes neither text format nor any
 saved file that doesn't use it, so leaving one out costs nothing.
 
 ## 2. What changed since draft 1

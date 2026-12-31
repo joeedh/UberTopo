@@ -1,9 +1,82 @@
 # Gaps in a road
 
-- **Status:** built by stage 1 of the [bridges plan](../plans/2026-12-31-bridges.md) ([outcome](../plans/2026-12-31-bridges/stage-1-gaps.md)). There is no op for the bridge itself yet.
+- **Status:** built by stages 1 and 2 of the [bridges plan](../plans/2026-12-31-bridges.md) (outcomes: [gaps](../plans/2026-12-31-bridges/stage-1-gaps.md), [rivers under a road](../plans/2026-12-31-bridges/stage-2-crossings.md)). There is no op for the bridge itself yet.
 - **For** people who build graphs, and those who write an op for what stands in a gap. Roads themselves are in [procedural-terrain.md](procedural-terrain.md).
 
 A gap is a stretch of a road that is left out, such as over a river. The road stops at an upright wall, the abutment, and goes on behind the gap at another one. Between them the ground stays as it is.
+
+- **Over rivers and lakes** the graph finds the gaps itself: [Gaps at rivers](#gaps-at-rivers).
+- **Elsewhere,** such as over a dry valley, you give them in a table: [How to make one](#how-to-make-one).
+
+## Gaps at rivers
+
+`water.crossings` finds the stretches of a road that are over water, and how high the road has to be there. `curve.raise` lifts the road's line to these heights.
+
+| # | Op | Links |
+|---|---|---|
+| 1 | `ground.follow` | `terrain`: the ground from **before** the river was dug. `curve`: the line of the road |
+| 2 | `water.crossings` | `terrain`: the ground **with** the river's bed. `water`, `lanes`, and as `curve` the line of step 1 |
+| 3 | `attr.get` with the name `height` | `items` of step 2 |
+| 4 | `curve.raise` | `curve`: the line of step 1. `spans`: `items` of step 2. `heights`: the column of step 3 |
+| 5 | `corridor.fit` | `terrain`: as in step 2. `curve`: the raised line. `gaps`: `items` of step 2 |
+| 6 | `corridor.place` | As for any road |
+
+```js
+const items = add('water.crossings', {params: {room: 2}, links: {terrain: [dug, 'terrain'], water: [water, 'water'],
+  curve: [line, 'curve'], lanes: [lanes, 'lanes']}})
+const heights = add('attr.get', {params: {name: 'height'}, links: {items: [items, 'items']}})
+const raised = add('curve.raise', {links: {curve: [line, 'curve'], spans: [items, 'items'], heights: [heights, 'values']}})
+const fit = add('corridor.fit', {links: {terrain: [dug, 'terrain'], curve: [raised, 'curve'], lanes: [lanes, 'lanes'],
+  gaps: [items, 'items']}})
+```
+
+These ops were run with these links, but not from this script.
+
+- **If you change `cut`, `fill`, `verge` or `limit`** of `corridor.fit`, or `ramp` of `curve.raise`, give `water.crossings` the same number. It has to know how wide the slopes get. The defaults fit together. With other numbers a slope can stand in the water, and nothing says so.
+- **The raised line is only for the road.** `water.crossings` gets the line from before.
+- **When the river, its level or the road moves,** the gaps and heights follow.
+
+### The inputs of `water.crossings`
+
+| Input | Default | What it does |
+|---|---|---|
+| `room` | 2 | How far the lowest lane is above the water, at least. It is the free room under a bridge and the thickness of its deck |
+| `margin` | 3 | Dry road between the water and the end of a gap. Beside the edge of the tile it can be less |
+| `ramp` | 60 | That of `curve.raise` |
+| `cut`, `fill`, `verge`, `limit` | 1.5, 2, 1, 40 | Those of `corridor.fit` |
+
+### The table `items`
+
+| Column | What |
+|---|---|
+| `key` | Name of the water. See below |
+| `from`, `to` | Where the stretch begins and ends, in metres along the curve |
+| `level` | The highest water in the stretch |
+| `height` | How high the road's line has to be there: `room` above the water, also for the lowest lane, and at least 30 cm more than the ground below each lane |
+| `frame` | The middle of the stretch on the raised line, with x along the road |
+
+- **Slopes count too.** A gap goes on until no lane, slope or wall is over water. So it is long where a river crosses at a slant or the road is high.
+- **Waters with less than 1 m of road between their stretches** share a row.
+- **Without water under the road** there are no rows, and the road is one without gaps.
+- **Keys:** a lake gives its own key. Rivers have none, so the first one is `river`, the next ones `river B` and `river C`, in the order in which `water.river` added them. Where a road crosses the same water again, the key ends in ` 2`, then ` 3`. A row with several waters has the name of the one that was added first.
+- **Keys stay** when the river or the road moves, as long as the road crosses the same waters equally often.
+
+### `curve.raise`
+
+- **`spans`** is any table with the columns `from` and `to`, and `heights` a column with the height that each row needs. So it also works without water.
+- **Between `from` and `to`** the line is at least so high. On both sides it comes down again over `ramp` metres, which is 60 without another number.
+- **A line that is high enough** stays exactly as it is, and so does every place that is farther than `ramp` from a row that needs it.
+- **Where two ramps overlap,** the line is as high as the higher one asks for.
+- **The grade** gets steeper by up to 1.8 times the missing height divided by `ramp`. So 3 m over 60 m add up to 9%.
+
+### Messages about rivers
+
+| Message | What to do |
+|---|---|
+| `the lake "tarn" is under the road or its slopes at the distance 51.25 m, too close to where the road enters the tile. …` | An abutment needs at least 1 m of dry road between the edge of the tile and the water. Move the road or the water, or let the tile end elsewhere |
+| `the water was made for another terrain` | Link the ground that the water was made with, and not that of step 1 |
+| `curve.raise: row 0 (…) needs the height 118.57 m from 265.5 m to 293.75 m, and beside it the ramp gets too steep: the grade is 49.7% at the distance 331.43 m, …` | Take a longer `ramp` in both ops, or less `room`. If the road goes down into the river bed, link the ground from before the river in step 1 |
+| `curve.raise: row 0 (…) goes from 601 m to 610 m, but the curve goes from 0 to 600 m` | Give stretches that are on the curve |
 
 ## How to make one
 
@@ -39,7 +112,7 @@ const gaps = add('attr.set', {params: {name: 'to'}, links: {items: [from, 'items
 
 - **The road has to be above the ground at both ends of a gap,** as a wall goes down from it to the ground. How deep the ground is between them doesn't matter.
 - **Give `ground.follow` the ground from before the river was dug.** On the dug ground the line goes down into the river bed.
-- **Or give the heights yourself** with `curve.profile`.
+- **Or lift the road** with [`curve.raise`](#curveraise), or give all heights yourself with `curve.profile`.
 - **Leave out the dam.** If `terrain.level_along` raises the ground below the whole road, the dam is in the gap too.
 
 ## What comes out

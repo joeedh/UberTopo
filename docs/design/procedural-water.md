@@ -96,7 +96,18 @@ These are the numbers that you will want to change. The root is `d6`, so `d6/23.
 
 ## Water and roads
 
-There are no bridges and no pipes yet. A road crosses on a dam, or stops at both banks if it has a [gap](procedural-road-gaps.md) there.
+A road stops at both banks, or it crosses on a dam. There are no ops for the bridge itself and for pipes yet.
+
+### A road that stops at both banks
+
+`water.crossings` finds where the road is over water, and `curve.raise` lifts it there. The [guide to gaps](procedural-road-gaps.md#gaps-at-rivers) has the steps, the inputs and the messages.
+
+- **In the order of the steps** they replace 8 to 10: `ground.follow` gets the ground of step 2, from before the river's bed. All later ops get that of step 4, and there is no dam.
+- **A natural hollow** has no ground from before. Then the line goes down into the lake, and `curve.raise` lifts it out again. If its ramps get too steep, use `water.cover` for `ground.follow`, as for a dam.
+- **The ground and the water stay as they are** between the banks, and nothing of the road stands in the water.
+- **A lake that only touches the slopes** of a road also makes a gap, of about 10 m to 50 m. Move the road a little if you don't want it.
+
+### A road on a dam
 
 - **`water.cover`** gives the ground with the water as its highest surface. `ground.follow` on it keeps the road above both.
 - **`above` and `spacing` of `ground.follow`** decide how good the road is. In the example, a height every 10 m and 1 m above gave a road with a grade of up to 8.6% that is 0.9 m above the water. With a height every 5 m the road was 13.7% steep at the dam.
@@ -157,10 +168,11 @@ Lengths are in metres. A value without a default has to be given.
 | `water.at` | `at` | – | The places |
 | | `farthest` | 50 | Distances are measured up to this |
 | `water.cover` | – | | Only the terrain and the water |
+| `water.crossings` | | | In the [guide to gaps](procedural-road-gaps.md#the-inputs-of-watercrossings) |
 | `water.body` | `steps` | 4 | Fineness: cells between two samples, 4 or 2 |
 | | `material` | "water" | Name of the material |
 
-- **All of them have an input `terrain`,** and the last three also one called `water`.
+- **All of them have an input `terrain`,** and the last four also one called `water`.
 - **`terrain.level_along`** for the dam is in the [guide to level ground](procedural-level-ground.md#all-numbers).
 - **`terrain.channel` also gives `deepest_cut`,** how much lower a sample is at most.
 - **`water.river` also gives `widest`,** the width of the river where it is widest.
@@ -190,6 +202,8 @@ Lengths are in metres. A value without a default has to be given.
 | `the river leaves its bed on the left side` | Take a larger `width` of `ground.descend`, or a larger `below`, so that the water lies lower. If the river may be this wide, take a larger `reach` |
 | `Two rivers can't meet` | Lead both into the same lake |
 | `the river … and … are only about 8 m apart` | A river needs land of 6 distances between samples to another river, or to a lake with a river of its own |
+| **Roads** | |
+| `water.crossings`: `… is under the road or its slopes …, too close to where the road enters the tile` | See [what is refused](procedural-road-gaps.md#messages-about-rivers) for roads |
 | **Others** | |
 | `the water was made for another terrain` | Link the terrain that `water.lake` or `water.river` got, step 4 |
 | `… outside the samples of the terrain` | Move the place |
@@ -228,7 +242,7 @@ Lengths are in metres. A value without a default has to be given.
 - **A river has one width of its bed** from start to end, and one depth.
 - **Two rivers can't join, and no river leaves a lake.** So there is no chain of lakes, and no river that splits.
 - **No waterfalls.** A river falls by at most 25%.
-- **No bridges and no culverts.**
+- **No bridges and no culverts.** A road can stop at both banks.
 - **Rough ground:** where the ground goes up and down by several metres within a few samples, most rivers are refused.
 - **Tiles side by side** weren't tried.
 - **Size:** at most 2,097,152 samples, such as 1,448 x 1,448, and 65,000 lakes. Levels are between -8192 and 8192 m.
