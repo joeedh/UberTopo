@@ -4,6 +4,7 @@
 
 #include "ubertopo/proc/nodes/columns/column_call.h"
 #include "ubertopo/shape/body/body.h"
+#include "ubertopo/shape/path/path.h"
 
 #include <cmath>
 
@@ -13,14 +14,43 @@ using namespace proc;
 using terrain::kSteps;
 using terrain::Terrain;
 
-bool check_ground(OpCall &call, int input, const Terrain &terrain)
+bool check_size(OpCall &call, int input, const Terrain &terrain)
 {
-  if (call.object<Water>(input).ground() == ground_hash(terrain)) {
+  if (int64_t(terrain.rows()) * terrain.columns() <= kMostSamples) {
     return true;
   }
-  call.fail(op_says(call) + "the water was made for another terrain. Its shore would be wrong on this one, so every op "
-                            "on the water needs the terrain that water.lake got",
-            input);
+  string message = op_says(call) + "the terrain has ";
+  append_int(message, int64_t(terrain.rows()) * terrain.columns());
+  append(message, " samples, and one with water can have at most ");
+  append_int(message, kMostSamples);
+  call.fail(std::move(message), input);
+  return false;
+}
+
+void append_source(string &out, const Water &water, int source)
+{
+  const WaterSource &it = water.sources()[source - 1];
+  append(out, it.kind == WaterKind::River ? "the river " : "the lake ");
+  if (it.key.size() > 0) {
+    append_excerpt(out, view(it.key));
+    return;
+  }
+  append(out, "with the id ");
+  append_hash(out, it.id);
+}
+
+bool check_ground(OpCall &call, int input, const Terrain &terrain)
+{
+  const Water &water = call.object<Water>(input);
+  if (water.ground() == ground_hash(terrain)) {
+    return true;
+  }
+  const int count = int(water.sources().size());
+  const bool river = count > 0 && water.sources()[count - 1].kind == WaterKind::River;
+  string message = op_says(call) + "the water was made for another terrain. Its shore would be wrong on this one, so "
+                                   "every op on the water needs the terrain that ";
+  append(message, river ? "water.river got" : "water.lake got");
+  call.fail(std::move(message), input);
   return false;
 }
 
@@ -48,9 +78,9 @@ bool add_water_ops(OpTable &table, string &why)
 {
   const TypeId coll = table.find_type(kCollType), column = table.find_type(kColumnType);
   const TypeId terrain = table.find_type(terrain::kTerrainType);
-  const TypeId body = table.find_type(shape::kBodyType);
-  if (coll == kNoType || column == kNoType || terrain == kNoType || body == kNoType) {
-    why = "the ops on water need the types coll, column, body and terrain in the table first";
+  const TypeId body = table.find_type(shape::kBodyType), curve = table.find_type(shape::kCurveType);
+  if (coll == kNoType || column == kNoType || terrain == kNoType || body == kNoType || curve == kNoType) {
+    why = "the ops on water need the types coll, column, curve, body and terrain in the table first";
     return false;
   }
   TypeDef type;
@@ -81,6 +111,16 @@ bool add_water_ops(OpTable &table, string &why)
                   OutputDef{"deepest", column}};
   lake.fn = water_lake;
   lake.tier = OpTier::Exact;
+  Value reach;
+  reach.type = kFloat;
+  reach.f[0] = 30;
+  OpDef river;
+  river.name = "water.river";
+  river.inputs = {in("terrain", terrain), InputDef{"before", water, true, Value()}, in("curve", curve),
+                  InputDef{"reach", kFloat, false, reach}};
+  river.outputs = {OutputDef{"water", water}, OutputDef{"widest", kFloat}};
+  river.fn = water_river;
+  river.tier = OpTier::Exact;
   OpDef at;
   at.name = "water.at";
   at.inputs = {in("water", water), in("terrain", terrain), in("at", coll),
@@ -95,8 +135,8 @@ bool add_water_ops(OpTable &table, string &why)
   made.outputs = {OutputDef{"body", body}};
   made.fn = water_body;
   made.tier = OpTier::Exact;
-  return table.add_op(std::move(lake), why) >= 0 && table.add_op(std::move(at), why) >= 0 &&
-         table.add_op(std::move(made), why) >= 0;
+  return table.add_op(std::move(lake), why) >= 0 && table.add_op(std::move(river), why) >= 0 &&
+         table.add_op(std::move(at), why) >= 0 && table.add_op(std::move(made), why) >= 0;
 }
 
 } // namespace ubertopo::water

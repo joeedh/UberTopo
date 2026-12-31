@@ -265,12 +265,8 @@ void water_lake(OpCall &call)
 {
   constexpr int kTerrain = 0, kBefore = 1, kClosed = 4;
   const Terrain &terrain = call.object<Terrain>(kTerrain);
-  if (int64_t(terrain.rows()) * terrain.columns() > kMostSamples) {
-    string message = op_says(call) + "the terrain has ";
-    append_int(message, int64_t(terrain.rows()) * terrain.columns());
-    append(message, " samples, and one with water can have at most ");
-    append_int(message, kMostSamples);
-    return call.fail(std::move(message), kTerrain);
+  if (!check_size(call, kTerrain, terrain)) {
+    return;
   }
   const Water *before = call.given(kBefore) ? &call.object<Water>(kBefore) : nullptr;
   Vector<Lake> lakes;
@@ -280,6 +276,10 @@ void water_lake(OpCall &call)
   Vector<NamedLake> all;
   if (before) {
     for (const WaterSource &source : before->sources()) {
+      if (source.kind != WaterKind::Lake) {
+        return call.fail(op_says(call) + "the water before has a river. Lakes come first: give water.river the lakes",
+                         kBefore);
+      }
       NamedLake lake{source, string()};
       if (source.key.size() > 0) {
         append_excerpt(lake.name, view(source.key));

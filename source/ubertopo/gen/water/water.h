@@ -1,12 +1,13 @@
 #pragma once
 
-/* The value type `water`: the lakes on one tile of ground (docs/plans/2026-12-30-water.md; what is built:
- * docs/plans/2026-12-30-water/stage-1-lakes.md and stage-2-body.md). It is a run part: no coredcc (DEC-027).
+/* The value type `water`: the lakes and rivers on one tile of ground (docs/plans/2026-12-30-water.md; what is built:
+ * the files stage-1-lakes.md, stage-2-body.md and stage-3-rivers.md in the folder 2026-12-30-water beside it). It is a
+ * run part: no coredcc (DEC-027).
  *
  * A water has the samples of its terrain, each with the height of the water's surface, and a grid that is kFine times
- * as fine. Each node of the fine grid is dry or belongs to one lake. A node is wet if the smooth surface of the ground
- * lies below the lake's level there, and if the water can get to it from the place where the lake begins, along the
- * lines of the fine grid.
+ * as fine. Each node of the fine grid is dry or belongs to one lake or river. A node is wet if the smooth surface of the
+ * ground lies below that of the water there, and if the water can get to it from the place where the lake begins, or
+ * from the line of the river, along the lines of the fine grid.
  *
  * The space, the units and the order of rows are those of terrain.h. */
 
@@ -24,27 +25,31 @@ inline constexpr int kFine = 4;
 /** The largest number of samples of a terrain that can have water. The fine grid has 16 times as many nodes, and to
  * fill lakes takes about 300 MB for this many samples. */
 inline constexpr int64_t kMostSamples = int64_t(1) << 21;
-/** The largest number of lakes in one water. */
+/** The largest number of lakes and rivers in one water. */
 inline constexpr int kMostSources = 65000;
 /** Lakes with different levels need this many gaps of the fine grid between their nearest wet nodes, along x or along y.
  * The cells of a lake's body reach 2 gaps beyond its wet nodes, and at a corner that is filled up 3 (body_cells.h). With 7
  * there is a free node between two bodies in every arrangement, if water.body has steps = 4. */
 inline constexpr int kLeastGap = 7;
+/** The same between two rivers, or between a river and a lake that another river flows into. Both waters have surfaces
+ * that fall, and both are Water::surface(). The body of the one needs samples up to 11 gaps beyond its wet nodes, so that
+ * many on both sides have to be its own. */
+inline constexpr int kLeastRiverGap = 24;
 
-/** What the water comes from. Rivers will be another kind. */
-enum class WaterKind : uint8_t { Lake = 0 };
+/** What the water comes from. */
+enum class WaterKind : uint8_t { Lake = 0, River = 1 };
 
 struct WaterSource {
-  /** The element that water.lake made for the row. */
+  /** The element that water.lake made for the row, or that water.river made. */
   proc::PersistentId id;
-  /** The text of the row's `key`, for messages. It may be empty. */
+  /** The text of the row's `key`, for messages. It may be empty, and that of a river is. */
   string key;
   WaterKind kind = WaterKind::Lake;
-  /** The height of a lake's surface, in metres. */
+  /** The height of a lake's surface, in metres. A river has 0 here. */
   double level = 0;
 };
 
-/** The value. Only water.lake and the reader of saved values make one. */
+/** The value. Only water.lake, water.river and the reader of saved values make one. */
 class Water : public proc::Object {
 public:
   Water(curves::Heightfield surface, int margin, Hash128 ground, Vector<WaterSource> sources, Vector<uint16_t> marks)
@@ -58,7 +63,10 @@ public:
    *
    * With one level this is a level plane. With several, the smooth surface through the samples bends on the land between
    * two lakes, and a little of that reaches into a lake that is less than two samples from another one. So the surface
-   * of a lake is WaterSource::level and not this. */
+   * of a lake is WaterSource::level and not this.
+   *
+   * For a river, and for a lake that one flows into, it is this (joined.h). All samples up to four gaps between samples
+   * from such a water have its height, even if a lake with one level is nearer. */
   const curves::Heightfield &surface() const
   {
     return surface_;

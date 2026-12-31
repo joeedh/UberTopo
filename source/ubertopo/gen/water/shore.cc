@@ -10,14 +10,32 @@ namespace ubertopo::water {
 using shape::LevelLine;
 using terrain::kSteps;
 
+static curves::Heightfield over_water(const terrain::Terrain &terrain, const Water &water, bool has_rivers)
+{
+  curves::Heightfield out = terrain.field();
+  if (has_rivers) {
+    Vector<double> heights;
+    heights.reserve_exact(out.z.size());
+    for (int i = 0; i < int(out.z.size()); i++) {
+      heights.append(out.z[i] - water.surface().z[i]);
+    }
+    const curves::Heightfield &f = terrain.field();
+    /* its sizes are those of the terrain, so nothing can be wrong with it */
+    curves::Heightfield::make(f.x0, f.y0, f.h, f.nx, f.ny, std::move(heights), out);
+  }
+  return out;
+}
+
 Shore::Shore(const terrain::Terrain &terrain, const Water &water)
-    : terrain_(&terrain), water_(&water), ground_(terrain.field()), rows_(water.fine_rows() - 1),
+    : terrain_(&terrain), water_(&water),
+      joined_(joined_waters(water.sources(), water.marks(), water.fine_columns())), ground_(terrain.field()),
+      over_water_field_(over_water(terrain, water, joined_.has_rivers)), over_water_(over_water_field_), rows_(water.fine_rows() - 1),
       columns_(water.fine_columns() - 1)
 {
   for (const WaterSource &source : water.sources()) {
     levels_.append(source.level * kSteps);
   }
-  find_cells(ground_.heights());
+  find_cells();
   if (!too_long_) {
     spread();
   }
@@ -37,8 +55,10 @@ int Shore::source_near(int row, int column) const
   return 0;
 }
 
-void Shore::find_cells(const Vector<double> &heights)
+void Shore::find_cells()
 {
+  const Vector<double> heights = ground_.heights();
+  const Vector<double> over = joined_.has_rivers ? over_water_.heights() : Vector<double>();
   const int nodes = columns_ + 1;
   const uint16_t *marks = water_->marks().data();
   /* whether one of four nodes in a row is wet: those of a cell and one more on each side */
@@ -52,10 +72,11 @@ void Shore::find_cells(const Vector<double> &heights)
   }
   for (int row = 0; row < rows_; row++) {
     row_starts_.append(int(cells_.size()));
-    double bend = 0;
+    double bend = 0, over_bend = 0;
     for (int c = 0; c < columns_; c++) {
       if (c % kFine == 0) {
         bend = ground_.most_bend(row / kFine, c / kFine) + 2 * kWetBelow;
+        over_bend = joined_.has_rivers ? over_water_.most_bend(row / kFine, c / kFine) + 2 * kWetBelow : 0;
       }
       bool near = false;
       for (int r = std::max(row - 1, 0); r <= std::min(row + 2, rows_); r++) {
@@ -64,11 +85,12 @@ void Shore::find_cells(const Vector<double> &heights)
       if (!near) {
         continue;
       }
-      const double *z = heights.data() + size_t(row) * size_t(nodes) + c;
       const int source = source_near(row, c);
+      const double *z = (is_level(source) ? heights : over).data() + size_t(row) * size_t(nodes) + c;
+      const double most_bend = is_level(source) ? bend : over_bend;
       const double lowest = std::min({z[0], z[1], z[nodes], z[nodes + 1]});
       const double highest = std::max({z[0], z[1], z[nodes], z[nodes + 1]});
-      if (lowest - bend >= level(source) || highest + bend < level(source)) {
+      if (lowest - most_bend >= level(source) || highest + most_bend < level(source)) {
         continue;
       }
       if (int(cells_.size()) == kMostShoreCells) {
@@ -129,7 +151,7 @@ void Shore::spread()
   };
   for (Cell &cell : cells_) {
     double heights[kSide][kSide];
-    ground_.parts(cell.cell / columns_, cell.cell % columns_, heights);
+    ground(cell.source).parts(cell.cell / columns_, cell.cell % columns_, heights);
     for (int corner = 0; corner < kSide * kSide; corner++) {
       cell.corners[corner] =
           heights[corner / kSide][corner % kSide] < level(cell.source) - kWetBelow ? kOpen : kDry;
@@ -248,7 +270,7 @@ void Shore::lines(Vector<LevelLine> &out) const
   const double part_size = field.h / (kFine * kParts);
   for (const Cell &cell : cells_) {
     double heights[kSide][kSide];
-    ground_.parts(cell.cell / columns_, cell.cell % columns_, heights);
+    ground(cell.source).parts(cell.cell / columns_, cell.cell % columns_, heights);
     const int first_row = cell.cell / columns_ * kParts, first_column = cell.cell % columns_ * kParts;
     for (int row = 0; row < kParts; row++) {
       for (int column = 0; column < kParts; column++) {
@@ -291,8 +313,9 @@ WaterPlace Shore::at(double x, double y) const
     out.surface = curves::HeightfieldView(&water_->surface()).height(x, y) / kSteps;
     return out;
   }
-  out.surface = water_->sources()[near - 1].level;
-  const double depth = level(near) - curves::HeightfieldView(&field).height(x, y);
+  out.surface = is_level(near) ? water_->sources()[near - 1].level :
+                                 curves::HeightfieldView(&water_->surface()).height(x, y) / kSteps;
+  const double depth = level(near) - curves::HeightfieldView(&this->field(near)).height(x, y);
   const int found = find(row, column);
   if (found < 0) {
     out.source = water_->cell(row, column);
@@ -325,11 +348,13 @@ WaterPlace Shore::at(double x, double y) const
 
 template <typename Visit> void Shore::each_lowest_node(Visit &&visit) const
 {
-  const Vector<double> heights = ground_.heights();
+  const Vector<double> level_ground = ground_.heights();
+  const Vector<double> over = joined_.has_rivers ? over_water_.heights() : Vector<double>();
   const int margin = terrain_->margin() * kFine, nodes = columns_ + 1;
   for (int row = margin; row <= rows_ - margin; row++) {
     for (int column = margin; column <= columns_ - margin; column++) {
       const int node = row * nodes + column, source = water_->node(row, column);
+      const Vector<double> &heights = source && !is_level(source) ? over : level_ground;
       bool lowest = source != 0;
       for (int r = std::max(row - 1, margin); lowest && r <= std::min(row + 1, rows_ - margin); r++) {
         for (int c = std::max(column - 1, margin); lowest && c <= std::min(column + 1, columns_ - margin); c++) {
@@ -349,7 +374,7 @@ template <typename Visit> void Shore::each_lowest_node(Visit &&visit) const
 Shore::Deepest Shore::go_down(int source, double x, double y) const
 {
   const curves::Heightfield &field = terrain_->field();
-  const curves::HeightfieldView ground(&field);
+  const curves::HeightfieldView ground(&this->field(source));
   const double gap = field.h / kFine;
   const double most_x = -field.x0 - terrain_->margin() * field.h, most_y = -field.y0 - terrain_->margin() * field.h;
   Deepest best{level(source) - ground.height(x, y), x, y};
@@ -392,13 +417,13 @@ Vector<LakeSize> Shore::sizes() const
       if (found < 0) {
         if (const int source = water_->cell(row, column)) {
           out[source - 1].area += gap * gap;
-          out[source - 1].volume += gap * gap * (level(source) - ground_.mean(row, column));
+          out[source - 1].volume += gap * gap * (level(source) - ground(source).mean(row, column));
         }
         continue;
       }
       const Cell &cell = cells_[found];
       double heights[kSide][kSide];
-      ground_.parts(row, column, heights);
+      ground(cell.source).parts(row, column, heights);
       for (int j = 0; j < kParts; j++) {
         for (int i = 0; i < kParts; i++) {
           const Part part = this->part(cell, heights, j, i);

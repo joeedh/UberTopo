@@ -266,21 +266,11 @@ struct Stretch {
   int64_t from = 0;
 };
 
-Vector<double> sample_levels(const Vector<uint16_t> &marks, int fine_rows, int fine_columns,
-                             const Vector<double> &levels)
+Vector<int> nearest_wet_nodes(const Vector<uint16_t> &marks, int fine_rows, int fine_columns)
 {
   const int rows = (fine_rows - 1) / kFine + 1, columns = (fine_columns - 1) / kFine + 1;
-  bool several = false;
-  for (const double level : levels) {
-    several = several || level != levels[0];
-  }
-  Vector<double> out;
+  Vector<int> out;
   out.reserve_exact(size_t(rows) * size_t(columns));
-  if (!several) {
-    out.resize(size_t(rows) * size_t(columns));
-    std::fill(out.begin(), out.end(), levels.size() > 0 ? levels[0] : 0.0);
-    return out;
-  }
   /* The squared distance is that along y, squared, and that along x, squared. For the second one, the lower envelope of
    * a parabola for each column (Felzenszwalb and Huttenlocher), in whole numbers. */
   const Vector<int> nearest = nearest_in_columns(marks, fine_rows, fine_columns);
@@ -313,9 +303,30 @@ Vector<double> sample_levels(const Vector<uint16_t> &marks, int fine_rows, int f
       while (at + 1 < int(envelope.size()) && envelope[at + 1].from <= column * kFine) {
         at++;
       }
-      const int c = envelope[at].column;
-      out.append(levels[marks[found[c] * fine_columns + c] - 1]);
+      const int c = envelope.size() > 0 ? envelope[at].column : 0;
+      out.append(envelope.size() > 0 ? found[c] * fine_columns + c : -1);
     }
+  }
+  return out;
+}
+
+Vector<double> sample_levels(const Vector<uint16_t> &marks, int fine_rows, int fine_columns,
+                             const Vector<double> &levels)
+{
+  const int rows = (fine_rows - 1) / kFine + 1, columns = (fine_columns - 1) / kFine + 1;
+  bool several = false;
+  for (const double level : levels) {
+    several = several || level != levels[0];
+  }
+  Vector<double> out;
+  out.reserve_exact(size_t(rows) * size_t(columns));
+  if (!several) {
+    out.resize(size_t(rows) * size_t(columns));
+    std::fill(out.begin(), out.end(), levels.size() > 0 ? levels[0] : 0.0);
+    return out;
+  }
+  for (const int node : nearest_wet_nodes(marks, fine_rows, fine_columns)) {
+    out.append(levels[marks[node] - 1]);
   }
   return out;
 }

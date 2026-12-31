@@ -54,19 +54,6 @@ private:
 
 /* ---- Messages ---- */
 
-/* `the lake "north"`, or one without a key by its id. */
-static void append_lake(string &out, const Water &water, int source)
-{
-  const WaterSource &lake = water.sources()[source - 1];
-  if (lake.key.size() > 0) {
-    append(out, "the lake ");
-    append_excerpt(out, view(lake.key));
-    return;
-  }
-  append(out, "the lake with the id ");
-  append_hash(out, lake.id);
-}
-
 /* ` near x 12.5 m and y -3 m` */
 static void append_near(string &out, double x, double y)
 {
@@ -81,9 +68,9 @@ static void fail_close(OpCall &call, const Terrain &terrain, const Water &water,
   const bool swap = water.sources()[conflict.b - 1].level < water.sources()[conflict.a - 1].level;
   const double gap = terrain.spacing() / steps;
   string message = op_says(call);
-  append_lake(message, water, swap ? conflict.b : conflict.a);
+  append_source(message, water, swap ? conflict.b : conflict.a);
   append(message, " and ");
-  append_lake(message, water, swap ? conflict.a : conflict.b);
+  append_source(message, water, swap ? conflict.a : conflict.b);
   append(message, " have different levels and are too close together");
   append_near(message, (conflict.column + 0.5 - (water.columns() - 1) * steps / 2.0) * gap,
               (conflict.row + 0.5 - (water.rows() - 1) * steps / 2.0) * gap);

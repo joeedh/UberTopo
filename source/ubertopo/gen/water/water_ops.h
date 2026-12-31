@@ -1,17 +1,17 @@
 #pragma once
 
-/* The ops on water (docs/plans/2026-12-30-water/stage-1-lakes.md and stage-2-body.md). */
+/* The ops on water (docs/plans/2026-12-30-water/stage-1-lakes.md, stage-2-body.md and stage-3-rivers.md). */
 
 #include "ubertopo/gen/water/water.h"
 #include "ubertopo/proc/run/op_call.h"
 
 namespace ubertopo::water {
 
-/** Adds the type `water` and the ops water.lake, water.at and water.body. The table needs the types `coll`, `column`
- * and `body` (shape::add_all_ops()) and `terrain` (terrain::add_terrain_ops()) first. */
+/** Adds the type `water` and the ops on it. The table needs the types `coll`, `column`, `curve` and `body`
+ * (shape::add_all_ops()) and `terrain` (terrain::add_terrain_ops()) first. */
 bool add_water_ops(proc::OpTable &table, string &why);
 
-/* By file: lake_op.cc, at_op.cc and body_op.cc. */
+/* By file: lake_op.cc, river_op.cc, at_op.cc and body_op.cc. */
 
 /** Fills lakes. Each row of `places` is one: its frame says where the water begins, of which only x and y count, and
  * `levels` has the height of its surface in metres. A lake has all the ground below its level that the water can get to
@@ -19,8 +19,15 @@ bool add_water_ops(proc::OpTable &table, string &why);
  * levels need a strip of land between them (kLeastGap).
  *
  * With `closed`, a lake has to end inside the tile. With `before`, the new lakes come after those of an earlier water
- * on the same terrain. The sizes are those in the tile, without its margin. */
+ * on the same terrain, which can't have a river. The sizes are those in the tile, without its margin. */
 void water_lake(proc::OpCall &call);
+
+/** Fills the bed of a river (river_fill.h). `curve` is the middle of its surface, with heights that never rise, and only
+ * its part on the samples counts. The river ends at the edge of the tile, or in a lake of `before`. It may begin inside
+ * the tile, as a spring. Water that gets more than `reach` metres from the line inside the tile is an error.
+ *
+ * `widest` is the width in the tile where the river is widest, measured on the nodes of the fine grid. */
+void water_river(proc::OpCall &call);
 
 /** Says for each row of `at` how deep the water is there, how far the nearest shore is in plan, and how high the water
  * stands. The distance is 0 in the water. One of more than `farthest` becomes the next number above it, as in
@@ -35,7 +42,12 @@ void water_at(proc::OpCall &call);
  * The body ends at the edge of the tile. Without any water in the tile the call fails. */
 void water_body(proc::OpCall &call);
 
-/* What the messages of both share. */
+/* What the ops and their messages share. */
+
+/** Whether the terrain has at most kMostSamples samples. If not, the call fails. */
+bool check_size(proc::OpCall &call, int input, const terrain::Terrain &terrain);
+/** `the lake "north"`, or a river or a lake without a key by its id. @p source counts from 1. */
+void append_source(string &out, const Water &water, int source);
 
 /** Whether the water in @p input was made for the terrain in @p terrain. If not, the call fails. */
 bool check_ground(proc::OpCall &call, int input, const terrain::Terrain &terrain);

@@ -1,6 +1,6 @@
 #pragma once
 
-/* Where water meets the ground, for the sizes of lakes and for questions about places.
+/* Where water meets the ground, for the sizes of waters and for questions about places.
  *
  * The fine grid says which water is connected, and here its cells at the shore are divided again, into 8 x 8 parts. The
  * smooth surface of the ground is read at all their corners, and in each part the shore is a straight line. With
@@ -8,10 +8,13 @@
  *
  * - A cell is divided if the ground could reach the lake's level in it, also between its corners. All other cells are
  *   surely wet or surely dry.
+ * - The surface of a river falls, and so does that of a lake that it flows into (joined.h). There the ground is measured
+ *   from the water's surface, and the level is 0. The ground minus the water is a smooth surface of the same kind.
  * - Water gets from corner to corner of the parts too, but only in the wet cells of the fine grid and the ring of cells
  *   round them. Ground below the level that it can't get to stays dry. */
 
 #include "ubertopo/gen/water/fine_grid.h"
+#include "ubertopo/gen/water/joined.h"
 #include "ubertopo/shape/scatter/level_line.h"
 
 namespace ubertopo::water {
@@ -68,15 +71,28 @@ private:
   };
   struct Part;
 
-  void find_cells(const Vector<double> &heights);
+  void find_cells();
   void spread();
   /* The place of a cell in cells_, or -1. */
   int find(int row, int column) const;
   /* The lake that has a node within a cell and the ring round it, or 0. */
   int source_near(int row, int column) const;
+  bool is_level(int source) const
+  {
+    return joined_.is_level[source - 1];
+  }
   double level(int source) const
   {
-    return levels_[source - 1];
+    return is_level(source) ? levels_[source - 1] : 0;
+  }
+  /* The ground that has to be compared with this level. */
+  const FineGround &ground(int source) const
+  {
+    return is_level(source) ? ground_ : over_water_;
+  }
+  const curves::Heightfield &field(int source) const
+  {
+    return is_level(source) ? terrain_->field() : over_water_field_;
   }
   /* A deep place, in steps. */
   struct Deepest {
@@ -91,7 +107,11 @@ private:
 
   const terrain::Terrain *terrain_;
   const Water *water_;
+  JoinedWaters joined_;
   FineGround ground_;
+  /* the ground minus the water; without a river just the ground, and not used */
+  curves::Heightfield over_water_field_;
+  FineGround over_water_;
   int rows_, columns_; /* cells of the fine grid */
   Vector<double> levels_; /* in steps */
   bool too_long_ = false;

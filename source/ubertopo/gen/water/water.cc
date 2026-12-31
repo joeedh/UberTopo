@@ -94,8 +94,13 @@ static bool read_sources(litestl::io::ByteReader &r, int count, Vector<WaterSour
       why = "a water without all of its lakes";
       return false;
     }
-    if (kind != uint8_t(WaterKind::Lake) || !is_height(source.level * kSteps)) {
+    if (kind > uint8_t(WaterKind::River) || !is_height(source.level * kSteps)) {
       why = "a lake of a water has another kind or level than is possible";
+      return false;
+    }
+    source.kind = WaterKind(kind);
+    if (source.kind == WaterKind::River && (source.level != 0 || source.key.size() > 0)) {
+      why = "a river of a water has a level or a key";
       return false;
     }
     out.append(std::move(source));

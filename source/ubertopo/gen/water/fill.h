@@ -85,7 +85,10 @@ struct CloseLakes {
  * @p levels has the level of the mark n at n - 1. */
 bool find_close_lakes(const Vector<uint16_t> &marks, int columns, const Vector<double> &levels, CloseLakes &out);
 
-/** The height of the water at each sample, as Water::surface() says. @p levels and the result are in steps. */
+/** The nearest wet node of each sample, or -1 if there is none at all. Distances are those in plan. */
+Vector<int> nearest_wet_nodes(const Vector<uint16_t> &marks, int fine_rows, int fine_columns);
+
+/** The height of the water at each sample if all of it is lakes, as Water::surface() says. @p levels and the result are in steps. */
 Vector<double> sample_levels(const Vector<uint16_t> &marks, int fine_rows, int fine_columns,
                              const Vector<double> &levels);
 
