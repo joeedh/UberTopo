@@ -1,8 +1,9 @@
 /* corridor.fit, and the table. The others are in lanes.cc, clearance.cc, keep_clear.cc,
- * mouth/road_mouth.cc, mouth/level_mouth.cc, mouth/corridor_apron.cc and place/place_ops.cc. */
+ * mouth/road_mouth.cc, mouth/level_mouth.cc, mouth/corridor_apron.cc and place/place_ops.cc, and those of bridge/ add themselves. */
 
 #include "ubertopo/gen/road/road_ops.h"
 
+#include "ubertopo/gen/road/bridge/bridge_ops.h"
 #include "ubertopo/gen/road/check_number.h"
 #include "ubertopo/gen/road/clearance.h"
 #include "ubertopo/gen/road/fit_corridor.h"
@@ -209,7 +210,7 @@ bool add_road_ops(OpTable &table, string &why)
       return false;
     }
   }
-  return true;
+  return add_bridge_ops(table, why);
 }
 
 } // namespace ubertopo::road

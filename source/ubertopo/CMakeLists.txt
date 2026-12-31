@@ -148,6 +148,8 @@ target_link_libraries(ubertopo_terrain PUBLIC ubertopo_shape ubertopo_curves ube
 add_library(ubertopo_road STATIC gen/road/clearance.cc gen/road/lanes.cc gen/road/corridor.cc
             gen/road/cross_section.cc gen/road/fit_corridor.cc gen/road/gap_rows.cc
             gen/road/keep_clear.cc gen/road/road_ops.cc
+            gen/road/bridge/bridge_gaps.cc gen/road/bridge/bridge_ops.cc gen/road/bridge/deck_op.cc
+            gen/road/bridge/edge_op.cc gen/road/bridge/supports_op.cc
             gen/road/fit/abutments.cc gen/road/fit/crossings.cc gen/road/fit/cuts.cc gen/road/fit/foot.cc
             gen/road/fit/lane_lines.cc
             gen/road/fit/near_itself.cc gen/road/fit/road_samples.cc gen/road/fit/slope_fit.cc
