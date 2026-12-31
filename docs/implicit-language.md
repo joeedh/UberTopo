@@ -98,7 +98,8 @@ def sdf(p):
 - **Combine columns to points** with `np.stack([x, y, z], axis=1)`. Shapes accept points that you calculated, for example to bend or to taper a shape.
 - **To choose for each point,** use `np.where(condition, a, b)`, and `&`, `|`, `~` with parentheses: `np.where((x > 0) & (z < 5), a, b)`.
   `if`, `and`, `or`, `not`, `min()` and `max()` work only with known numbers.
-- **Every result has to be finite.** Don't divide by a distance that can be 0, and write `np.sqrt(np.maximum(a, 0))` if a can be negative.
+- **Every result has to be finite,** or the model is refused. Not every mistake is noticed: `np.minimum` and `np.maximum` can hide a value that isn't a
+  number, and then the surface is wrong. Don't divide by a distance that can be 0, and write `np.sqrt(np.maximum(a, 0))` if a can be negative.
 - **The angle from the z axis** is `np.arctan2(np.hypot(x, y), z)`. It is computed faster than `np.arccos(z/r)` and has no division.
 - **Keep the slope near 1.** A distance that grows much faster than the real one makes the surface less exact. Multiply it by a number below 1, as above.
 
@@ -114,7 +115,9 @@ def sdf(p):
 - **Calculate with vectors as arrays:** `a = np.array([0, 0, 25])`, then `a + 12*direction`. Lists can only be joined with `+`.
 - **Not available:** other imports, classes, `while`, `lambda`, `try`, text formatting, methods such as `x.min()`, assignment to parts of an array, arrays with 3 dimensions, random numbers.
 - **Exponents and the number after `%`** have to be known numbers.
-- **Limits:** 40,000 characters, 1,000,000 steps, 5,000 elements in a list or array, 40 calls inside each other.
+- **Whole numbers** are exact up to 2**63 − 1. For numbers that look random, this works: `seed = (seed*1103515245 + 12345) % 2147483648`.
+- **Limits:** 40,000 bytes of text, 1,000,000 steps, 5,000 elements in a list or array, 40 calls inside each other. The distance can have 20,000 calculations
+  for each point, and its shapes 100,000 numbers. A loop over a few thousand shapes reaches that.
 - **An error names the line and column,** what was found, and often what to write instead.
 
 ## Example: a limb on a trunk, in cm

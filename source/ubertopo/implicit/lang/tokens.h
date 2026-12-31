@@ -29,6 +29,7 @@ struct Token {
   Position at;
   std::string_view text; /* as it is written, but of a text, what is in it */
   double number = 0;
+  int64_t whole = 0; /* the same, exactly, if the kind is `whole` */
 
   bool is(Symbol s) const
   {
@@ -40,6 +41,7 @@ struct Token {
   }
 };
 
+/** Of an index, a count, and so on. Whole numbers in calculations are exact up to 2^63 - 1. */
 inline constexpr double kMostWhole = 1e15;
 
 /** Appends the tokens; the last one is `end`. False if there is a fault. */

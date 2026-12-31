@@ -110,14 +110,17 @@ private:
       }
       case Statement::Kind::define:
         return define(*s.definition, scope);
-      case Statement::Kind::give_back:
-        result_ = Value::of_none();
-        if (s.value && !evaluate(*s.value, scope, result_)) {
+      case Statement::Kind::give_back: {
+        /* Not into result_: the functions that are called in it have results as well. */
+        Value value = Value::of_none();
+        if (s.value && !evaluate(*s.value, scope, value)) {
           return false;
         }
+        result_ = value;
         returned_ = true;
         returned_at_ = s.at;
         return true;
+      }
       case Statement::Kind::assign: {
         Value value;
         if (!evaluate(*s.value, scope, value)) {
@@ -802,6 +805,7 @@ private:
     named = context_.memory.array<NamedValue>(size_t(e.keyword_count));
     for (int32_t i = 0; i < e.keyword_count; i++) {
       named[i].name = text(e.keywords[i].name);
+      named[i].number = e.keywords[i].name;
       if (!evaluate(*e.keywords[i].value, scope, named[i].value)) {
         return false;
       }
@@ -864,7 +868,7 @@ private:
       put(d.parameters[i].name, values[i], scope);
     }
     for (const NamedValue &one : named) {
-      const Name name = syntax_.names.find(one.name);
+      const Name name = one.number;
       bool found = false;
       if (!context_.step(d.parameter_count)) {
         return false;

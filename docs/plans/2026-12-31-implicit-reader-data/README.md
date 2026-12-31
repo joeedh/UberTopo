@@ -57,7 +57,7 @@ So a difference above the tolerance of a file is an error of the reader, not of 
 | `np.sin(x > 0)`, `np.hypot(x > 0, y > 0)` | Calculated with half precision, also in the prototype: 0.8413 instead of 0.84147 | The condition counts as 1 or 0. The data follows the plan (`sine_of_a_condition`, `length_of_conditions`) |
 | `x % (abs(y) + 1)`, `2**x`, `abs(x)**y` | Work, also in the prototype | Refused. The list "less works" of the plan doesn't name them |
 | `np.mod(1, 0)` | 0 for whole numbers | An error, since it isn't a finite result |
-| `10**16`, `10**15*10 // 3` | Whole numbers without a limit | Decimal numbers above 10¹⁵ |
+| `2**63`, `2**64 % 10` | Whole numbers without a limit | Exact up to 2⁶³ − 1, and decimal numbers above that. `%` and `//` refuse a left side above 2⁵³ that isn't exact |
 
 **The plan doesn't say it, and a writer can notice it:**
 

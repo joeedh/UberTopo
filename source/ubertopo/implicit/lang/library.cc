@@ -173,7 +173,7 @@ bool distance(Context &context, const Value &value, std::string_view function)
 bool one_node(Context &context, int32_t node, Value &out)
 {
   Points *made;
-  if (!context.built() || !make_points(context, 0, false, made)) {
+  if (!context.built() || !make_points(context, kOneNumber, false, made)) {
     return false;
   }
   made->node[0] = node;

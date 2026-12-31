@@ -46,6 +46,7 @@ util::string full_name(const LibraryFunction &function);
 
 struct NamedValue {
   std::string_view name;
+  int32_t number = -1; /* of the name in the program */
   Value value;
 };
 

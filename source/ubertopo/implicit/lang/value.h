@@ -59,7 +59,7 @@ struct Value {
     unset, /* a name without a value, or an argument that was left out */
     none,
     truth,
-    whole, /* at most kMostWhole in size */
+    whole, /* from -(2^63 - 1) to 2^63 - 1 */
     number,
     text,
     function,

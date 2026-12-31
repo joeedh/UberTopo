@@ -252,6 +252,7 @@ Real Python, NumPy, the prototype and this plan differ in more places than the r
 - **A chain of comparisons** on known values stops at the first false one.
 - **Arrays hold decimal numbers.** A decimal number that is whole works as an index, in a slice and in `range()`.
 - **Refused:** `for ... else`, a fractional power of a negative number, an argument that is given twice.
+- **Whole numbers are exact up to 2^63 − 1** and decimal above that, which Python doesn't have. `%` and `//` refuse a left side above 2^53 that isn't exact.
 - **`x // q` on p** can differ from NumPy where x is a multiple of q. This is accepted.
 
 ## Differences from the prototype
@@ -329,6 +330,19 @@ Real Python, NumPy, the prototype and this plan differ in more places than the r
 - **`line_of_bad_value` names the first line** if several have the same calculation, since equal nodes are shared.
 - **`np.minimum` and `np.maximum` hide a value that isn't a number** if it is their first operand, as the evaluator does. NumPy never hides it.
 - **A wrong result of `sdf`** is reported at its `return`.
+
+### Review of the finished code
+
+A fresh agent wrote 38 programs, compared about 8,400 random and changed ones with NumPy, and read about 550,000 damaged ones with the address sanitizer. It found six faults:
+
+| Fault | Now |
+|---|---|
+| `return [f(x) for x in l]` gave the last f(x) instead of the list, without an error | `return` calculates into a value of its own |
+| `p[:, :1] + []` read from a null pointer | Results without columns are an error, in the function that makes all values of p |
+| A named argument with a name of 19,850 letters took 15 s in a loop | Names are compared by their number |
+| Whole numbers above 10^15 lost digits, so the usual generator of random numbers gave other values | Exact up to 2^63 − 1 |
+| `np.maximum` can hide a value that isn't a number, and the model is wrong without an error | **Stays:** NumPy's rule would need a change of the evaluator's inner loop. The manual says it |
+| The manual left out two limits | Added |
 
 ## Review by a fresh agent, 2026-12-31
 

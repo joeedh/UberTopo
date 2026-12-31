@@ -166,8 +166,12 @@ bool python_int(Context &context, const Arguments &a, Value &out)
   if (!one_number(context, "int", a[0], number)) {
     return false;
   }
+  if (number.is(Value::Kind::whole)) {
+    out = number;
+    return true;
+  }
   const double cut = std::trunc(number.as_number());
-  out = Value::of(std::fabs(cut) <= kMostWhole ? NumberType::whole : NumberType::number, cut);
+  out = Value::of(std::fabs(cut) < 0x1p63 ? NumberType::whole : NumberType::number, cut);
   return true;
 }
 

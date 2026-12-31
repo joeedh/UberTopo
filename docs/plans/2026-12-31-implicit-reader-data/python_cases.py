@@ -695,6 +695,17 @@ PROGRAMS = [
     ('program_bisection', 'def f(x):\n    return x**3 - 2*x - 5\na, b = 2, 3\nfor i in range(40):\n    m = (a + b)/2\n    if f(m) > 0:\n        b = m\n    else:\n        a = m\nresult = m\n'),
     ('program_spiral', 'pts, radii = [], []\nfor i in range(8):\n    s = 1.7**(-i/3)\n    a = np.radians(-30 - 45*i)\n    pts.append((s*np.cos(a), s*np.sin(a), 1 - s))\n    radii.append(max(0.1, 0.4*s))\nresult = (pts, radii)\n'),
     ('program_select', 'data = [(\'a\', 3, (1, 2)), (\'b\', 5, (3, 4)), (\'c\', 4, (5, 6))]\nbest = None\nfor name, score, at in data:\n    if best is None or score > best[1]:\n        best = (at, score)\nresult = best\n'),
+    # ---------------------------------------------------------------- found by the review of the finished reader
+    ('return_calls_in_list', 'def f(x):\n    return x*x\ndef g(l):\n    return [f(x) for x in l]\nresult = g([1, 2, 3])\n'),
+    ('return_calls_in_condition', 'def f(x):\n    return x*x\ndef g(l):\n    return [i for i in l if f(i) > 2]\nresult = g([1, 2, 3])\n'),
+    ('return_calls_in_inner_list', 'def f(x):\n    return x*x\ndef g(l):\n    return [[f(x), 1] for x in l]\nresult = g([1, 2, 3])\n'),
+    ('return_calls_in_two_clauses', 'def f(x):\n    return [x, x + 1]\ndef g(l):\n    return [f(y)[0] + z for y in l for z in f(y)]\nresult = g([1, 2, 3])\n'),
+    ('return_calls_everywhere', 'def f(x):\n    return x + 1\ndef g(x):\n    return (f(x), [f(f(x)), f(x)*f(2)], f(x) if f(x) > 2 else -f(x), max(f(x), f(1)), 1 < f(x) < f(5), f(x) and f(3), [f(0), f(1)][f(-1)])\nresult = (g(0), g(3))\n'),
+    ('return_nothing_after_call', 'def f(x):\n    return x + 1\ndef g(x):\n    f(x)\n    return\ndef h(x):\n    f(x)\nresult = (g(1) is None, h(1) is None)\n'),
+    ('whole_generator', 'seed = 42\nr = []\nfor i in range(40):\n    seed = (seed*1103515245 + 12345) % 2147483648\n    r.append(seed)\nresult = (r, [s % 4 for s in r], [s/2147483648 for s in r])\n'),
+    ('whole_generator_bits', 'seed = 7\nr = []\nfor i in range(20):\n    seed = (seed*1103515245 + 12345) & 2147483647\n    r.append(seed // 65536 % 100)\nresult = r\n'),
+    ('whole_large', 'a = 9007199254740993\nb = 9223372036854775807\nresult = [a, a + 1, a - 1, -a, a*1000, a // 3, a % 1000, -a // 1000, -a % 1000, a // -1000, a % -1000, b, -b, b - 1, b // 2, b % 10, b & 255, 3**39, (-3)**39, 2**62, 1**100, (-1)**101, 0**70]\n'),
+    ('whole_large_compared', 'a = 9007199254740993\nb = a - 1\nresult = [a == b, a != b, a > b, a >= b, a < b, a <= b, (a, 1) == (b, 1), (a, 1) > (b, 1), max(a, b), min(a, b), abs(-a), int(a), int(-1e17), sum([a, 1, 1]), a if a else 0]\n'),
     # ---------------------------------------------------------------- not settled by the plan
     ('open_compare_texts', "r = []\nfor k in ['round', 'flat']:\n    if k == 'round':\n        r.append(1)\n    else:\n        r.append(2)\nresult = r\n"),
     ('open_list_plus_equals_range', 'a = [9]\na += range(3)\nresult = a\n'),

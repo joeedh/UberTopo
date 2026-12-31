@@ -16,7 +16,9 @@ namespace ubertopo::implicit::lang {
 bool make_list(Context &context, Value::Kind kind, int64_t count, Value &out);
 /** @p dimensions: 1 or 2. With 1, @p columns is 1. The type `whole` becomes `number`. */
 bool make_array(Context &context, int dimensions, int64_t rows, int64_t columns, NumberType type, Array *&out);
-/** @p columns: 0 for (n,). */
+/** Instead of a count of columns: the shape is (n,). */
+inline constexpr int64_t kOneNumber = -1;
+/** False if @p columns is 0. */
 bool make_points(Context &context, int64_t columns, bool condition, Points *&out);
 
 /** How many elements a loop over the value has. False if there can't be a loop over it. */

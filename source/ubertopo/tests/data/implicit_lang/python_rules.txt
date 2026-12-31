@@ -3834,6 +3834,97 @@ case program_select
 value tuple 2 tuple 2 whole 3 whole 4 whole 5
 end
 
+case return_calls_in_list
+|def f(x):
+|    return x*x
+|def g(l):
+|    return [f(x) for x in l]
+|result = g([1, 2, 3])
+value list 3 whole 1 whole 4 whole 9
+end
+
+case return_calls_in_condition
+|def f(x):
+|    return x*x
+|def g(l):
+|    return [i for i in l if f(i) > 2]
+|result = g([1, 2, 3])
+value list 2 whole 2 whole 3
+end
+
+case return_calls_in_inner_list
+|def f(x):
+|    return x*x
+|def g(l):
+|    return [[f(x), 1] for x in l]
+|result = g([1, 2, 3])
+value list 3 list 2 whole 1 whole 1 list 2 whole 4 whole 1 list 2 whole 9 whole 1
+end
+
+case return_calls_in_two_clauses
+|def f(x):
+|    return [x, x + 1]
+|def g(l):
+|    return [f(y)[0] + z for y in l for z in f(y)]
+|result = g([1, 2, 3])
+value list 6 whole 2 whole 3 whole 4 whole 5 whole 6 whole 7
+end
+
+case return_calls_everywhere
+|def f(x):
+|    return x + 1
+|def g(x):
+|    return (f(x), [f(f(x)), f(x)*f(2)], f(x) if f(x) > 2 else -f(x), max(f(x), f(1)), 1 < f(x) < f(5), f(x) and f(3), [f(0), f(1)][f(-1)])
+|result = (g(0), g(3))
+value tuple 2 tuple 7 whole 1 list 2 whole 2 whole 3 whole -1 whole 2 false whole 4 whole 1 tuple 7 whole 4 list 2 whole 5 whole 12 whole 4 whole 4 true whole 4 whole 1
+end
+
+case return_nothing_after_call
+|def f(x):
+|    return x + 1
+|def g(x):
+|    f(x)
+|    return
+|def h(x):
+|    f(x)
+|result = (g(1) is None, h(1) is None)
+value tuple 2 true true
+end
+
+case whole_generator
+|seed = 42
+|r = []
+|for i in range(40):
+|    seed = (seed*1103515245 + 12345) % 2147483648
+|    r.append(seed)
+|result = (r, [s % 4 for s in r], [s/2147483648 for s in r])
+value tuple 3 list 40 whole 1250496027 whole 1116302264 whole 1000676753 whole 1668674806 whole 908095735 whole 71666532 whole 896336333 whole 1736731266 whole 1314989459 whole 1535244752 whole 391441865 whole 1108520142 whole 1206814703 whole 534045436 whole 1974836613 whole 238077914 whole 1413854219 whole 705377000 whole 397905153 whole 1440974758 whole 1972995559 whole 282367380 whole 881784893 whole 1823504434 whole 879663491 whole 70219520 whole 1215814457 whole 1726604670 whole 318196447 whole 1939145516 whole 1030877685 whole 968547210 whole 1513076219 whole 1793402392 whole 1673312369 whole 1341335126 whole 481933015 whole 1376947140 whole 1980983981 whole 529748450 list 40 whole 3 whole 0 whole 1 whole 2 whole 3 whole 0 whole 1 whole 2 whole 3 whole 0 whole 1 whole 2 whole 3 whole 0 whole 1 whole 2 whole 3 whole 0 whole 1 whole 2 whole 3 whole 0 whole 1 whole 2 whole 3 whole 0 whole 1 whole 2 whole 3 whole 0 whole 1 whole 2 whole 3 whole 0 whole 1 whole 2 whole 3 whole 0 whole 1 whole 2 list 40 decimal 0x1.2a24386cp-1 decimal 0x1.0a25aeep-1 decimal 0x1.dd28ec88p-2 decimal 0x1.8dd7d3d8p-1 decimal 0x1.b10387b8p-2 decimal 0x1.1162d9p-5 decimal 0x1.ab680e68p-2 decimal 0x1.9e11aa08p-1 decimal 0x1.3984964cp-1 decimal 0x1.6e07e74p-1 decimal 0x1.754edc9p-3 decimal 0x1.084ab338p-1 decimal 0x1.1fba1fbcp-1 decimal 0x1.fd4e2fcp-3 decimal 0x1.d6d67614p-1 decimal 0x1.c618fb4p-4 decimal 0x1.5116d02cp-1 decimal 0x1.5059974p-2 decimal 0x1.7b78d01p-3 decimal 0x1.578e1e98p-1 decimal 0x1.d666179cp-1 decimal 0x1.0d49594p-3 decimal 0x1.a477c1e8p-2 decimal 0x1.b2c1e0c8p-1 decimal 0x1.a374cc18p-2 decimal 0x1.0bddcp-5 decimal 0x1.21df6ce4p-1 decimal 0x1.9ba795f8p-1 decimal 0x1.2f74adfp-3 decimal 0x1.ce540cbp-1 decimal 0x1.eb8f8fa8p-2 decimal 0x1.cdd6dc5p-2 decimal 0x1.68bed7ecp-1 decimal 0x1.ab94986p-1 decimal 0x1.8ef2e1c4p-1 decimal 0x1.3fcc9958p-1 decimal 0x1.cb9b6d7p-3 decimal 0x1.484a2f1p-1 decimal 0x1.d84daab4p-1 decimal 0x1.f9351e2p-3
+end
+
+case whole_generator_bits
+|seed = 7
+|r = []
+|for i in range(20):
+|    seed = (seed*1103515245 + 12345) & 2147483647
+|    r.append(seed // 65536 % 100)
+|result = r
+value list 20 whole 64 whole 6 whole 68 whole 74 whole 31 whole 65 whole 34 whole 90 whole 85 whole 13 whole 13 whole 63 whole 30 whole 74 whole 49 whole 22 whole 85 whole 54 whole 50 whole 60
+end
+
+case whole_large
+|a = 9007199254740993
+|b = 9223372036854775807
+|result = [a, a + 1, a - 1, -a, a*1000, a // 3, a % 1000, -a // 1000, -a % 1000, a // -1000, a % -1000, b, -b, b - 1, b // 2, b % 10, b & 255, 3**39, (-3)**39, 2**62, 1**100, (-1)**101, 0**70]
+value list 23 whole 9007199254740993 whole 9007199254740994 whole 9007199254740992 whole -9007199254740993 whole 9007199254740993000 whole 3002399751580331 whole 993 whole -9007199254741 whole 7 whole -9007199254741 whole -7 whole 9223372036854775807 whole -9223372036854775807 whole 9223372036854775806 whole 4611686018427387903 whole 7 whole 255 whole 4052555153018976267 whole -4052555153018976267 whole 4611686018427387904 whole 1 whole -1 whole 0
+end
+
+case whole_large_compared
+|a = 9007199254740993
+|b = a - 1
+|result = [a == b, a != b, a > b, a >= b, a < b, a <= b, (a, 1) == (b, 1), (a, 1) > (b, 1), max(a, b), min(a, b), abs(-a), int(a), int(-1e17), sum([a, 1, 1]), a if a else 0]
+value list 15 false true true true false false false true whole 9007199254740993 whole 9007199254740992 whole 9007199254740993 whole 9007199254740993 whole -100000000000000000 whole 9007199254740995 whole 9007199254740993
+end
+
 case open_compare_texts
 |r = []
 |for k in ['round', 'flat']:

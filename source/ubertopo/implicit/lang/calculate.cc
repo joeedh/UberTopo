@@ -165,6 +165,153 @@ double known(Fn fn, double a, double b, double c)
   return kNotANumber;
 }
 
+/* ---- whole numbers ---- */
+
+constexpr int64_t kLargest = std::numeric_limits<int64_t>::max();
+
+int64_t size_of(int64_t a)
+{
+  return a < 0 ? -a : a;
+}
+
+/** False if the result is too large. */
+bool whole_product(int64_t a, int64_t b, int64_t &out)
+{
+  if (b != 0 && size_of(a) > kLargest / size_of(b)) {
+    return false;
+  }
+  out = a * b;
+  return true;
+}
+
+bool whole_power(int64_t a, int64_t e, int64_t &out)
+{
+  if (e < 0 || (e > 63 && size_of(a) > 1)) {
+    return false;
+  }
+  out = 1;
+  for (int64_t i = e > 63 ? e % 2 : e; i > 0; i--) { /* above 63, a is -1, 0 or 1 */
+    if (!whole_product(out, a, out)) {
+      return false;
+    }
+  }
+  if (e > 0 && a == 0) {
+    out = 0;
+  }
+  return true;
+}
+
+/** Exact, as in Python. False if the operation isn't one of whole numbers, or its result has no place in 63 bits. No
+ * operand is -2^63. */
+bool whole_result(Fn fn, int64_t a, int64_t b, int64_t c, Value &out)
+{
+  int64_t result = 0;
+  switch (fn) {
+    case Fn::less:
+      out = Value::of_truth(a < b);
+      return true;
+    case Fn::less_equal:
+      out = Value::of_truth(a <= b);
+      return true;
+    case Fn::greater:
+      out = Value::of_truth(a > b);
+      return true;
+    case Fn::greater_equal:
+      out = Value::of_truth(a >= b);
+      return true;
+    case Fn::equal:
+      out = Value::of_truth(a == b);
+      return true;
+    case Fn::not_equal:
+      out = Value::of_truth(a != b);
+      return true;
+    case Fn::subtract:
+      b = -b;
+      [[fallthrough]];
+    case Fn::add:
+      if (b > 0 ? a > kLargest - b : a < -kLargest - b) {
+        return false;
+      }
+      result = a + b;
+      break;
+    case Fn::multiply:
+      if (!whole_product(a, b, result)) {
+        return false;
+      }
+      break;
+    case Fn::power:
+      if (!whole_power(a, b, result)) {
+        return false;
+      }
+      break;
+    case Fn::floor_divide:
+      if (b == 0) {
+        return false;
+      }
+      result = a / b - (a % b != 0 && (a < 0) != (b < 0));
+      break;
+    case Fn::modulo:
+      if (b == 0) {
+        return false;
+      }
+      result = a % b;
+      result += result != 0 && (result < 0) != (b < 0) ? b : 0;
+      break;
+    case Fn::minimum:
+      result = std::min(a, b);
+      break;
+    case Fn::maximum:
+      result = std::max(a, b);
+      break;
+    case Fn::negate:
+      result = -a;
+      break;
+    case Fn::abs:
+      result = size_of(a);
+      break;
+    case Fn::sign:
+      result = (a > 0) - (a < 0);
+      break;
+    case Fn::where:
+      result = a != 0 ? b : c;
+      break;
+    case Fn::bits_and:
+      result = a & b;
+      break;
+    case Fn::bits_or:
+      result = a | b;
+      break;
+    case Fn::bits_not:
+      result = ~a;
+      break;
+    default:
+      return false;
+  }
+  if (result < -kLargest) {
+    return false;
+  }
+  out = Value::of_whole(result);
+  return true;
+}
+
+/** Of truth values and whole numbers. */
+bool exact(const Value &value, int64_t &out)
+{
+  out = value.is(Value::Kind::truth) ? value.truth : value.is(Value::Kind::whole) ? value.whole : 0;
+  return value.is(Value::Kind::truth) || value.is(Value::Kind::whole);
+}
+
+/** Below 0 if a is less, 0 if they are equal, above 0 otherwise. */
+int order_of_numbers(const Value &a, const Value &b)
+{
+  int64_t i = 0, j = 0;
+  if (exact(a, i) && exact(b, j)) {
+    return (i > j) - (i < j);
+  }
+  const double x = a.as_number(), y = b.as_number();
+  return (x > y) - (x < y);
+}
+
 /** Why known() gave no finite number. */
 bool explain(Context &context, Fn fn, double a, double b)
 {
@@ -523,6 +670,14 @@ bool apply(Context &context, Fn fn, util::span<const Value> values, Value &out)
 {
   Operand operands[3];
   const size_t count = values.size();
+  int64_t whole[3] = {0, 0, 0};
+  bool all_whole = true;
+  for (size_t i = 0; i < count; i++) {
+    all_whole = exact(values[i], whole[i]) && all_whole;
+  }
+  if (all_whole && whole_result(fn, whole[0], whole[1], whole[2], out)) {
+    return true;
+  }
   int32_t dimensions = 0, size[2] = {1, 1};
   bool any_points = false;
   for (size_t i = 0; i < count; i++) {
@@ -551,7 +706,7 @@ bool apply(Context &context, Fn fn, util::span<const Value> values, Value &out)
 
   if (any_points) {
     Points *points;
-    if (!make_points(context, size[1] == kAllPoints ? 0 : size[1], type == NumberType::truth, points)) {
+    if (!make_points(context, size[1] == kAllPoints ? kOneNumber : size[1], type == NumberType::truth, points)) {
       return false;
     }
     for (int32_t j = 0; j < points->node_count(); j++) {
@@ -579,6 +734,11 @@ bool apply(Context &context, Fn fn, util::span<const Value> values, Value &out)
   for (int32_t i = 0; i < size[0]; i++) {
     for (int32_t j = 0; j < size[1]; j++) {
       const double a = operands[0].known(i, j), b = operands[1].known(i, j);
+      if ((fn == Fn::modulo || fn == Fn::floor_divide) && std::fabs(a) > 0x1p53) {
+        return context.fail({"the left side of ", fn == Fn::modulo ? "`%`" : "`//`", " is ", a,
+                             ". The last digits of so large a number are lost, so the result would be wrong. Whole "
+                             "numbers are exact up to 2**63 - 1."});
+      }
       const double result = known(fn, a, b, operands[2].known(i, j));
       if (!std::isfinite(result)) {
         return explain(context, fn, a, b);
@@ -740,7 +900,7 @@ bool matrix_product(Context &context, const Value &a, const Value &b, Value &out
   }
   if (x.points) {
     Points *points;
-    if (!make_points(context, vector ? 0 : columns, false, points)) {
+    if (!make_points(context, vector ? kOneNumber : columns, false, points)) {
       return false;
     }
     Builder &builder = context.builder;
@@ -815,7 +975,7 @@ bool same(Context &context, const Value &a, const Value &b, bool &out)
     return context.fail({"lists that contain arrays can't be compared"});
   }
   if (a.is_scalar() && b.is_scalar()) {
-    out = a.as_number() == b.as_number();
+    out = order_of_numbers(a, b) == 0;
     return true;
   }
   if (a.kind != b.kind) {
@@ -865,8 +1025,7 @@ bool order(Context &context, const Value &first, const Value &second, int &out)
   Value a = first, b = second;
   while (true) {
     if (a.is_scalar() && b.is_scalar()) {
-      const double x = a.as_number(), y = b.as_number();
-      out = x < y ? -1 : x > y ? 1 : 0;
+      out = order_of_numbers(a, b);
       return true;
     }
     if (!a.is_sequence() || a.kind != b.kind || a.is(Value::Kind::range)) {

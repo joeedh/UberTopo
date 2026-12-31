@@ -96,3 +96,10 @@ Problems in `implicit/eval/` (values, intervals and shortened graphs of distance
   two axes, 5 % of 40,000 points got the second name.
 - **Fix / technique:** none in `find_owners`: it compares exactly, as the values do. Whoever names faces has to smooth it out over neighboring faces, or the parts have to overlap instead of being flush.
 - **How to spot it:** compare the values of both parts at such a point. They differ only in the last digits.
+
+## A function of a program returns the value of another function
+
+- **Symptom:** in the modeling language, `return [f(x) for x in l]` gives the last `f(x)` instead of the list, or a false error such as "a list is needed here, not one number for each point".
+- **Cause:** the interpreter calculated a `return` straight into the member that holds the result of the function that ended last. The list was put there first, and then each call of `f` replaced it.
+- **Fix / technique:** `return` calculates into a local value and stores it at the end (`implicit/lang/run.cc`).
+- **How to spot it:** assign the value to a name and return the name. If that works, something writes to the result too early.

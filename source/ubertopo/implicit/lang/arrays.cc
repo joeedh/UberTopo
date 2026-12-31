@@ -69,11 +69,15 @@ bool make_points(Context &context, int64_t columns, bool condition, Points *&out
   if (columns > kMostColumns) {
     return context.fail({"at most ", kMostColumns, " numbers for each point are possible, not ", columns});
   }
-  if (!context.step(columns)) {
+  if (columns == 0) {
+    return context.fail({"nothing is left for each point here: there are no columns"});
+  }
+  const int32_t count = columns == kOneNumber ? 0 : int32_t(columns);
+  if (!context.step(count)) {
     return false;
   }
   out = context.memory.make<Points>();
-  out->columns = int32_t(columns);
+  out->columns = count;
   out->condition = condition;
   out->node = context.memory.array<int32_t>(size_t(out->node_count()));
   return true;
@@ -233,6 +237,9 @@ bool to_whole(Context &context, const Value &value, std::string_view what, int64
     return context.fail({what, " has to be a whole number, not ", std::string_view(found)});
   }
   const double number = value.as_number();
+  if (std::fabs(number) > kMostWhole) {
+    return context.fail({what, " can't be as large as ", number});
+  }
   if (!(std::fabs(number) <= kMostWhole) || std::floor(number) != number) {
     return context.fail({what, " has to be a whole number, not ", number, ". Write `int(...)` or `//`."});
   }
@@ -494,7 +501,7 @@ bool subscript_points(Context &context, const Points &points, util::span<const I
   }
   const auto copy = [&](const int32_t *places, int32_t columns, bool single) {
     Points *made;
-    if (!make_points(context, single ? 0 : columns, points.condition, made)) {
+    if (!make_points(context, single ? kOneNumber : columns, points.condition, made)) {
       return false;
     }
     for (int32_t i = 0; i < columns; i++) {

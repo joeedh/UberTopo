@@ -418,8 +418,12 @@ void test_heavy_work()
   run(names + "a = n1501\n" + kSdf);
   run("a = '" + times("q", 30000) + "'\nfor i in range(5000):\n    for j in range(5000):\n        b = a == a\n" + kSdf);
   run("a = '" + times("q", 30000) + "'\nb = a + 1\n" + kSdf);
+  const std::string long_name = times("N", 19000);
+  run("def f(" + long_name + "=1): 0\nfor i in range(5000):\n    for j in range(5000):\n        f(" + long_name + "=2)\n" +
+      kSdf);
   run("a = 0." + times("1", 30000) + "e-5\nb = " + times("9", 200) + "\n" + kSdf);
   printf("heavy work: %d programs, %d are refused, slowest %.0f ms\n", count, refused, slowest);
+  test_assert(slowest < 5000); /* about 0.1 s in Release. The rest is for sanitizers and busy machines. */
   test_assert(log.finish());
 }
 
@@ -469,6 +473,21 @@ const Wrong kWrong[] = {
     {"def sdf():\n    return 1\n", 1, "argument"},
     {"a = 1\n", 0, "sdf"},
     {"", 0, "sdf"},
+    /* no columns: one column with nothing */
+    {"def sdf(p):\n    a = p[:, :1] + []\n    return p[:, 0]\n", 2, "no columns"},
+    {"def sdf(p):\n    a = p[:, :1]*np.array([])\n    return p[:, 0]\n", 2, "no columns"},
+    {"def sdf(p):\n    a = p[:, :1] > []\n    return p[:, 0]\n", 2, "no columns"},
+    {"def sdf(p):\n    a = np.maximum(p[:, :1], [])\n    return p[:, 0]\n", 2, "no columns"},
+    {"def sdf(p):\n    a = np.where(p[:, :1] > 0, [], [])\n    return p[:, 0]\n", 2, "no columns"},
+    {"def sdf(p):\n    a = np.clip(p[:, :1], [], 1)\n    return p[:, 0]\n", 2, "no columns"},
+    {"def sdf(p):\n    return p[:, :1] @ np.array([[]])\n", 2, "no columns"},
+    {"def sdf(p):\n    return p @ np.array([[], [], []])\n", 2, "no columns"},
+    /* whole numbers that aren't exact any more */
+    {"a = 9223372036854775807*10 % 7\n", 1, "2**63 - 1"},
+    {"a = 2**70 // 3\n", 1, "2**63 - 1"},
+    {"a = np.mod(np.array([1e17]), 10)\n", 1, "2**63 - 1"},
+    {"a = [1, 2][2**62]\n", 1, "out of range"},
+    {"a = range(2**62)\n", 1, "large"},
     {"def f(q):\n    return 1/(q - 1)\ndef g(q):\n    return f(q)\na = g(1)\n",
      2,
      "(called from line 4, which is called from line 5)"},
@@ -513,6 +532,11 @@ const Rule kRules[] = {
     {"((1 < 2) + (2 < 3))*x", 4},
     {"(~(1 < 2))*x", 0},
     {"np.array([1 < 2])[0]*x + 1", 3},
+    /* whole numbers above 2^63 - 1 are decimal ones */
+    {"x*(10**20/10**18)", 200},
+    {"x*(2**63/2**62)", 4},
+    {"x*((-2)**63/2**62)", -4},
+    {"x*(10**20 > 9223372036854775807)", 2},
     /* 0 and -0 are different nodes */
     {"np.arctan2(np.where(x > 5, 0.0, -0.0), x - 3)", -0x1.921fb54442d18p+1},
     /* += gives the name a new value */

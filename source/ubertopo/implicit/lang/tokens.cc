@@ -378,7 +378,12 @@ private:
     if (end.ec != std::errc() || end.ptr != clean + used || lost || !(value <= std::numeric_limits<double>::max())) {
       return fail({"this number is too large or too close to 0"});
     }
-    add(whole && value <= kMostWhole ? Token::Kind::whole : Token::Kind::decimal, length).number = value;
+    int64_t exact = 0;
+    const std::from_chars_result end_of_whole = std::from_chars(clean, clean + used, exact);
+    whole = whole && end_of_whole.ec == std::errc() && end_of_whole.ptr == clean + used;
+    Token &token = add(whole ? Token::Kind::whole : Token::Kind::decimal, length);
+    token.number = value;
+    token.whole = exact;
     return true;
   }
 

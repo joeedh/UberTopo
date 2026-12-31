@@ -666,7 +666,7 @@ private:
     }
     Value value;
     if (token.kind == Token::Kind::whole) {
-      value = Value::of_whole(int64_t(token.number));
+      value = Value::of_whole(token.whole);
     }
     else if (token.kind == Token::Kind::decimal) {
       value = Value::of_number(token.number);

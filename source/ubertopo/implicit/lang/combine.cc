@@ -187,7 +187,7 @@ bool combine(Context &context, Combine how, const Value &value, const Value &axi
     }
     for (int32_t i = 0; i < columns.columns; i++) {
       Points *column;
-      if (!make_points(context, 0, columns.condition, column)) {
+      if (!make_points(context, kOneNumber, columns.condition, column)) {
         return false;
       }
       column->node[0] = columns.node[i];
