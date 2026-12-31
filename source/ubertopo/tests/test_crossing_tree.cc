@@ -88,6 +88,27 @@ void test_tree(SplitMix64 &rng, int boxes, int faces, double unit, double at)
   }
   UT_CHECK(wrong == 0);
   UT_CHECK(moved == 0);
+
+  using Pair = std::pair<uint32_t, uint32_t>;
+  std::vector<Pair> want, got, got_other;
+  const auto into = [](std::vector<Pair> &out) {
+    return [&out](const TriangleTree::Entry &a, const TriangleTree::Entry &b) {
+      out.push_back({std::min(a.tri, b.tri), std::max(a.tri, b.tri)});
+    };
+  };
+  for (const auto &a : all) {
+    for (const auto &b : all) {
+      if (a.tri < b.tri && a.box.overlaps(b.box)) {
+        want.push_back({a.tri, b.tri});
+      }
+    }
+  }
+  tree.pairs(into(got));
+  other.pairs(into(got_other));
+  UT_CHECK(got == got_other);
+  std::sort(want.begin(), want.end());
+  std::sort(got.begin(), got.end());
+  UT_CHECK(got == want);
 }
 
 void test_trees()

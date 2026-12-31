@@ -42,3 +42,18 @@ Problems in `implicit/eval/` (values, intervals and shortened graphs of distance
 - **Cause:** three corners of such a quad lie on a straight edge of the shape. One diagonal gives a triangle without area. Its normal is only rounding error, and so is the answer to whether it is folded.
 - **Fix / technique:** none needed. One implementation gives the same answer every time, and later steps have to expect triangles without area anyway.
 - **How to spot it:** calculate the areas of the triangles that differ.
+
+## A thin sheet of a contoured mesh can't be repaired
+
+- **Symptom:** `clean_mesh()` refuses a mesh with `Meeting`, and the place is on a wall or a ring that is very thin. With another position of the grid the same shape may pass.
+- **Cause:** the part is thinner than one grid step. After the rounding, both of its sides lie on the same grid points over a larger area. One move or one joined side can't separate them,
+  and doesn't leave fewer faults. In a test with 200 sheets for each thickness and 6 steps in a cell, 46 failed at 0.06 steps, 7 at 0.6 steps, and none from 0.9 steps on.
+- **Fix / technique:** none in the repair. The part has to be thicker, or the grid finer.
+- **How to spot it:** compare the thickness at the place of the error with one grid step.
+
+## A fold within one fan of triangles is hidden from random tests
+
+- **Symptom:** with the test of a change's triangles against each other taken out of `repair.cc`, none of about 14,000 random meshes had a fault after the repair.
+- **Cause:** where a moved vertex folds its own fan, a triangle of the fan nearly always hits one outside the fan too, and that alone rules the change out.
+- **Fix / technique:** a constructed case, `test_own_triangles` in `test_implicit_repair.cc`: a flat, L-shaped fan that can only be folded onto itself.
+- **How to spot it:** take each check out for a moment and see whether a test fails.

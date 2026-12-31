@@ -265,3 +265,5 @@ moved there verbatim in W20 (2026-12-08). Add new UV entries there.
 - Rounding spoils a whole flat face of a contoured mesh
 - A model that is minus infinity inside gets vertices far from its surface
 - Two meshers split a few quads along different diagonals
+- A thin sheet of a contoured mesh can't be repaired
+- A fold within one fan of triangles is hidden from random tests

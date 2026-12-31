@@ -212,8 +212,9 @@ elseif (NOT CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
 endif()
 
 # implicit/mesh/: closed triangle meshes of implicit surfaces (plan 2026-12-30-implicit-mesher). A run part: no coredcc.
-add_library(ubertopo_implicit_mesh STATIC implicit/mesh/contour.cc implicit/mesh/cycles.cc implicit/mesh/divide.cc
-            implicit/mesh/mesher.cc)
+add_library(ubertopo_implicit_mesh STATIC implicit/mesh/bad_pairs.cc implicit/mesh/clean.cc implicit/mesh/contour.cc
+            implicit/mesh/cycles.cc implicit/mesh/divide.cc implicit/mesh/mesher.cc implicit/mesh/pieces.cc
+            implicit/mesh/repair.cc)
 target_link_libraries(ubertopo_implicit_mesh PUBLIC ubertopo_implicit ubertopo_topo)
 
 # dcc/: Editor transactions as coredcc commands (plan 2026-11-29-delegated-undo).
