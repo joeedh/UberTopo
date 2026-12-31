@@ -258,3 +258,4 @@ moved there verbatim in W20 (2026-12-08). Add new UV entries there.
 
 - The interval of an outline is wrong only in a small box
 - The distance to a flat ellipsoid loses half its digits
+- Rounding spoils a whole flat face of a contoured mesh

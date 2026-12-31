@@ -21,6 +21,7 @@ Only the evaluator (`implicit/eval/`) is built. No fresh context has reviewed th
 - **2026-12-30:** "Yes" to rewriting this document with the tested Python-like language as its base, the additions marked as untested, and the
   speed test as the first stage. This replaces the language of named parts, which is kept as
   [design-named-parts.md](../plans/2026-12-29-implicit-experiment-data/design-named-parts.md).
+- **2026-12-30:** "Yes" to manifold dual contouring, with a repair step for the finished mesh in the C++ mesher.
 
 ## What is tested and what isn't
 
@@ -29,7 +30,7 @@ Only the evaluator (`implicit/eval/`) is built. No fresh context has reviewed th
 | Part of the design | State |
 |---|---|
 | The language: `sdf(p)`, arithmetic, functions, loops, the library of shapes | Tested |
-| Mesher with sharp edges, on a grid of equal cells | Tested as a prototype in Python |
+| Mesher with sharp edges, on a grid of equal cells | Tested as a prototype in Python. The method now chosen was tested on the same programs, but not used by agents |
 | Pictures with every build, and a larger one from any direction on request | Tested |
 | A short comparison with the build before | Tested, in the six runs that had tools |
 | Size, volume, pieces, through-holes and closed hollows with every build | Tested, in the same six runs |
@@ -186,20 +187,20 @@ as many when the cell is halved.
 
 - **The result is an ordinary `body`:** closed, frozen, on the grid of 2⁻¹³ m (0.12 mm), made of triangles.
 - **Faces carry the name of their part** in `sem.class` and its material in `mat.name`. Along a blend the border between two names is jagged, by up to a cell.
-- **Method, unless the [comparison](#the-alternative-dual-contouring) says otherwise:** contouring by Manson and Schaefer
-  ([Isosurfaces Over Simplicial Partitions of Multiresolution Grids](https://people.engr.tamu.edu/schaefer/research/iso_simplicial.pdf), 2010).
-  - Each cell, face and edge of the grid gets one free vertex, which is moved to where the smooth pieces of the surface meet. These
-    vertices split the cells into tetrahedra, and each tetrahedron is contoured.
-  - **It keeps sharp edges, is manifold and doesn't cross itself,** as long as the free vertices stay inside their cells and no sample is exactly 0.
-  - **The prototype confirmed it** on a grid of equal cells: no open edges, no crossings in exact arithmetic, edges within 0.06 of a cell.
-  - **Price:** many triangles without the authors' cleanup step.
+- **Method: manifold dual contouring** ([Schaefer, Ju and Warren 2007](https://people.engr.tamu.edu/schaefer/research/dualsimp_tvcg.pdf)), chosen by the
+  [comparison](#why-manifold-dual-contouring) and confirmed by the owner.
+  - A cell gets one vertex for each separate sheet of surface that passes through it, placed where the smooth pieces of that sheet meet.
+    Each grid edge that crosses the surface joins the four vertices around it.
+  - **It keeps sharp edges and is always manifold,** with a correction for 18 cases that the paper overlooks. **It can cross itself,** though rarely.
 - **Equal cells come first,** since they were tested. Cells of different sizes, which the method allows, come when a model needs them.
-- **Rounding to the grid can make faces cross.** The mesher checks this exactly. If smaller cells don't repair a place, it fails and names the place.
-- **Thin things mustn't vanish without a word.** Sheets thinner than 0.3 of a cell got holes in the prototype. A cell of the smallest size that can't be
+- **Crossings are found exactly and repaired on the finished mesh.** Most come from rounding to the grid. Smaller cells don't always help, so the mesher needs a repair step.
+  How it works is open. If a place can't be repaired, the build fails and names the place.
+- **The grid is placed so that large flat faces lie inside a layer of cells,** not at its border, where rounding spoils many places (seen in two programs, the remedy is untested).
+- **Thin things mustn't vanish without a word.** Sheets thinner than 1.3 cells got tunnels or holes in the prototype. A cell of the smallest size that can't be
   proven empty, and that has no surface in or beside it, is listed in the report as a place where something small may be missing.
 - **Later: fewer triangles on flat faces.** Triangles that lie exactly in one plane after rounding can be joined, so an upright box becomes 6 faces.
 
-### The alternative: dual contouring
+### Why manifold dual contouring
 
 | Method | Sharp edges | Always manifold | Never crosses itself |
 |---|---|---|---|
@@ -209,11 +210,14 @@ as many when the cell is halved.
 | Manson and Schaefer 2010 | Yes | Yes | Yes |
 
 - **All four work on an octree,** so cells of different sizes don't decide between them.
-- **Manifold dual contouring makes far fewer triangles,** about one vertex for each cell with surface, and better-shaped ones. An octree saves more on flat faces.
-- **Its problem is crossings.** They can be found exactly, but smaller cells aren't certain to remove them.
-- **A comparison decides,** before the mesher is written in C++ (owner, 2026-12-30). Both methods run as prototypes on the 24 saved programs. Compared are triangles,
-  crossings before and after refinement, distance from the true edges, and time. Manson and Schaefer's method stays unless the other one
-  crosses itself only rarely and smaller cells repair every such place.
+- **The last two were [compared](../plans/2026-12-30-implicit-mesher-comparison.md#result-2026-12-30)** (2026-12-30) as prototypes on the 24 saved programs, with equal numbers of triangles
+  and a rule that was fixed before.
+  - **Manifold dual contouring wins on accuracy** (0.36 of the other's distance from the surface) **and on places spoiled by rounding** (155 cells against 1,136).
+    Its triangles have better shapes too.
+  - **Before rounding it didn't cross itself** in any of the 24 at the planned grid. On four other grids there were 12 crossings in 96 runs.
+  - **Manson and Schaefer's method is better on thin sheets and on very sharp edges,** and is proven not to cross itself. That proof ends with the rounding.
+  - **Work:** no clear difference.
+- **Smaller cells aren't enough against crossings.** They repaired those 12, but not one that appeared at half the cell size. This is why the repair step is needed.
 - **The speed test doesn't depend on it,** since every method can use the same bounds to skip empty space.
 
 ## What a build answers
@@ -299,8 +303,8 @@ Plan: [2026-12-30-implicit-speed-test.md](../plans/2026-12-30-implicit-speed-tes
 | Stage | Contents | Done when |
 |---|---|---|
 | 2 | Reader, graph and evaluator with bounds. The evaluator is **done**, the reader isn't | The 24 programs give the same values as the prototype. Random programs never exceed their bounds |
-| 3 | [Comparison of two meshers](#the-alternative-dual-contouring), as prototypes | One is chosen by its results |
-| 4 | Mesher to a `body`, with names and materials | The 24 programs and random ones give closed bodies that pass the `full` check, or an error that names the place |
+| 3 | [Comparison of two meshers](#why-manifold-dual-contouring), as prototypes. **Done** | One is chosen by its results |
+| 4 | Mesher to a `body`, with repair of crossings, names and materials | The 24 programs and random ones give closed bodies that pass the `full` check, or an error that names the place |
 | 5 | Report, pictures, `measure`, sections | The numbers agree with the experiment's separate judge |
 | 6 | A small check with language models on the finished system: do the untested additions help, or at least do no harm? | Agreed with the owner before it runs, since it costs money. The second pilot cost $20 for 24 runs |
 | 7 | Existing bodies as shapes, noise, cells of different sizes, joined flat faces, more tools | Chosen by need |
