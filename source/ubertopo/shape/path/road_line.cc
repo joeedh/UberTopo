@@ -141,14 +141,20 @@ static bool find_one_grade(const Measured &along, Vector<HeightRow> &rows, strin
   return true;
 }
 
+bool height_rows(const Path &path, Vector<HeightRow> &out, string &why)
+{
+  const HeightLine &heights = path.heights();
+  out.clear();
+  for (int i = 0; i < heights.size(); i++) {
+    out.append(heights.row(i));
+  }
+  return !heights.empty() || find_one_grade(Measured(path), out, why);
+}
+
 static bool make_heights(const Measured &along, double beyond, double units, RoadLine &out, string &why)
 {
   Vector<HeightRow> rows;
-  const HeightLine &heights = along.path.heights();
-  for (int i = 0; i < heights.size(); i++) {
-    rows.append(heights.row(i));
-  }
-  if (heights.empty() && !find_one_grade(along, rows, why)) {
+  if (!height_rows(along.path, rows, why)) {
     return false;
   }
   Vector<double, 2> breaks;

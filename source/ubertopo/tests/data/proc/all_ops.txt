@@ -115,6 +115,7 @@ op switch.curve 1 exact switch in choice:bool in no:curve in yes:curve out value
 op bend_point.add 1 exact optional before:bend_point in key:string in x:float in y:float in radius:float in transition:float out items:bend_point
 op curve.alignment 1 exact optional before:bend_point param points:bend_point out curve:curve
 op curve.profile 1 exact in curve:curve in at:coll in distance:column in height:column out curve:curve
+op curve.raise 1 exact in curve:curve in spans:coll in heights:column in ramp:float=60 out curve:curve
 op section_corner.add 1 exact optional before:section_corner in key:string in x:float in y:float in class:string out items:section_corner
 op section.make 1 exact optional before:section_corner in closed:bool=true param corners:section_corner out section:section
 op sweep 1 exact in section:section in curve:curve in material:string="" out shape:shape
