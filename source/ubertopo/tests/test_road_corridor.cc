@@ -4,7 +4,9 @@
  *   test_road_corridor           all tests
  *   test_road_corridor --hashes  prints what kHashes has to be */
 
-#include "support/small_roads.h"
+#include "support/gap_roads.h"
+
+#include "ubertopo/gen/road/cross_section.h"
 
 #include <cstring>
 
@@ -175,6 +177,209 @@ void test_corner()
   UT_CHECK(found);
 }
 
+/* ---- Gaps ---- */
+
+std::string gaps_of(const Corridor &c)
+{
+  std::string out;
+  for (const road::Gap &gap : c.gaps()) {
+    char text[80];
+    snprintf(text, sizeof text, "%s%s from %.1f to %.1f", out.empty() ? "" : ", ", gap.key.c_str(),
+             c.distance(gap.from), c.distance(gap.to));
+    out += text;
+  }
+  return out;
+}
+
+void test_level_gaps()
+{
+  CorridorBench b(straight_with_gaps()), whole(straight(13));
+  b.run_ok();
+  whole.run_ok();
+  const Corridor &c = b.corridor(), &w = whole.corridor();
+  UT_CHECK(c.has_gaps() && !w.has_gaps() && w.gaps().size() == 0);
+  UT_CHECK(is_text(gaps_of(c), "river from 100.0 to 124.0, path from 180.0 to 190.0"));
+  /* the station start 1 is where the first gap begins, and has its name */
+  UT_CHECK(is_text(stations_of(c), "gap river 0 at 100.0, gap river 1 at 124.0, start 2 at 150.0, gap path 0 at 180.0, "
+                                   "gap path 1 at 190.0, start 3 at 200.0"));
+  UT_CHECK(view(c.wall_material) == "concrete" && w.wall_material.size() == 0);
+  UT_CHECK(c.highest_fill == w.highest_fill && c.deepest_cut == w.deepest_cut);
+  for (int piece = 0; piece <= int(c.stations.size()); piece++) {
+    UT_CHECK(c.is_open(piece) == (piece == 1 || piece == 4));
+  }
+  /* the borders go on through the gaps */
+  for (double at = 50; at <= 250; at += 3.7) {
+    for (int i = 0; i < int(c.borders.size()); i++) {
+      UT_CHECK(is_near(offset_at(c, i, at), offset_at(w, i, at)) && is_near(height_at(c, i, at), height_at(w, i, at)));
+    }
+  }
+  /* cut across where the first gap ends: 124 m along a line that begins at x -150 */
+  const road::RoadFrame frame(c.line);
+  const Vector<road::SectionPoint> section = road::cross_section(c, frame, c.gaps()[0].to);
+  const double slope = std::sqrt(1 + 5.7 * 5.7);
+  const double offsets[7] = {-5.5 - slope, -5.5, -3.5, 0, 3.5, 5.5, 5.5 + slope};
+  const double heights[7] = {10, 12.85, 12.93, 13, 12.93, 12.85, 10};
+  UT_CHECK(section.size() == 7);
+  for (int i = 0; i < int(section.size()); i++) {
+    const road::SectionPoint &p = section[i];
+    UT_CHECK(is_near(p.offset * kStepSize, offsets[i]) && is_near(p.x * kStepSize, -26));
+    UT_CHECK(is_near(p.y * kStepSize, 20 + offsets[i]) && is_near(p.z * kStepSize, heights[i]));
+  }
+}
+
+/* The width of a slope at a place along the road, in metres. */
+double slope_width(const Corridor &c, int side, double s)
+{
+  return (c.borders[c.foot(side)].offset.eval(s) - c.borders[c.edge(side)].offset.eval(s)) * road::sign_of(side) *
+         kStepSize;
+}
+
+void test_gaps_in_bends()
+{
+  const RoadCase road = over_rivers();
+  CorridorBench b(road), whole(over_rivers({}));
+  b.run_ok();
+  whole.run_ok();
+  const Corridor &c = b.corridor(), &w = whole.corridor();
+  CorridorFacts facts;
+  UT_CHECK(is_text(check_corridor(c, road, 0.4, facts), ""));
+  UT_CHECK(facts.off_ground < 0.005 && facts.too_close < 0.03);
+  /* the middle of the first bend, after b 0, is in the first gap, and that of the second bend in the second one */
+  UT_CHECK(is_text(stations_of(w), "start 1 at 99.1, after b 0 at 138.3, after b 1 at 174.9, after b 2 at 211.6, "
+                                   "after c 0 at 248.2"));
+  UT_CHECK(is_text(stations_of(c), "start 1 at 99.1, gap river 0 at 118.0, gap river 1 at 150.0, after b 1 at 174.9, "
+                                   "after b 2 at 211.6, gap brook 0 at 235.0, gap brook 1 at 262.0"));
+  /* In a gap the widths of the slopes go evenly from one end to the other, although the river is 3 m deep there. */
+  for (const road::Gap &gap : c.gaps()) {
+    for (const int side : {kRight, kLeft}) {
+      const double from = slope_width(c, side, gap.from), to = slope_width(c, side, gap.to);
+      double before = from;
+      for (double s = gap.from; s <= gap.to; s += 0.1 / kStepSize) {
+        const double width = slope_width(c, side, s);
+        UT_CHECK(width > std::min(from, to) - 0.3 && width < std::max(from, to) + 0.3);
+        UT_CHECK(std::fabs(width - before) < 0.03);
+        before = width;
+      }
+    }
+  }
+  /* The rest of the road doesn't change. A slope is smoothed over a few metres, so it does near a gap. */
+  for (int i = 0; i < int(c.borders.size()); i++) {
+    const road::Border &border = c.borders[i];
+    for (double s = border.enter; s < border.leave; s += 1 / kStepSize) {
+      bool near = false;
+      for (const road::Gap &gap : c.gaps()) {
+        near |= s > gap.from - 20 / kStepSize && s < gap.to + 20 / kStepSize;
+      }
+      UT_CHECK(near || (is_near(border.offset.eval(s), w.borders[i].offset.eval(s), 0.01) &&
+                        is_near(border.height.eval(s), w.borders[i].height.eval(s), 0.01)));
+    }
+  }
+  test_curves(c);
+}
+
+/* A table without rows is the same as no table: also the hash of the corridor, and what is saved. */
+void test_no_gaps()
+{
+  RoadCase road = over_rivers({});
+  CorridorBench without(road);
+  road.fit.gaps = GapsOf();
+  road.fit.wall_material = "stone";
+  CorridorBench empty(road);
+  without.run_ok();
+  empty.run_ok();
+  const SavedForm form(road::kCorridorType, line_table());
+  UT_CHECK(form.bytes(without.corridor()) == form.bytes(empty.corridor()));
+  UT_CHECK(without.r.outputs[0].content_hash() == empty.r.outputs[0].content_hash());
+}
+
+/* The order of the rows doesn't matter, and rows without a key are called 1, 2 and so on along the road. */
+void test_gap_rows()
+{
+  using Change = std::function<std::string(DefMaker &, const std::string &)>;
+  const auto fit = [](const Change &change) {
+    auto b = std::make_unique<RoadBench>();
+    DefMaker d(*b->table, "d1");
+    const RoadCase road = straight(13);
+    const RoadNodes nodes = add_road(d, road);
+    const std::string rows = change(d, add_gaps(d, {{"path", 180, 190}, {"river", 100, 124}}));
+    d.out("corridor", add_fit(d, nodes.terrain, nodes.curve, nodes.lanes, road.fit, rows));
+    use_defs(*b, {&d});
+    return b;
+  };
+  const auto made = [&](const Change &change) {
+    const auto b = fit(change);
+    b->run_ok();
+    return gaps_of(static_cast<const Corridor &>(*b->r.outputs[0].object()));
+  };
+  UT_CHECK(is_text(made([](DefMaker &, const std::string &rows) { return rows; }),
+                   "river from 100.0 to 124.0, path from 180.0 to 190.0"));
+  UT_CHECK(is_text(made([](DefMaker &d, const std::string &rows) { return remove_column(d, rows, "key"); }),
+                   "1 from 100.0 to 124.0, 2 from 180.0 to 190.0"));
+
+  const auto refuses = [&](const char *part, const Change &change) {
+    return fit(change)->fails(ErrorCode::OpFailed, part);
+  };
+  const auto same_text = [](const char *text) {
+    return [text](DefMaker &d, const std::string &rows) {
+      return set_column(d, rows, "key", d.add("column.text", {{"rows", rows}, {"text", text_value(text)}}));
+    };
+  };
+  UT_CHECK(refuses("corridor.fit: gaps has no column \"from\"",
+                   [](DefMaker &d, const std::string &rows) { return remove_column(d, rows, "from"); }));
+  UT_CHECK(refuses("corridor.fit: gaps has no column \"to\"",
+                   [](DefMaker &d, const std::string &rows) { return remove_column(d, rows, "to"); }));
+  UT_CHECK(refuses("the column \"key\" has values of the type float, not string",
+                   [](DefMaker &d, const std::string &rows) { return copy_column(d, rows, "from", "key"); }));
+  UT_CHECK(refuses("has the `key` \"ford\", which another gap has too", same_text("ford")));
+  UT_CHECK(refuses("corridor.fit: row 0 (id ", same_text("")));
+  UT_CHECK(refuses("has an empty `key`", same_text("")));
+}
+
+void test_refused_gaps()
+{
+  const auto refuses = [](const GapsOf &gaps, const char *part) {
+    return CorridorBench(straight_with_gaps(gaps)).fails(ErrorCode::OpFailed, part);
+  };
+  const auto makes = [](const GapsOf &gaps) { return CorridorBench(straight_with_gaps(gaps)).attempt(); };
+  /* the least lengths */
+  UT_CHECK(makes({{"a", 100, 100.5}, {"b", 101.5, 110}}));
+  UT_CHECK(refuses({{"a", 100, 100.49}},
+                   "corridor.fit: the gap \"a\" goes from 100 m to 100.49 m, but has to be at least 0.5 m long"));
+  UT_CHECK(refuses({{"a", 100, 90}}, "corridor.fit: the gap \"a\" goes from 100 m to 90 m, but has to be at least"));
+  UT_CHECK(refuses({{"b", 110.9, 120}, {"a", 100, 110}},
+                   "corridor.fit: the gap \"a\" ends at the distance 110 m, and the gap \"b\" begins at the distance "
+                   "110.9 m. There has to be at least 1 m of road between them"));
+  UT_CHECK(refuses({{"a", 100, 110}, {"b", 105, 107}}, "and the gap \"b\" begins at the distance 105 m"));
+  /* the edge of the tile, at 50 m and at 250 m */
+  UT_CHECK(makes({{"a", 51.01, 60}, {"b", 240, 248.99}}));
+  UT_CHECK(refuses({{"a", 50.9, 60}}, "corridor.fit: the gap \"a\" begins at the distance 50.9 m, and the edge of the "
+                                      "tile cuts the road up to 50 m on. There has to be at least 1 m of road"));
+  UT_CHECK(refuses({{"a", 240, 249.1}}, "corridor.fit: the gap \"a\" ends at the distance 249.1 m, and the edge of the "
+                                        "tile cuts the road from 250 m on. There has to be at least 1 m of road"));
+  UT_CHECK(refuses({{"a", 10, 20}}, "corridor.fit: the gap \"a\" begins at the distance 10 m, and the edge of the"));
+  UT_CHECK(refuses({{"a", 260, 270}}, "corridor.fit: the gap \"a\" ends at the distance 270 m, and the edge of the"));
+
+  /* A wall needs ground that is lower than the road. The right edge is 16 cm lower than the middle, and the left one
+   * 15 cm. */
+  const auto wall = [](double height, const char *part) {
+    RoadCase c = straight(height);
+    c.lanes[3].crossfall = -0.045;
+    c.fit.gaps = GapsOf{{"dig", 90, 100}};
+    CorridorBench b(c);
+    return part ? b.fails(ErrorCode::OpFailed, part) : b.attempt();
+  };
+  UT_CHECK(wall(10.22, nullptr));
+  UT_CHECK(wall(10.19,
+                "corridor.fit: the gap \"dig\" can't begin at the distance 90 m: the ground there is 0.03 m below the "
+                "lane \"right edge\", 5.5 m to the right of the line. A wall has to go down from the road to the "
+                "ground there, by at least 5 cm below a lane. So the road has to be higher, or the gap longer"));
+  UT_CHECK(wall(9, "the ground there is 1.16 m higher than the lane \"right edge\", 5.5 m to the right of the line"));
+  /* the other end of a gap that is too short for its river */
+  RoadCase low = over_rivers(GapsOf{{"river", 118, 150}});
+  low.heights[1].height = 99;
+  UT_CHECK(CorridorBench(low).fails(ErrorCode::OpFailed, "corridor.fit: the gap \"river\" can't "));
+}
+
 /* ---- What is refused ---- */
 
 void test_refused()
@@ -302,7 +507,7 @@ void test_saved()
   UT_CHECK(refuses([](Corridor &v) { v.begin = -1; }, "its curve begins nowhere"));
   UT_CHECK(refuses([](Corridor &v) { v.borders[2].leave = v.borders[2].enter; }, "a border doesn't cross the tile"));
   UT_CHECK(refuses([](Corridor &v) { std::swap(v.stations[0].at, v.stations[1].at); }, "stations aren't in their"));
-  UT_CHECK(refuses([](Corridor &v) { v.stations[0].after_bend = false; }, "a station has a wrong name"));
+  UT_CHECK(refuses([](Corridor &v) { v.stations[0].kind = road::Station::Kind::Start; }, "a station has a wrong name"));
   UT_CHECK(refuses([](Corridor &v) { v.foot_tolerances[1][0] = 200; }, "a tolerance of a slope"));
   UT_CHECK(refuses([](Corridor &v) { v.cuts[0][1].points[0].z += 1; }, "the cuts at the edge of the tile don't meet"));
   UT_CHECK(refuses([](Corridor &v) { v.cuts[1][0].points[0].x += 0.5; }, "isn't on the grid"));
@@ -315,6 +520,40 @@ void test_saved()
   const ObjectPtr again = form.read(form.bytes(c), why);
   const Size size = {form.fns.bytes(*again), allocated_bytes() - before};
   UT_CHECK(good_size("a corridor", size));
+}
+
+void test_saved_gaps()
+{
+  const SavedForm form(road::kCorridorType, line_table());
+  CorridorBench b(over_rivers());
+  b.run_ok();
+  const Corridor &c = b.corridor();
+  UT_CHECK(form.check(c, 397) > 0);
+  string why;
+  const ObjectPtr again = form.read(form.bytes(c), why);
+  UT_CHECK(again);
+  if (again) {
+    const Corridor &read = static_cast<const Corridor &>(*again);
+    UT_CHECK(is_text(gaps_of(read), gaps_of(c).c_str()) && is_text(stations_of(read), stations_of(c).c_str()));
+    UT_CHECK(view(read.wall_material) == "concrete");
+  }
+  /* The stations 1 and 2 are the gap river, and the last two are the gap brook. */
+  using Kind = road::Station::Kind;
+  const auto refuses = [&](const std::function<void(Corridor &)> &change, const char *part) {
+    Corridor other = c;
+    change(other);
+    return form.refuses(other, part);
+  };
+  const auto name_second = [](Corridor &v, const char *key) { v.stations[5].key = v.stations[6].key = key; };
+  UT_CHECK(refuses([](Corridor &v) { v.stations[1].number = 1; }, "a gap has only one end"));
+  UT_CHECK(refuses([](Corridor &v) { v.stations[2].number = 0; }, "a gap has only one end"));
+  UT_CHECK(refuses([](Corridor &v) { v.stations[2].key = "brook"; }, "a gap has only one end"));
+  UT_CHECK(refuses([](Corridor &v) { v.stations[2].kind = Kind::Bend; }, "a gap has only one end"));
+  UT_CHECK(refuses([](Corridor &v) { v.stations[2].at = v.stations[1].at + 4000; }, "a gap is too short"));
+  UT_CHECK(refuses([&](Corridor &v) { name_second(v, "river"); }, "two gaps have the same key, or one has none"));
+  UT_CHECK(refuses([&](Corridor &v) { name_second(v, ""); }, "two gaps have the same key, or one has none"));
+  UT_CHECK(refuses([](Corridor &v) { std::swap(v.stations[1].at, v.stations[2].at); }, "stations aren't in their"));
+  UT_CHECK(refuses([](Corridor &v) { v.stations[0].kind = Kind(3); }, "a corridor is cut off"));
 }
 
 /* The same road in a group, in a group of that one, and without one. The points of the curve have ids of their own each
@@ -372,8 +611,14 @@ int main(int argc, char **argv)
   test_widths();
   test_curved();
   test_corner();
+  test_level_gaps();
+  test_gaps_in_bends();
+  test_no_gaps();
+  test_gap_rows();
+  test_refused_gaps();
   test_refused();
   test_saved();
+  test_saved_gaps();
   test_groups();
   for (size_t i = 0; i < got.size(); i++) {
     UT_CHECK(is_text(got[i], kHashes[i]));

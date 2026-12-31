@@ -4,8 +4,8 @@
  *   test_road_place           all tests
  *   test_road_place --hashes  prints what kHashes has to be */
 
+#include "support/gap_roads.h"
 #include "support/placed_ids.h"
-#include "support/small_roads.h"
 
 #include "ubertopo/shape/draw/placed_mesh.h"
 
@@ -94,6 +94,75 @@ void test_shapes()
   edge.heights[1].distance = SecondLine(edge.points).length;
   PlacedBench along(with_ground(edge));
   UT_CHECK(good_road(along).removed == 16);
+}
+
+/* ---- Gaps ---- */
+
+void test_level_gaps()
+{
+  PlacedBench b(with_ground(straight_with_gaps()));
+  const PlacedFacts facts = good_road(b);
+  /* the same blocks go as without gaps */
+  UT_CHECK(facts.removed == 24 && facts.blocks == 40 && facts.pieces == 30 && facts.walls == 24);
+  UT_CHECK(is_text(classes_of(b.body()), "24 abutment 10 lane 10 shoulder 10 slope 41 terrain 1 terrain_bottom 4 "
+                                         "terrain_side"));
+  /* the pieces, the walls from the right to the left at one end after the other, and the ground */
+  const Collection &faces = b.faces();
+  UT_CHECK(faces.size() == 55);
+  const auto row = [&](int i) {
+    std::string out;
+    for (const char *name : {"class", "material", "key"}) {
+      out += std::string(faces.find(name)->text(i)) + ", ";
+    }
+    return out + std::to_string(faces.find("number")->whole(i));
+  };
+  UT_CHECK(is_text(row(0), "slope, grass, right, 0"));
+  UT_CHECK(is_text(row(6), "slope, grass, right, 2"));
+  UT_CHECK(is_text(row(29), "slope, grass, left, 6"));
+  UT_CHECK(is_text(row(30), "abutment, concrete, right, 1"));
+  UT_CHECK(is_text(row(31), "abutment, concrete, right edge, 1"));
+  UT_CHECK(is_text(row(35), "abutment, concrete, left, 1"));
+  UT_CHECK(is_text(row(36), "abutment, concrete, right, 2"));
+  UT_CHECK(is_text(row(53), "abutment, concrete, left, 5"));
+  UT_CHECK(is_text(row(54), "terrain, grass, beside, -1"));
+
+  /* All corners of the ground are at its height, 10 m. The walls of slopes have three corners. */
+  const BodyParts parts = parts_for(b.body());
+  int corner = 0, loop = 0, on_ground = 0, of_walls = 0;
+  for (const BodyParts::Face &face : parts.faces) {
+    const std::string_view name = view(parts.classes[int(face.name)]);
+    for (int l = 0; l < int(face.loops); l++, loop++) {
+      for (const int end = corner + int(parts.loop_sizes[loop]); corner < end; corner++) {
+        const auto &at = parts.vertices[int(parts.corners[corner])].at;
+        UT_CHECK(name != terrain::kBlockClass || int64_t(at[2].raw) == 10 * 8192);
+        on_ground += name == terrain::kBlockClass;
+        of_walls += name == road::kWallClass;
+      }
+    }
+  }
+  UT_CHECK(on_ground > 0 && of_walls == 4 * (4 * 4 + 2 * 3));
+}
+
+void test_gaps()
+{
+  /* two rivers in bends, with large blocks and with small ones, and in pieces of 12 m */
+  for (const int64_t block : {5, 2}) {
+    PlacedBench b(with_ground(over_rivers(), block));
+    UT_CHECK(good_road(b).walls == 24);
+  }
+  RoadCase short_pieces = over_rivers();
+  short_pieces.fit.step = 12;
+  PlacedBench b(with_ground(short_pieces));
+  UT_CHECK(good_road(b).pieces > 60);
+  /* one gap, so the ground beside it has no hole, and many of them */
+  PlacedBench one(with_ground(over_rivers(GapsOf{{"river", 118, 150}})));
+  UT_CHECK(good_road(one).walls == 12);
+  GapsOf many;
+  for (int i = 0; i < 20; i++) {
+    many.push_back({"g" + std::to_string(i), 55.0 + 9 * i, 55.0 + 9 * i + (i % 2 ? 0.5 : 8)});
+  }
+  PlacedBench twenty(with_ground(straight_with_gaps(many)));
+  UT_CHECK(good_road(twenty).walls == 240);
 }
 
 /* A piece that is so long and bent that a straight line between its ends goes through blocks that stay. It gets
@@ -261,6 +330,43 @@ void test_ids()
   }
 }
 
+/* The name of a gap is its key, so the faces keep their ids when it moves, and those of other gaps do too. */
+void test_gap_ids()
+{
+  const PlaceCase c = with_ground(over_rivers());
+  PlacedBench b(c);
+  b.run_ok();
+  const PlacedNames before(b);
+  const auto with = [](const GapsOf &gaps) { return [gaps](PlaceCase &other) { other.road.fit.gaps = gaps; }; };
+  const GapOf brook = {"brook", 235, 262}, river = {"river", 118, 150};
+  const PlacedChange changes[] = {
+      {"a gap moved by 1 m", with({{"river", 119, 151}, brook}), {}},
+      {"a gap moved by 6 m", with({{"river", 112, 144}, brook}), {}},
+      {"a longer gap", with({{"river", 118, 156}, brook}), {}},
+      {"the rows in another order", with({brook, river}), {}},
+      {"walls of another material", [](PlaceCase &other) { other.road.fit.wall_material = "brick"; }, {}},
+      {"30 cm higher",
+       [](PlaceCase &other) {
+         for (HeightAt &at : other.road.heights) {
+           at.height += 0.3;
+         }
+       },
+       {}},
+      {"one more gap", with({river, {"new", 190, 200}, brook}), {"gap new "}},
+      {"another key", with({{"stream", 118, 150}, brook}), {"gap river ", "gap stream "}},
+      /* the middle of the second bend was in the gap that goes away */
+      {"one gap less", with({river}), {"gap brook ", "after c "}},
+  };
+  for (const PlacedChange &change : changes) {
+    bool made = false;
+    const std::string wrong = check_change(c, before, change, 0, made);
+    if (!made || !wrong.empty()) {
+      fprintf(stderr, "%s: %s\n", change.name, made ? wrong.c_str() : "refused");
+    }
+    UT_CHECK(made && wrong.empty());
+  }
+}
+
 /* The same road in a group, in a group of that one, and without one. Each has ids of its own, and everything else is
  * the same, also what random numbers are drawn from. */
 void test_groups()
@@ -315,6 +421,12 @@ void test_saved()
   string why;
   const ObjectPtr again = form.read(form.bytes(b.body()), why);
   UT_CHECK(again && b.body().k.geom.live_count() == static_cast<const Body &>(*again).k.geom.live_count());
+
+  /* one with gaps, whose ground beside the road has a hole */
+  PlacedBench gaps(with_ground(over_rivers()));
+  gaps.run_ok();
+  UT_CHECK(form.check(gaps.body(), 4999) >= 0);
+  form.check_rename(gaps.body());
 }
 
 /* ---- What is refused ---- */
@@ -504,10 +616,13 @@ int main(int argc, char **argv)
   }
   test_level();
   test_shapes();
+  test_level_gaps();
+  test_gaps();
   test_bend();
   test_normals();
   test_blocks();
   test_ids();
+  test_gap_ids();
   test_groups();
   test_saved();
   test_refused();

@@ -199,6 +199,37 @@ void test_ids()
   UT_CHECK(kept == level.piece().faces().size());
 }
 
+/* ---- Gaps ---- */
+
+/** A road 1.2 m above level ground with one gap. The drive meets it at the distance 200 m, and is 5 m wide. */
+ApronCase with_gap(double from, double to)
+{
+  ApronCase c = straight_apron(0);
+  c.road_above = 1.2;
+  c.drive_above = 0.9;
+  c.shaped = false;
+  c.gaps = GapsOf{{"ford", from, to}};
+  return c;
+}
+void test_gaps()
+{
+  ApronCase whole = with_gap(0, 0);
+  whole.gaps.reset();
+  ApronBench without(whole);
+  without.run_ok();
+  for (const double from : {150.0, 205.0}) {
+    ApronBench b(with_gap(from, from + 10));
+    b.run_ok(); /* the body of the piece has the full check */
+    UT_CHECK(b.corridor().gaps().size() == 1);
+    UT_CHECK(is_text(counts_text(b.piece().faces(), "class"), counts_text(without.piece().faces(), "class").c_str()));
+  }
+  for (const auto &[from, to] : {std::pair{188.0, 198.0}, {195.0, 205.0}, {199.0, 200.5}, {202.0, 230.0}}) {
+    ApronBench b(with_gap(from, to));
+    UT_CHECK(b.fails(ErrorCode::OpFailed, "corridor.apron: the drive meets the road from 197.5 m to 202.5 m along its "
+                                          "line, but the gap \"ford\" leaves the road out from "));
+  }
+}
+
 /* ---- Errors ---- */
 
 bool refuses(const ApronCase &c, const char *part)
@@ -375,6 +406,7 @@ int main(int argc, char **argv)
   test_lie(whole, false);
   test_without_the_op();
   test_ids();
+  test_gaps();
   test_wrong_lines();
   test_errors();
   const std::string got = test_threads(whole);

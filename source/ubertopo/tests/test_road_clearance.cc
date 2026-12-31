@@ -3,9 +3,9 @@
  *   test_road_clearance --hashes   prints the hashes that every compiler has to give, after a change
  *   test_road_clearance --across   compares the distance with one that is measured straight across the road */
 
+#include "support/gap_roads.h"
 #include "support/random_roads.h"
 #include "support/second_road.h"
-#include "support/small_roads.h"
 
 #include <cstring>
 
@@ -143,6 +143,32 @@ void test_dense()
          "from the second way\n",
          made, deepest, highest, inside, near, most * 1000);
   UT_CHECK(made >= 12 && inside > 180 && near > 300 && deepest > 2 && highest > 2 && most < 0.0006);
+}
+
+/* A gap counts as a part of the road, so things that keep away from the road aren't put into it either. */
+void test_gaps()
+{
+  Random random(26);
+  Places points;
+  for (int i = 0; i < 1500; i++) {
+    points.push_back({220 * random.unit() - 110, 220 * random.unit() - 110});
+  }
+  /* on level ground nothing changes */
+  const std::vector<double> with = ClearanceBench(straight_with_gaps(), points).numbers(),
+                            without = ClearanceBench(straight(13), points).numbers();
+  /* over rivers, against the second way: its feet go through the gaps too */
+  CorridorBench b(over_rivers());
+  b.run_ok();
+  const SecondRoad road(b.corridor());
+  const std::vector<double> got = ClearanceBench(over_rivers(), points).numbers();
+  double most = 0, off = 0;
+  int inside = 0;
+  for (size_t i = 0; i < points.size(); i++) {
+    most = std::max(most, std::fabs(with[i] - without[i]));
+    off = std::max(off, std::fabs(got[i] - road.distance(points[i])));
+    inside += got[i] == 0;
+  }
+  UT_CHECK(most < 0.001 && off < 0.0006 && inside > 100);
 }
 
 /* From one point to the next, the clearance changes by no more than the way between them: also past the ends of the
@@ -327,6 +353,7 @@ int main(int argc, char **argv)
   test_known();
   test_odd();
   test_dense();
+  test_gaps();
   test_no_jumps();
   test_hashes();
   return ut_test_end();
