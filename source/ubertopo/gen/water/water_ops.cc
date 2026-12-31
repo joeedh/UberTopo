@@ -3,6 +3,7 @@
 #include "ubertopo/gen/water/water_ops.h"
 
 #include "ubertopo/proc/nodes/columns/column_call.h"
+#include "ubertopo/shape/body/body.h"
 
 #include <cmath>
 
@@ -47,8 +48,9 @@ bool add_water_ops(OpTable &table, string &why)
 {
   const TypeId coll = table.find_type(kCollType), column = table.find_type(kColumnType);
   const TypeId terrain = table.find_type(terrain::kTerrainType);
-  if (coll == kNoType || column == kNoType || terrain == kNoType) {
-    why = "the ops on water need the types coll, column and terrain in the table first";
+  const TypeId body = table.find_type(shape::kBodyType);
+  if (coll == kNoType || column == kNoType || terrain == kNoType || body == kNoType) {
+    why = "the ops on water need the types coll, column, body and terrain in the table first";
     return false;
   }
   TypeDef type;
@@ -65,6 +67,12 @@ bool add_water_ops(OpTable &table, string &why)
   Value farthest;
   farthest.type = kFloat;
   farthest.f[0] = 50;
+  Value steps;
+  steps.type = kInt;
+  steps.i = kFine;
+  Value material;
+  material.type = kString;
+  material.s = "water";
   OpDef lake;
   lake.name = "water.lake";
   lake.inputs = {in("terrain", terrain), InputDef{"before", water, true, Value()}, in("places", coll),
@@ -80,7 +88,15 @@ bool add_water_ops(OpTable &table, string &why)
   at.outputs = {OutputDef{"depth", column}, OutputDef{"distance", column}, OutputDef{"surface", column}};
   at.fn = water_at;
   at.tier = OpTier::Exact;
-  return table.add_op(std::move(lake), why) >= 0 && table.add_op(std::move(at), why) >= 0;
+  OpDef made;
+  made.name = "water.body";
+  made.inputs = {in("terrain", terrain), in("water", water), InputDef{"steps", kInt, false, steps},
+                 InputDef{"material", kString, false, material}};
+  made.outputs = {OutputDef{"body", body}};
+  made.fn = water_body;
+  made.tier = OpTier::Exact;
+  return table.add_op(std::move(lake), why) >= 0 && table.add_op(std::move(at), why) >= 0 &&
+         table.add_op(std::move(made), why) >= 0;
 }
 
 } // namespace ubertopo::water

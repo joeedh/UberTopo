@@ -225,7 +225,7 @@ static bool check_gaps(OpCall &call, const Filling &filling, const Terrain &terr
   append_near(message, filling, close.node);
   append(message, ". Lakes with different levels need about ");
   append_metres(message, kLeastGap * gap);
-  append(message, " of land between them, 5 quarters of the distance between two samples");
+  append(message, " of land between them, 7 quarters of the distance between two samples");
   call.fail(std::move(message));
   return false;
 }

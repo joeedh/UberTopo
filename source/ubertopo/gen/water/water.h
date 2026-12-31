@@ -1,7 +1,7 @@
 #pragma once
 
 /* The value type `water`: the lakes on one tile of ground (docs/plans/2026-12-30-water.md; what is built:
- * docs/plans/2026-12-30-water/stage-1-lakes.md). It is a run part: no coredcc (DEC-027).
+ * docs/plans/2026-12-30-water/stage-1-lakes.md and stage-2-body.md). It is a run part: no coredcc (DEC-027).
  *
  * A water has the samples of its terrain, each with the height of the water's surface, and a grid that is kFine times
  * as fine. Each node of the fine grid is dry or belongs to one lake. A node is wet if the smooth surface of the ground
@@ -27,8 +27,9 @@ inline constexpr int64_t kMostSamples = int64_t(1) << 21;
 /** The largest number of lakes in one water. */
 inline constexpr int kMostSources = 65000;
 /** Lakes with different levels need this many gaps of the fine grid between their nearest wet nodes, along x or along y.
- * Each lake's body will have its wet cells and a ring of cells round them, and two bodies may not share a corner. */
-inline constexpr int kLeastGap = 5;
+ * The cells of a lake's body reach 2 gaps beyond its wet nodes, and at a corner that is filled up 3 (body_cells.h). With 7
+ * there is a free node between two bodies in every arrangement, if water.body has steps = 4. */
+inline constexpr int kLeastGap = 7;
 
 /** What the water comes from. Rivers will be another kind. */
 enum class WaterKind : uint8_t { Lake = 0 };

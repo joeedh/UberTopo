@@ -151,8 +151,9 @@ add_library(ubertopo_road STATIC gen/road/clearance.cc gen/road/lanes.cc gen/roa
             gen/road/place/ground.cc gen/road/place/place_corridor.cc gen/road/place/place_ops.cc
             gen/road/place/placed_body.cc gen/road/place/road_net.cc)
 target_link_libraries(ubertopo_road PUBLIC ubertopo_terrain ubertopo_shape ubertopo_curves ubertopo_proc)
-add_library(ubertopo_water STATIC gen/water/at_op.cc gen/water/fill.cc gen/water/fine_grid.cc gen/water/lake_op.cc
-            gen/water/shore.cc gen/water/water.cc gen/water/water_ops.cc)
+add_library(ubertopo_water STATIC gen/water/at_op.cc gen/water/body_cells.cc gen/water/body_op.cc gen/water/fill.cc
+            gen/water/fine_grid.cc gen/water/lake_op.cc gen/water/shore.cc gen/water/water.cc gen/water/water_body.cc
+            gen/water/water_ops.cc)
 target_link_libraries(ubertopo_water PUBLIC ubertopo_terrain ubertopo_shape ubertopo_curves ubertopo_proc)
 add_library(ubertopo_generators STATIC gen/all_ops.cc)
 target_link_libraries(ubertopo_generators PUBLIC ubertopo_shape ubertopo_terrain ubertopo_road ubertopo_water)
