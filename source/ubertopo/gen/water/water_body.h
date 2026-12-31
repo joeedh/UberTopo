@@ -1,10 +1,12 @@
 #pragma once
 
-/* The body of the water on a tile: what water.body makes (docs/plans/2026-12-30-water/stage-2-body.md).
+/* The body of the water on a tile: what water.body makes (docs/plans/2026-12-30-water/stage-2-body.md and
+ * stage-3-rivers.md).
  *
  * - Its cells are those of BodyCells. Seen from above, the outline of the body follows the lines of their grid.
- * - The surface and the bed are cut into the blocks of terrain.body. The surface is flat, and the bed is a smooth
- *   surface through heights at the nodes of the grid.
+ * - The surface and the bed are cut into the blocks of terrain.body. The bed is a smooth surface through heights at the
+ *   nodes of the grid. The surface of a lake is flat. That of a river, and of a lake that it flows into, is a smooth
+ *   surface through the heights of the water at the same nodes.
  * - Upright sides join them, one for each straight piece of the outline between two corners of faces.
  * - Every piece of water is a solid space. */
 
@@ -23,15 +25,15 @@ inline constexpr const char *kSideClass = "water_side";
 class WaterIds {
 public:
   virtual ~WaterIds() = default;
-  /** The face on top of a part of a lake, and the one below it. */
-  virtual ident::PersistentId surface(ident::PersistentId lake, const BodyCells::Part &part) = 0;
-  virtual ident::PersistentId bed(ident::PersistentId lake, const BodyCells::Part &part) = 0;
+  /** The face on top of a part of a lake or a river, and the one below it. */
+  virtual ident::PersistentId surface(ident::PersistentId source, const BodyCells::Part &part) = 0;
+  virtual ident::PersistentId bed(ident::PersistentId source, const BodyCells::Part &part) = 0;
   /** The side that begins at a node and goes to the east or to the north. */
   virtual ident::PersistentId side(int row, int column, bool north) = 0;
   /** The corners at a node, on the surface and on the bed. */
   virtual ident::PersistentId corner(int row, int column) = 0;
   virtual ident::PersistentId low_corner(int row, int column) = 0;
-  virtual ident::PersistentId space(ident::PersistentId lake, int number) = 0;
+  virtual ident::PersistentId space(ident::PersistentId source, int number) = 0;
 };
 
 /** The edges and corners of a body, as nodes of the grid of its cells. */

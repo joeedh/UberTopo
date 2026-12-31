@@ -16,7 +16,7 @@ bool BodyCells::join(int a, int b, int &out) const
     return true;
   }
   out = rank_[a] <= rank_[b] ? a : b;
-  return levels_[a] == levels_[b];
+  return water_[a] == water_[b];
 }
 
 bool BodyCells::find_wet(const Water &water, CellConflict &conflict)
@@ -140,7 +140,7 @@ bool BodyCells::find_close(CellConflict &conflict) const
              c++)
         {
           const int other = source_[r * columns_ + c];
-          if (other != 0 && levels_[other] != levels_[source]) {
+          if (other != 0 && water_[other] != water_[source]) {
             conflict = {source, other, row, column};
             return true;
           }
@@ -158,24 +158,25 @@ bool BodyCells::make(const Water &water, int steps, CellConflict &conflict)
   columns_ = (water.columns() - 1) * steps;
   margin_ = water.margin() * steps;
   const auto &sources = water.sources();
+  joined_ = joined_waters(sources, water.marks(), water.fine_columns());
   Vector<int> order;
   for (int i = 0; i < int(sources.size()); i++) {
     order.append(i + 1);
-    several_levels_ = several_levels_ || sources[i].level != sources[0].level;
+    several_waters_ = several_waters_ || joined_.water[i] != joined_.water[0];
   }
   std::sort(order.begin(), order.end(), [&](int a, int b) { return sources[a - 1].id < sources[b - 1].id; });
   rank_.resize(sources.size() + 1);
-  levels_.resize(sources.size() + 1);
+  water_.resize(sources.size() + 1);
   rank_[0] = 0;
-  levels_[0] = 0;
+  water_[0] = -1;
   for (int i = 0; i < int(order.size()); i++) {
     rank_[order[i]] = i;
-    levels_[i + 1] = sources[i].level;
+    water_[i + 1] = joined_.water[i];
   }
   source_.resize(size_t(rows_) * size_t(columns_));
   wet_.resize(source_.size());
   if (!find_wet(water, conflict) || !add_ring(conflict) || !fill_corners(conflict) ||
-      (several_levels_ && find_close(conflict)))
+      (several_waters_ && find_close(conflict)))
   {
     return false;
   }
@@ -307,11 +308,16 @@ void BodyCells::find_parts()
  * falls by no more than one half from a node to the next, in all eight directions: that leaves 1/4.
  *
  * As a height v = L - e that means v(n) <= (L + v(m)) / 2 for neighbours. The loop lowers v until it is true. Sweeping
- * forth and back finds the end after one round, or a few where nodes of two lakes meet. */
-static void smooth_rim(Vector<double> &v, const Vector<double> &level, int rows, int columns)
+ * forth and back finds the end after one round, or a few where nodes of two lakes meet.
+ *
+ * With a river, the level is the height t(n) of the water at each node, and the body's surface goes through the same
+ * nodes as the bed, with the same weights. So the depth of the bed below that surface less kBedBelow is the sum of
+ * w(n) e(n) with e = t - v, and nothing above needs L to be the same at all nodes: e is at least 0 at all of them, and
+ * falls by no more than one half from a node to the next. As heights: v(n) <= t(n) - (t(m) - v(m)) / 2. */
+static void smooth_rim(Vector<double> &v, const Vector<double> &level, int rows, int columns, bool has_rivers)
 {
   const auto lower = [&](int at, int from) {
-    const double most = (level[at] + v[from]) / 2;
+    const double most = has_rivers ? level[at] - (level[from] - v[from]) / 2 : (level[at] + v[from]) / 2;
     if (most < v[at]) {
       v[at] = most;
       return true;
@@ -349,7 +355,7 @@ static void smooth_rim(Vector<double> &v, const Vector<double> &level, int rows,
 }
 
 const char *make_bed(const terrain::Terrain &terrain, const Water &water, const BodyCells &cells,
-                     curves::Heightfield &out)
+                     curves::Heightfield &bed, curves::Heightfield &surface)
 {
   const int all_columns = cells.node_columns(), all_rows = cells.rows() + 1, every = kFine / cells.steps();
   /* the nodes that the surface in a cell needs: its corners, and one more all around */
@@ -362,29 +368,37 @@ const char *make_bed(const terrain::Terrain &terrain, const Water &water, const 
     east = std::max(east, std::min(column + 2, all_columns - 1));
   }
   const int rows = north - south + 1, columns = east - west + 1;
-  Vector<double> v, level;
-  v.reserve_exact(size_t(rows) * size_t(columns));
-  {
-    const Vector<double> ground = FineGround(terrain.field()).heights();
+  const auto nodes_of = [&](const curves::Heightfield &field) {
+    Vector<double> out;
+    out.reserve_exact(size_t(rows) * size_t(columns));
+    const Vector<double> all = FineGround(field).heights();
     for (int row = south; row <= north; row++) {
-      const double *z = ground.data() + size_t(row * every) * size_t(water.fine_columns());
+      const double *z = all.data() + size_t(row * every) * size_t(water.fine_columns());
       for (int column = west; column <= east; column++) {
-        v.append(z[column * every]);
+        out.append(z[column * every]);
       }
     }
+    return out;
+  };
+  Vector<double> v = nodes_of(terrain.field()), falling, level;
+  if (cells.has_rivers()) {
+    falling = nodes_of(water.surface());
   }
   /* Of the nodes that two lakes need, none is at a corner of their cells. The higher level counts there: these nodes
-   * have weights below 0, so what is too high only makes the bed deeper. */
+   * have weights below 0, so what is too high only makes the bed deeper. With a river it is the lower one, so that e
+   * can't be below 0 for either. */
   level.resize(v.size());
   std::fill(level.begin(), level.end(), HUGE_VAL);
   for (const BodyCells::Part &part : cells.parts()) {
     const double own = water.sources()[part.source - 1].level * terrain::kSteps;
+    const bool is_level = cells.is_level(part);
     for (int i = part.first; i < part.first + part.count; i++) {
       const int row = cells.cells()[i] / cells.columns() - south, column = cells.cells()[i] % cells.columns() - west;
       for (int r = std::max(row - 1, 0); r <= std::min(row + 2, rows - 1); r++) {
         for (int c = std::max(column - 1, 0); c <= std::min(column + 2, columns - 1); c++) {
           double &there = level[r * columns + c];
-          there = there == HUGE_VAL ? own : std::max(there, own);
+          const double here = is_level ? own : falling[r * columns + c];
+          there = there == HUGE_VAL ? here : cells.has_rivers() ? std::min(there, here) : std::max(there, here);
         }
       }
     }
@@ -392,14 +406,18 @@ const char *make_bed(const terrain::Terrain &terrain, const Water &water, const 
   for (int i = 0; i < int(v.size()); i++) {
     v[i] = level[i] < v[i] ? level[i] : v[i];
   }
-  smooth_rim(v, level, rows, columns);
+  smooth_rim(v, level, rows, columns, cells.has_rivers());
   for (double &z : v) {
     z -= kBedBelow;
   }
   const curves::Heightfield &f = terrain.field();
-  const double gap = f.h / cells.steps();
-  return curves::Heightfield::make(f.x0 + west * gap, f.y0 + south * gap, gap, uint32_t(columns), uint32_t(rows),
-                                   std::move(v), out);
+  const double gap = f.h / cells.steps(), x0 = f.x0 + west * gap, y0 = f.y0 + south * gap;
+  const char *error = nullptr;
+  if (cells.has_rivers()) {
+    error = curves::Heightfield::make(x0, y0, gap, uint32_t(columns), uint32_t(rows), std::move(falling), surface);
+  }
+  return error ? error :
+                 curves::Heightfield::make(x0, y0, gap, uint32_t(columns), uint32_t(rows), std::move(v), bed);
 }
 
 } // namespace ubertopo::water

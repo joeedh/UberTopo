@@ -21,13 +21,13 @@ namespace {
 class NodeIds final : public WaterIds {
 public:
   explicit NodeIds(OpCall &call) : call_(call) {}
-  PersistentId surface(PersistentId lake, const BodyCells::Part &part) override
+  PersistentId surface(PersistentId source, const BodyCells::Part &part) override
   {
-    return call_.make_id("surface", lake, part.block_row, part.block_column, part.number);
+    return call_.make_id("surface", source, part.block_row, part.block_column, part.number);
   }
-  PersistentId bed(PersistentId lake, const BodyCells::Part &part) override
+  PersistentId bed(PersistentId source, const BodyCells::Part &part) override
   {
-    return call_.make_id("bed", lake, part.block_row, part.block_column, part.number);
+    return call_.make_id("bed", source, part.block_row, part.block_column, part.number);
   }
   PersistentId side(int row, int column, bool north) override
   {
@@ -41,9 +41,9 @@ public:
   {
     return call_.make_id("low_corner", row, column);
   }
-  PersistentId space(PersistentId lake, int number) override
+  PersistentId space(PersistentId source, int number) override
   {
-    return call_.make_id("water", lake, number);
+    return call_.make_id("water", source, number);
   }
 
 private:
@@ -71,7 +71,9 @@ static void fail_close(OpCall &call, const Terrain &terrain, const Water &water,
   append_source(message, water, swap ? conflict.b : conflict.a);
   append(message, " and ");
   append_source(message, water, swap ? conflict.a : conflict.b);
-  append(message, " have different levels and are too close together");
+  const auto is_river = [&](int source) { return water.sources()[source - 1].kind == WaterKind::River; };
+  append(message, is_river(conflict.a) || is_river(conflict.b) ? " are two waters, and are too close together" :
+                                                                 " have different levels and are too close together");
   append_near(message, (conflict.column + 0.5 - (water.columns() - 1) * steps / 2.0) * gap,
               (conflict.row + 0.5 - (water.rows() - 1) * steps / 2.0) * gap);
   append(message, " for steps = ");

@@ -88,15 +88,23 @@ public:
     curves::register_pools(out_.geometry);
     out_.skeleton_tolerance = kSkeletonTolerance;
     out_.edge_tolerance = kEdgeTolerance;
-    if (const char *error = make_bed(terrain_, water_, cells_, bed_)) {
+    if (const char *error = make_bed(terrain_, water_, cells_, bed_, falling_)) {
       why = error;
       return false;
     }
-    surface_ = curves::store_interner(out_.geometry)(curves::heightfield_kind(), bed_);
+    const auto intern = curves::store_interner(out_.geometry);
+    bed_ref_ = intern(curves::heightfield_kind(), bed_);
+    /* without a part that isn't level, nothing would use it */
+    for (const BodyCells::Part &part : cells_.parts()) {
+      if (!cells_.is_level(part)) {
+        falling_ref_ = intern(curves::heightfield_kind(), falling_);
+        break;
+      }
+    }
     out_.classes = Vector<string, 1>{kSurfaceClass, kBedClass, kSideClass};
     out_.materials.append(material);
     for (const BodyCells::Piece &piece : cells_.pieces()) {
-      out_.inside.append({ids_.space(lake_id(piece.source), piece.number), topo::Occupancy::Solid});
+      out_.inside.append({ids_.space(source_id(piece.source), piece.number), topo::Occupancy::Solid});
     }
     if (!add_corners(why) || !add_edges(why)) {
       return false;
@@ -107,14 +115,15 @@ public:
   }
 
 private:
-  ident::PersistentId lake_id(int source) const
+  ident::PersistentId source_id(int source) const
   {
     return water_.sources()[source - 1].id;
   }
-  /* The height of the water in a part. That of a lake is its level everywhere. */
-  double top(const BodyCells::Part &part) const
+  /* The height of the water at a place in a part. That of a lake without a river is its level everywhere. */
+  double top(const BodyCells::Part &part, double x, double y) const
   {
-    return water_.sources()[part.source - 1].level * kSteps;
+    return cells_.is_level(part) ? water_.sources()[part.source - 1].level * kSteps :
+                                   curves::HeightfieldView(&falling_).height(x, y);
   }
   /* A line of the grid, in whole steps. The two at the edge of the tile are where the sides of terrain.body are. */
   double place(int line, double origin, int count) const
@@ -141,7 +150,7 @@ private:
       for (int c = 0; c < 4; c++) {
         part = std::max(part, cells_.part(row - c / 2, column - c % 2));
       }
-      const double heights[2] = {top(cells_.parts()[part]), bed.height(x, y)};
+      const double heights[2] = {top(cells_.parts()[part], x, y), bed.height(x, y)};
       for (int low = 0; low < 2; low++) {
         geom::Point<geom::Lattice> p;
         if (!topo::round_point<geom::Lattice>(litestl::math::double3(x, y, heights[low]), p)) {
@@ -155,25 +164,35 @@ private:
     return true;
   }
 
-  /* The edges of the bed. Those of the surface are straight, so there is nothing to say about them. */
+  /* The edges of the bed, and those of the surface where it falls. The ones of a level surface are straight, so there
+   * is nothing to say about them. Both parts beside a line are of one piece, so the surface falls in both or in none. */
   bool add_edges(string &why)
   {
-    const auto intern = curves::store_interner(out_.geometry);
     for (const WaterLines::Line &line : lines_.lines) {
-      BodyParts::Edge edge;
-      edge.from = vertex(line.from, true);
-      edge.to = vertex(line.to, true);
-      const auto a = geom::to_double3<geom::Lattice>(out_.vertices[edge.from].at);
-      const auto b = geom::to_double3<geom::Lattice>(out_.vertices[edge.to].at);
-      curves::Drape3 curve;
-      if (const char *error = curves::Drape3::make(out_.geometry, surface_, a[0], a[1], b[0], b[1], curve)) {
-        why = error;
+      if (!add_edge(line, true, bed_ref_, why) ||
+          (!cells_.is_level(cells_.parts()[std::max(line.left, line.right)]) &&
+           !add_edge(line, false, falling_ref_, why)))
+      {
         return false;
       }
-      edge.curve = intern(curves::drape3_kind(), curve);
-      edge.t1 = 1;
-      out_.edges.append(edge);
     }
+    return true;
+  }
+  bool add_edge(const WaterLines::Line &line, bool low, const PoolRef &surface, string &why)
+  {
+    BodyParts::Edge edge;
+    edge.from = vertex(line.from, low);
+    edge.to = vertex(line.to, low);
+    const auto a = geom::to_double3<geom::Lattice>(out_.vertices[edge.from].at);
+    const auto b = geom::to_double3<geom::Lattice>(out_.vertices[edge.to].at);
+    curves::Drape3 curve;
+    if (const char *error = curves::Drape3::make(out_.geometry, surface, a[0], a[1], b[0], b[1], curve)) {
+      why = error;
+      return false;
+    }
+    edge.curve = curves::store_interner(out_.geometry)(curves::drape3_kind(), curve);
+    edge.t1 = 1;
+    out_.edges.append(edge);
     return true;
   }
 
@@ -183,7 +202,7 @@ private:
   }
 
   void add_face(ident::PersistentId id, int piece, int loops, uint32_t name, ident::PersistentId draw_key,
-                PoolRef surface)
+                PoolRef surface, bool reversed = false)
   {
     BodyParts::Face face;
     face.id = id;
@@ -192,8 +211,7 @@ private:
     face.name = name;
     face.draw_key = draw_key;
     face.surface = surface;
-    /* the bed is seen from below */
-    face.reversed = !surface.none();
+    face.reversed = reversed;
     out_.faces.append(face);
   }
 
@@ -246,15 +264,17 @@ private:
       const auto draw_key = [&](const char *what) {
         return ident::derive(ident::tag::ProcDraw, what, part.block_row, part.block_column, part.number_in_block);
       };
-      const ident::PersistentId lake = lake_id(part.source);
-      add_face(ids_.surface(lake, part), part.piece, int(sizes.size()), 0, draw_key(kSurfaceClass), PoolRef());
+      const ident::PersistentId source = source_id(part.source);
+      add_face(ids_.surface(source, part), part.piece, int(sizes.size()), 0, draw_key(kSurfaceClass),
+               cells_.is_level(part) ? PoolRef() : falling_ref_);
       for (const uint32_t size : sizes) {
         out_.loop_sizes.append(size);
       }
       for (const uint32_t corner : corners) {
         out_.corners.append(2 * corner);
       }
-      add_face(ids_.bed(lake, part), part.piece, int(sizes.size()), 1, draw_key(kBedClass), surface_);
+      /* the bed is seen from below */
+      add_face(ids_.bed(source, part), part.piece, int(sizes.size()), 1, draw_key(kBedClass), bed_ref_, true);
       int first = 0;
       for (const uint32_t size : sizes) {
         out_.loop_sizes.append(size);
@@ -295,8 +315,9 @@ private:
   const WaterLines &lines_;
   WaterIds &ids_;
   BodyParts &out_;
-  curves::Heightfield bed_;
-  PoolRef surface_;
+  /* the bed, and the surface of the water where it falls */
+  curves::Heightfield bed_, falling_;
+  PoolRef bed_ref_, falling_ref_;
 };
 
 } // namespace
