@@ -3,9 +3,13 @@
  * is from its wall then, and how many degrees it is turned out of it.
  *
  *   test_shape_place_walls              all tests, with 60 buildings of each kind
- *   test_shape_place_walls --measure N  prints the largest and mean values for N buildings of each kind */
+ *   test_shape_place_walls --measure N  prints the largest and mean values for N buildings of each kind
+ *
+ * Also a house whose blank walls are divided into flush panels, which bring parts nearer to them
+ * (docs/design/procedural-buildings.md, "Parts on twisted walls"). */
 
 #include "support/shape_followers.h"
+#include "support/shape_roofs.h"
 
 #include <cstring>
 
@@ -276,15 +280,124 @@ void test_balconies()
   }
 }
 
+/* One size of openings, and their class. */
+struct Grid {
+  double spacing, margin, width, height, sill, depth;
+  const char *name;
+};
+constexpr Grid kWindows = {2.5, 0.5, 1.2, 1.4, 0.9, 0.15, "window"};
+/* as the guide has them, for storeys of 3 m */
+constexpr Grid kPanels = {3, 0, 1.5, 2.9, 0.05, 0, "wall"};
+
+/* Cuts them into the walls that start at a corner of the outline, in all storeys. */
+std::string cut_side(DefMaker &d, const std::string &shape, const char *corner, const Grid &g)
+{
+  const std::string walls = add_filter(d, d.add("shape.faces", {{"shape", shape}}), "class", "wall");
+  std::string rows = d.add("layout.grid", {{"walls", add_filter(d, walls, "corner", corner)},
+                                           {"spacing", number(g.spacing)},
+                                           {"margin", number(g.margin)},
+                                           {"width", number(g.width)},
+                                           {"height", number(g.height)},
+                                           {"sill", number(g.sill)}});
+  rows = set_column(d, rows, "class", d.add("column.text", {{"rows", rows}, {"text", text_value(g.name)}}));
+  return d.add("face.openings", {{"shape", shape}, {"openings", rows}, {"depth", number(g.depth)}});
+}
+
+/* How many faces of a class the shape had before it was cut into bands: their pieces have the same draw key. */
+int count_whole(const Shape &s, std::string_view name)
+{
+  std::set<Hash128> keys;
+  for (int face = 0; face < s.faces().size(); face++) {
+    if (s.face_class(face) == name) {
+      keys.insert((*s.faces().draw_keys())[face]);
+    }
+  }
+  return int(keys.size());
+}
+
+/* How far a part is from the walls, along its own x direction. */
+double gap_to_walls(const Shape &s, const Frame &part)
+{
+  const Vec p = {part.at[0], part.at[1], part.at[2]}, out = column_of(part, 0);
+  double gap = 1e9;
+  for (int face = 0; face < s.faces().size(); face++) {
+    const int loop = s.loops()->first_loop(face);
+    const int *corners = s.loops()->points(loop);
+    for (int i = 1; s.face_class(face) == "wall" && i + 1 < s.loops()->size(loop); i++) {
+      const Vec a = place_of(s, corners[0]), b = place_of(s, corners[i]), c = place_of(s, corners[i + 1]);
+      const Vec normal = unit(cross(b - a, c - a));
+      if (dot(normal, out) < 0.5) {
+        continue;
+      }
+      const double ahead = dot(a - p, normal) / dot(out, normal);
+      if (distance_to_triangle(along(p, out, ahead), a, b, c, normal) < 0.0005) {
+        gap = std::min(gap, std::fabs(ahead));
+      }
+    }
+  }
+  return gap;
+}
+
+/* The greatest gap at the blank walls, 8 m wide, of a house with two gables above them and windows in the other two
+ * walls. It has 2 storeys and turns by 10 degrees in each. */
+double gap_at_blank_walls(bool panels)
+{
+  const Make house = [=](DefMaker &d) {
+    std::string shape = add_building(d, {plan(12, 8), equal_storeys(2, 3)});
+    for (const char *corner : {"a", "c"}) {
+      shape = cut_side(d, shape, corner, kWindows);
+    }
+    for (const char *corner : {"b", "d"}) {
+      shape = panels ? cut_side(d, shape, corner, kPanels) : shape;
+    }
+    return add_roof(d, shape, kGable, 0.75);
+  };
+  const Deform t = {20, 6, 2};
+  DeformBench b("shape.twist", house, t, true); /* with the full check */
+  b.run_ok();
+  UT_CHECK(count_whole(b.made(), "gable") == 2);
+  UT_CHECK(count_whole(b.made(), "window") == 16);
+
+  std::vector<Station> stations;
+  for (const double side : {-1.0, 1.0}) {
+    for (int across = 0; across <= 40; across++) {
+      for (int up = 1; up < 40; up++) {
+        const Vec at = {6 * side, 3.96 * (across / 20.0 - 1), 6 * up / 40.0};
+        stations.push_back({int64_t(stations.size() + 1), {at[0], at[1], at[2]}, {side, 0, 0}});
+      }
+    }
+  }
+  FollowBench parts(false, stations, t);
+  parts.run_ok();
+  const Placements moved = parts.placements(1);
+  double most = 0;
+  for (int row = 0; row < moved.size(); row++) {
+    most = std::max(most, gap_to_walls(b.made(), moved.frame(row)));
+  }
+  return most;
+}
+
+void test_panels(bool print)
+{
+  const double plain = gap_at_blank_walls(false), panels = gap_at_blank_walls(true);
+  if (print) {
+    printf("blank walls of 8 m: %.4f m at most, %.4f with flush panels\n", plain, panels);
+  }
+  UT_CHECK(panels < 0.12);
+  UT_CHECK(plain > 0.3); /* so the panels are what helps */
+}
+
 } // namespace
 
 int main(int argc, char **argv)
 {
   if (argc == 3 && !strcmp(argv[1], "--measure")) {
     test_walls(atoi(argv[2]), true);
+    test_panels(true);
     return ut_test_end();
   }
   test_walls(60, false);
   test_balconies();
+  test_panels(false);
   return ut_test_end();
 }
