@@ -11,7 +11,7 @@ op column.math 1
 op column.text 1
 op connector.add 1
 op corner.add 1
-op corridor.fit 1
+op corridor.fit 2
 op corridor.place 1
 op curve.alignment 1
 op curve.polyline 1
@@ -1008,6 +1008,8 @@ def d10 root
     limit = value
     step = value
     material = value
+    gaps = none
+    wall_material = value
   node 42 corridor.place
     ground = 17 body
     corridor = 41 corridor

@@ -1,2 +1,4 @@
 # The lines that all_ops.txt had and has no more. `test_shape_all_ops --write` adds a block for each change of
 # all_ops.txt, after an empty line. Never change or remove one: saved documents have nodes of these versions.
+
+op corridor.fit 1 exact in terrain:terrain in curve:curve in lanes:lanes in cut:float=1.5 in fill:float=2 in verge:float=1 in limit:float=40 in step:float=50 in material:string="grass" out corridor:corridor out deepest_cut:float out highest_fill:float

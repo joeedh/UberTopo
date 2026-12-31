@@ -9,6 +9,12 @@
 
 namespace ubertopo::road {
 
+/** A stretch that the road leaves out. In metres along the curve, from its first point. */
+struct GapRow {
+  string key;
+  double from = 0, to = 0;
+};
+
 /** Lengths in metres. */
 struct FitSettings {
   /** Metres to the side for each metre down (cut) or up (fill). 0 to 100. */
@@ -20,11 +26,15 @@ struct FitSettings {
   /** The largest length of a face, 5 to 10000. */
   double step = 50;
   string material;
+  /** In the order of their beginnings. Each key is there once, and isn't empty. */
+  Vector<GapRow> gaps;
+  /** Of the walls at the ends of the gaps. */
+  string wall_material;
 };
 
 /** Why a road can't be made. */
 struct FitFault {
-  enum class About { Curve, Lanes, Terrain } about = About::Curve;
+  enum class About { Curve, Lanes, Terrain, Gaps } about = About::Curve;
   string text;
 };
 

@@ -1,5 +1,5 @@
 ubertopo-run 1
-graph 4d69cd6ae19a948bf71e44929b78b100
+graph 9cbf9da4d408c00c40a669281dab7bab
 value d1/1.deviation 0.02
 value d1/1.angle 5
 list d1/2.corners section_corner 8 key x y class
@@ -84,6 +84,7 @@ value d2/8.verge 1
 value d2/8.limit 40
 value d2/8.step 50
 value d2/8.material "grass"
+value d2/8.wall_material "concrete"
 value d2/9.block 10
 value d2/9.material "grass"
 value d2/9.depth 20

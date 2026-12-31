@@ -4,7 +4,9 @@
  * docs/plans/2026-12-25-terrain-and-road/ops.md, "corridor.place").
  *
  * - The blocks near the road go, and the pieces of lanes and slopes take their place. One face of ground on each side
- *   closes the gap between the foot of the slope and the blocks that stay.
+ *   closes the opening between the foot of the slope and the blocks that stay.
+ * - In a gap of the road nothing takes their place. A wall stands at each of its ends, and the ground beside the road
+ *   is one face that goes through all gaps.
  * - All of it is one solid body. Its four sides are made again, as the road changes their upper edges. */
 
 #include "ubertopo/gen/road/place/ground.h"
@@ -13,6 +15,10 @@ namespace ubertopo::road {
 
 /** The class of the pieces of slopes. */
 inline constexpr const char *kSlopeClass = "slope";
+/** The class of the walls at the ends of a gap. */
+inline constexpr const char *kWallClass = "abutment";
+/** The key of the ground beside a road with gaps. Without gaps there are two faces, with the names of the sides. */
+inline constexpr const char *kBesideKey = "beside";
 /** The road has to stay so far above the bottom of the ground, in metres. */
 inline constexpr double kLeastDepth = 1;
 
@@ -34,11 +40,11 @@ public:
 
 /** A face that corridor.place makes, for a table and for messages. */
 struct PlacedFace {
-  enum class Kind : uint8_t { Lane, Slope, Ground };
+  enum class Kind : uint8_t { Lane, Slope, Wall, Ground };
   Kind kind = Kind::Lane;
   ident::PersistentId id, draw_key;
   string face_class, material, key;
-  /** The place of the station where it begins, counted along the road. -1 for ground. */
+  /** The place of the station where it begins, counted along the road. A wall stands at that station. -1 for ground. */
   int number = -1;
   /** Where it begins, in metres from the curve's first point. */
   double distance = 0;
@@ -46,7 +52,8 @@ struct PlacedFace {
 
 struct PlacedRoad {
   shape::BodyParts parts;
-  /** Along the road, each piece from the right to the left. Then the ground on the right side and on the left one. */
+  /** Along the road, each piece from the right to the left. Then the walls in the same order. Then the ground on the
+   * right side and on the left one, or that beside a road with gaps. */
   Vector<PlacedFace> faces;
   /** Where the first of them is in `parts.faces`, behind the blocks that stay. Behind them are the sides and the
    * bottom. */

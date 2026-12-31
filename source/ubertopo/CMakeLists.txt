@@ -144,15 +144,18 @@ add_library(ubertopo_terrain STATIC gen/terrain/terrain.cc gen/terrain/ground_bo
             gen/terrain/basin.cc gen/terrain/descend.cc gen/terrain/drape.cc gen/terrain/level.cc gen/terrain/level_ops.cc gen/terrain/level_places.cc
             gen/terrain/terrain_ops.cc)
 target_link_libraries(ubertopo_terrain PUBLIC ubertopo_shape ubertopo_curves ubertopo_proc)
-add_library(ubertopo_road STATIC gen/road/clearance.cc gen/road/lanes.cc gen/road/corridor.cc gen/road/fit_corridor.cc
+add_library(ubertopo_road STATIC gen/road/clearance.cc gen/road/lanes.cc gen/road/corridor.cc
+            gen/road/cross_section.cc gen/road/fit_corridor.cc gen/road/gap_rows.cc
             gen/road/keep_clear.cc gen/road/road_ops.cc
-            gen/road/fit/crossings.cc gen/road/fit/cuts.cc gen/road/fit/foot.cc gen/road/fit/lane_lines.cc
+            gen/road/fit/abutments.cc gen/road/fit/crossings.cc gen/road/fit/cuts.cc gen/road/fit/foot.cc
+            gen/road/fit/lane_lines.cc
             gen/road/fit/near_itself.cc gen/road/fit/slope_fit.cc gen/road/fit/stations.cc
             gen/road/mouth/apron_surface.cc gen/road/mouth/corridor_apron.cc gen/road/mouth/find_mouth.cc
             gen/road/mouth/lane_change.cc gen/road/mouth/level_mouth.cc gen/road/mouth/mouth.cc
             gen/road/mouth/road_mouth.cc
-            gen/road/place/ground.cc gen/road/place/place_corridor.cc gen/road/place/place_ops.cc
-            gen/road/place/placed_body.cc gen/road/place/road_net.cc)
+            gen/road/place/ground.cc gen/road/place/ground_beside.cc gen/road/place/place_corridor.cc
+            gen/road/place/place_ops.cc gen/road/place/placed_body.cc gen/road/place/road_net.cc
+            gen/road/place/walls.cc)
 target_link_libraries(ubertopo_road PUBLIC ubertopo_terrain ubertopo_shape ubertopo_curves ubertopo_proc)
 add_library(ubertopo_water STATIC gen/water/at_op.cc gen/water/body_cells.cc gen/water/body_op.cc
             gen/water/cover_op.cc gen/water/fill.cc gen/water/fine_grid.cc gen/water/joined.cc gen/water/lake_op.cc gen/water/river_fill.cc

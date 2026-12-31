@@ -1,5 +1,5 @@
 ubertopo-run 1
-graph 8d8e4518d3678d034381c1d7e386869f
+graph 9e968796785e08857bdb3909f10f460c
 value d1/104.number 0
 value d1/107.number 0
 value d2/16.spacing 5
@@ -57,6 +57,7 @@ value d2/41.verge 1
 value d2/41.limit 40
 value d2/41.step 50
 value d2/41.material "bank"
+value d2/41.wall_material "concrete"
 value d2/42.check quick
 list d2/43.connectors connector 0 name kind at x z
 value d2/44.at 0 0 0

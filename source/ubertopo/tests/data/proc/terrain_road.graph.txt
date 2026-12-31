@@ -1,7 +1,7 @@
 ubertopo-proc 1
 op attr.get 1
 op column.math 1
-op corridor.fit 1
+op corridor.fit 2
 op corridor.place 1
 op curve.alignment 1
 op curve.profile 1
@@ -140,6 +140,8 @@ def d2 root
     limit = value
     step = value
     material = value
+    gaps = none
+    wall_material = value
   node 42 corridor.place
     ground = 17 body
     corridor = 41 corridor

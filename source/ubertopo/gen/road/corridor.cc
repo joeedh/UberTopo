@@ -16,6 +16,24 @@ using curves::Fn1D;
 using curves::attr::PoolRef;
 using curves::attr::PoolStore;
 
+/* ---- Its gaps ---- */
+
+bool Corridor::has_gaps() const
+{
+  return std::any_of(stations.begin(), stations.end(), [](const Station &station) { return station.begins_gap(); });
+}
+
+Vector<Gap> Corridor::gaps() const
+{
+  Vector<Gap> out;
+  for (int i = 0; i + 1 < int(stations.size()); i++) {
+    if (stations[i].begins_gap()) {
+      out.append(Gap{stations[i].key, stations[i].at, stations[i + 1].at});
+    }
+  }
+  return out;
+}
+
 /* ---- Its curves ---- */
 
 const char *add_curves(const Corridor &c, PoolStore &store, CorridorCurves &out)
@@ -72,8 +90,8 @@ static void write_corridor(const Corridor &c, ByteWriter &w)
   w.str(view(c.slope_material));
   w.u32(uint32_t(c.stations.size()));
   for (const Station &station : c.stations) {
-    w.u8(station.after_bend ? 1 : 0);
-    w.str(view(station.bend));
+    w.u8(uint8_t(station.kind));
+    w.str(view(station.key));
     w.u32(uint32_t(station.number));
     put_number(w, station.at);
   }
@@ -99,6 +117,10 @@ static void write_corridor(const Corridor &c, ByteWriter &w)
   put_number(w, c.highest_fill);
   w.u64(c.terrain.hi);
   w.u64(c.terrain.lo);
+  /* A road without gaps is written as it was before there were any, so its hash stays. */
+  if (c.has_gaps()) {
+    w.str(view(c.wall_material));
+  }
 }
 
 /* Reads what write_corridor() wrote. Whether the numbers fit together is checked afterwards. */
@@ -135,13 +157,13 @@ static bool read_parts(ByteReader &r, Corridor &c)
   const int stations = read_count(r, 1 + sizeof(uint64_t) + sizeof(uint32_t) + sizeof(double));
   for (int i = 0; i < stations; i++) {
     Station station;
-    const uint8_t after_bend = r.u8();
-    station.after_bend = after_bend == 1;
-    station.bend = make_string(r.str());
+    const uint8_t kind = r.u8();
+    station.kind = Station::Kind(kind);
+    station.key = make_string(r.str());
     const uint32_t number = r.u32();
     station.number = int(number);
     station.at = read_number(r);
-    if (after_bend > 1 || number > 0x7fffffff) {
+    if (kind > uint8_t(Station::Kind::Gap) || number > 0x7fffffff) {
       return false;
     }
     c.stations.append(std::move(station));
@@ -172,7 +194,44 @@ static bool read_parts(ByteReader &r, Corridor &c)
   c.highest_fill = read_number(r);
   c.terrain.hi = r.u64();
   c.terrain.lo = r.u64();
+  if (c.has_gaps()) {
+    c.wall_material = make_string(r.str());
+  }
   return !r.failed() && r.remaining() == 0;
+}
+
+/* Whether each gap has its two stations, a key of its own, and road beside it. @p first and @p last are where the road
+ * begins and ends in the tile. */
+static const char *check_gaps(const Corridor &c, double first, double last)
+{
+  Vector<std::string_view> keys;
+  double before = first;
+  for (int i = 0; i < int(c.stations.size()); i++) {
+    const Station &from = c.stations[i];
+    if (from.kind != Station::Kind::Gap) {
+      continue;
+    }
+    if (!from.begins_gap() || i + 1 == int(c.stations.size())) {
+      return "a gap has only one end";
+    }
+    const Station &to = c.stations[++i];
+    if (to.kind != Station::Kind::Gap || to.number != 1 || view(to.key) != view(from.key)) {
+      return "a gap has only one end";
+    }
+    if (!is_long_enough(to.at - from.at, kLeastGapLength) || !is_long_enough(from.at - before, kLeastRoadBesideGap)) {
+      return "a gap is too short, or too close to the edge of the tile or to another one";
+    }
+    before = to.at;
+    keys.append(view(from.key));
+  }
+  if (keys.size() > 0 && !is_long_enough(last - before, kLeastRoadBesideGap)) {
+    return "a gap is too close to the edge of the tile";
+  }
+  std::sort(keys.begin(), keys.end());
+  if (std::adjacent_find(keys.begin(), keys.end()) != keys.end() || (keys.size() > 0 && keys[0].empty())) {
+    return "two gaps have the same key, or one has none";
+  }
+  return nullptr;
 }
 
 /* Whether a value from anywhere is one that the faces can be made from without a look at each number again. What is
@@ -203,9 +262,12 @@ static const char *check_corridor(const Corridor &c)
     if (!is_plain(station.at) || !(station.at > (i > 0 ? c.stations[i - 1].at : first) && station.at < last)) {
       return "its stations aren't in their order";
     }
-    if (!station.after_bend && (station.bend.size() > 0 || station.number == 0)) {
+    if (station.kind == Station::Kind::Start && (station.key.size() > 0 || station.number == 0)) {
       return "a station has a wrong name";
     }
+  }
+  if (const char *error = check_gaps(c, first, last)) {
+    return error;
   }
   for (const Vector<double> &tolerances : c.foot_tolerances) {
     if (!std::all_of(tolerances.begin(), tolerances.end(), is_tolerance)) {
@@ -278,7 +340,7 @@ static int64_t corridor_bytes(const Object &v)
 {
   const Corridor &c = as_corridor(v);
   int64_t sum = kBlockBytes + int64_t(sizeof(Corridor)) + heap_bytes(c.borders) + heap_bytes(c.lanes) +
-                heap_bytes(c.stations) + heap_bytes(c.slope_material);
+                heap_bytes(c.stations) + heap_bytes(c.slope_material) + heap_bytes(c.wall_material);
   /* each piece has two polynomials of the degree 31 */
   sum += heap_bytes(c.line.pieces) + int64_t(c.line.pieces.size()) * 2 * (kBlockBytes + 40 * int64_t(sizeof(double))) +
          heap_bytes(c.line.segs) + heap_bytes(c.line.theta) + heap_bytes(c.line.pa) + heap_bytes(c.line.pb);
@@ -289,7 +351,7 @@ static int64_t corridor_bytes(const Object &v)
     sum += heap_bytes(lane.key) + heap_bytes(lane.lane_class) + heap_bytes(lane.material);
   }
   for (const Station &station : c.stations) {
-    sum += heap_bytes(station.bend);
+    sum += heap_bytes(station.key);
   }
   for (int i = 0; i < 2; i++) {
     sum += heap_bytes(c.foot_tolerances[i]) + heap_bytes(c.cuts[i]);

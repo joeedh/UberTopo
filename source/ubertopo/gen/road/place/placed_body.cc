@@ -19,11 +19,13 @@ class FaceNames {
 public:
   FaceNames(const BodyParts &parts, const PlacedRoad &road) : road_(road)
   {
-    int corner = 0;
+    int corner = 0, loop = 0;
     for (int f = 0; f < int(parts.faces.size()); f++) {
       ids_.append(parts.faces[f].id);
       corners_.append(parts.vertices[int(parts.corners[corner])].at);
-      corner += int(parts.loop_sizes[f]);
+      for (const int end = loop + int(parts.faces[f].loops); loop < end; loop++) {
+        corner += int(parts.loop_sizes[loop]);
+      }
     }
   }
   void add(string &out, uint32_t face) const
@@ -42,8 +44,18 @@ public:
     const PlacedFace &f = road_.faces[made];
     switch (f.kind) {
     case PlacedFace::Kind::Ground:
-      append(out, "the ground beside the road on the ");
-      append(out, view(f.key));
+      append(out, "the ground beside the road");
+      if (view(f.key) != kBesideKey) {
+        append(out, " on the ");
+        append(out, view(f.key));
+      }
+      return;
+    case PlacedFace::Kind::Wall:
+      append(out, "the wall ");
+      append_excerpt(out, view(f.key));
+      append(out, " at the end of a gap, at ");
+      append_float(out, std::round(f.distance * 100) / 100);
+      append(out, " m");
       return;
     case PlacedFace::Kind::Slope:
       append(out, "the slope on the ");

@@ -4,9 +4,13 @@
  * 2026-12-25-terrain-and-road, "How the slopes are found"). Lengths are in steps. */
 
 #include "ubertopo/curves/heightfield.h"
+#include "ubertopo/gen/road/corridor.h"
 #include "ubertopo/gen/road/fit/road_frame.h"
 
 namespace ubertopo::road {
+
+/** If 1 - curvature * offset is less, a line beside the road has a radius of nearly 0. */
+inline constexpr double kNearFold = 0.02;
 
 /** The shape of the slopes. */
 struct SlopeRule {
@@ -45,8 +49,11 @@ struct EdgeSamples {
   Vector<double> offset, height;
 };
 
-/** @p side is a RoadSide. It uses several threads. The result doesn't depend on how many. */
+/** @p side is a RoadSide. It uses several threads. The result doesn't depend on how many.
+ *
+ * In a gap there is no slope that has to meet the ground. The width goes smoothly from that at one end to that at the
+ * other, and stays small enough on the inside of a bend that the slope wouldn't fold there. */
 FootSamples find_foot(const LineSamples &line, const EdgeSamples &edge, int side, const SlopeRule &rule,
-                      const curves::HeightfieldView &ground, const TileEdge &tile);
+                      const curves::HeightfieldView &ground, const TileEdge &tile, const Vector<Gap> &gaps);
 
 } // namespace ubertopo::road

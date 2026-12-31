@@ -6,6 +6,7 @@
 #include "ubertopo/gen/road/check_number.h"
 #include "ubertopo/gen/road/clearance.h"
 #include "ubertopo/gen/road/fit_corridor.h"
+#include "ubertopo/gen/road/gap_rows.h"
 #include "ubertopo/gen/road/keep_clear.h"
 #include "ubertopo/gen/road/mouth/corridor_apron.h"
 #include "ubertopo/gen/road/mouth/level_mouth.h"
@@ -26,7 +27,7 @@ using namespace proc;
 static void corridor_fit(OpCall &call)
 {
   constexpr int kTerrain = 0, kCurve = 1, kLanes = 2, kCut = 3, kFill = 4, kVerge = 5, kLimit = 6, kStep = 7,
-                kMaterial = 8;
+                kMaterial = 8, kGaps = 9, kWallMaterial = 10;
   constexpr double kMostRun = 100, kLeastVerge = 0.1, kMostVerge = 100, kMostLimit = 200, kLeastStep = 5,
                    kMostStep = 10000;
   FitSettings settings;
@@ -36,12 +37,16 @@ static void corridor_fit(OpCall &call)
   settings.limit = call.number(kLimit);
   settings.step = call.number(kStep);
   settings.material = call.input(kMaterial).value().s;
+  settings.wall_material = call.input(kWallMaterial).value().s;
   if (!check_number(call, kCut, "the slope in a cut", 0, kMostRun, " m for each metre of height") ||
       !check_number(call, kFill, "the slope of a fill", 0, kMostRun, " m for each metre of height") ||
       !check_number(call, kVerge, "the verge", kLeastVerge, kMostVerge, " m") ||
       !check_number(call, kLimit, "the limit of a slope's width", settings.verge, kMostLimit, " m") ||
       !check_number(call, kStep, "the largest length of a piece", kLeastStep, kMostStep, " m"))
   {
+    return;
+  }
+  if (call.given(kGaps) && !read_gaps(call, kGaps, settings.gaps)) {
     return;
   }
   Corridor corridor;
@@ -51,6 +56,7 @@ static void corridor_fit(OpCall &call)
   {
     const int input = fault.about == FitFault::About::Lanes   ? kLanes :
                       fault.about == FitFault::About::Terrain ? kTerrain :
+                      fault.about == FitFault::About::Gaps    ? kGaps :
                                                                 kCurve;
     return call.fail(op_says(call) + fault.text, input);
   }
@@ -141,6 +147,7 @@ bool add_road_ops(OpTable &table, string &why)
   lane.fn = road_lane;
   OpDef fit;
   fit.name = "corridor.fit";
+  fit.version = 2; /* 2: `gaps` and `wall_material` */
   fit.inputs = {in("terrain", terrain),
                 in("curve", curve),
                 in("lanes", lanes),
@@ -149,7 +156,9 @@ bool add_road_ops(OpTable &table, string &why)
                 in("verge", kFloat, number(1)),
                 in("limit", kFloat, number(40)),
                 in("step", kFloat, number(50)),
-                in("material", kString, text("grass"))};
+                in("material", kString, text("grass")),
+                InputDef{"gaps", coll, true, Value()},
+                in("wall_material", kString, text("concrete"))};
   fit.outputs = {OutputDef{"corridor", corridor}, OutputDef{"deepest_cut", kFloat}, OutputDef{"highest_fill", kFloat}};
   fit.fn = corridor_fit;
   OpDef place;
