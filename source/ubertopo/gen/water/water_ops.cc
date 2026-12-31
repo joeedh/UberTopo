@@ -128,6 +128,12 @@ bool add_water_ops(OpTable &table, string &why)
   at.outputs = {OutputDef{"depth", column}, OutputDef{"distance", column}, OutputDef{"surface", column}};
   at.fn = water_at;
   at.tier = OpTier::Exact;
+  OpDef cover;
+  cover.name = "water.cover";
+  cover.inputs = {in("terrain", terrain), in("water", water)};
+  cover.outputs = {OutputDef{"terrain", terrain}};
+  cover.fn = water_cover;
+  cover.tier = OpTier::Exact;
   OpDef made;
   made.name = "water.body";
   made.inputs = {in("terrain", terrain), in("water", water), InputDef{"steps", kInt, false, steps},
@@ -136,7 +142,8 @@ bool add_water_ops(OpTable &table, string &why)
   made.fn = water_body;
   made.tier = OpTier::Exact;
   return table.add_op(std::move(lake), why) >= 0 && table.add_op(std::move(river), why) >= 0 &&
-         table.add_op(std::move(at), why) >= 0 && table.add_op(std::move(made), why) >= 0;
+         table.add_op(std::move(at), why) >= 0 && table.add_op(std::move(cover), why) >= 0 &&
+         table.add_op(std::move(made), why) >= 0;
 }
 
 } // namespace ubertopo::water

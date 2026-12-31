@@ -178,4 +178,5 @@ op corridor.apron 1 exact in corridor:corridor in mouth:mouth in drive:curve in 
 op water.lake 1 exact in terrain:terrain optional before:water in places:coll in levels:column in closed:bool=true out water:water out areas:column out volumes:column out deepest:column
 op water.river 1 exact in terrain:terrain optional before:water in curve:curve in reach:float=30 out water:water out widest:float
 op water.at 1 exact in water:water in terrain:terrain in at:coll in farthest:float=50 out depth:column out distance:column out surface:column
+op water.cover 1 exact in terrain:terrain in water:water out terrain:terrain
 op water.body 1 exact in terrain:terrain in water:water in steps:int=4 in material:string="water" out body:body

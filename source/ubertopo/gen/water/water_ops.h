@@ -11,7 +11,7 @@ namespace ubertopo::water {
  * (shape::add_all_ops()) and `terrain` (terrain::add_terrain_ops()) first. */
 bool add_water_ops(proc::OpTable &table, string &why);
 
-/* By file: lake_op.cc, river_op.cc, at_op.cc and body_op.cc. */
+/* By file: lake_op.cc, river_op.cc, at_op.cc, cover_op.cc and body_op.cc. */
 
 /** Fills lakes. Each row of `places` is one: its frame says where the water begins, of which only x and y count, and
  * `levels` has the height of its surface in metres. A lake has all the ground below its level that the water can get to
@@ -33,6 +33,14 @@ void water_river(proc::OpCall &call);
  * stands. The distance is 0 in the water. One of more than `farthest` becomes the next number above it, as in
  * query.distance. The places have to be on the samples of the terrain. */
 void water_at(proc::OpCall &call);
+
+/** The ground with the water as its highest surface, for the heights of roads: a line on it stays above the water. In all
+ * cells of the fine grid that have water, the smooth surface is at most 1 mm below the water at their corners. Between
+ * them it was at most 5 mm with banks of up to 1 m for each metre, and 15 mm with 3 m. Beside a steep bank it is higher
+ * than the water, by up to about a third of what the bank rises from one sample to the next, since a smooth surface
+ * that is level up to the bank would dip below the water. Samples that are farther than one gap from any water stay as
+ * they are. */
+void water_cover(proc::OpCall &call);
 
 /** The solid body of the water (water_body.h). It goes a little into the bank, where the ground hides its outline.
  * `steps` is the number of its cells in each gap between two samples. With 4 its cells are those of the fine grid. With
