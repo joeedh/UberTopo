@@ -235,6 +235,15 @@ const char *wrong_corner(const Picture &before, const Picture &now, const ops::C
     /* A trimmed edge is on its old line, and a chamfer and a face are in their planes. So what they share is a contact
      * line. */
     bool line = before.edges.count(id) > 0;
+    /* The other half of a divided face can be missing at a rim. Then the contact line has no face beside it there. */
+    if (const auto it = chamfers.find(e.faces[0]); it != chamfers.end() && e.faces.size() == 1) {
+      for (const PersistentId &f : it->second->faces) {
+        const D3 n = unit(before.faces.at(f).normal);
+        line = line || std::all_of(e.at, e.at + 2, [&](const D3 &p) {
+          return std::fabs(dot(n, sub(p, before.faces.at(f).point))) < 4 * slack<C>();
+        });
+      }
+    }
     size_t of_patch = 0;
     for (size_t i = 0; i < e.faces.size(); i++) {
       const auto it = chamfers.find(e.faces[i]);
@@ -285,9 +294,6 @@ const char *wrong_chamfer(const Picture &before, const FaceShape &now, const Edg
   bool lefts[2];
   if (e.faces.size() != 2) {
     return "a chamfered edge had no two faces";
-  }
-  if (rules.side_a == ident::kNoId) {
-    return "an edge has no side A"; /* a body whose faces look inwards has to name it */
   }
   for (size_t f = 0; f < 2; f++) {
     const FaceShape &s = before.faces.at(e.faces[f]);
@@ -375,9 +381,16 @@ const char *wrong_result(const Picture &before, const Picture &now, const std::v
   {
     return "there are other new faces or vertices";
   }
-  /* if all fronts looked outwards they still do, also those of end faces: then the areas cancel out */
+  /* If all fronts looked to the same side they still do, also those of end faces: then the areas cancel out. The rim of a sheet
+   * counts as closed with triangles from one point. */
   const auto sum = [](const Picture &p, double *around = nullptr) {
     D3 out{0, 0, 0};
+    for (const auto &[id, e] : p.edges) {
+      if (e.faces.size() == 1) {
+        const D3 rim = cross(e.at[1], e.at[0]);
+        out = plus(out, rim, into_face(p.faces.at(e.faces[0]), e).left ? 1 : -1);
+      }
+    }
     for (const auto &[id, f] : p.faces) {
       out = plus(out, f.normal);
       for (const auto &loop : f.loops) {
@@ -388,8 +401,13 @@ const char *wrong_result(const Picture &before, const Picture &now, const std::v
     }
     return len(out);
   };
+  const bool agree = std::all_of(before.edges.begin(), before.edges.end(), [&](const auto &x) {
+    const EdgeShape &e = x.second;
+    return e.faces.size() != 2 ||
+           into_face(before.faces.at(e.faces[0]), e).left != into_face(before.faces.at(e.faces[1]), e).left;
+  });
   double around = 0;
-  if (sum(before) < 1e-3 && sum(now, &around) > off * around + 1e-9) {
+  if (agree && sum(before) < 1e-3 && sum(now, &around) > off * around + 1e-9) {
     return "a new face looks to the wrong side";
   }
   for (const auto &[id, f] : before.faces) {

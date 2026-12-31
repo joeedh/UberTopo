@@ -8,16 +8,23 @@ namespace ubertopo::ops::chamfer_detail {
 template <geom::CoordType C> struct Planner<C>::Line {
   struct Part {
     EdgeRef edge;
-    /** Beside the edge on each side, as indices for face_of(). */
+    /** Beside the edge on each side, as indices for face_of(). A rim edge has NONE on one side. */
     uint32_t face[2] = {NONE, NONE};
+
+    bool is_rim() const
+    {
+      return face[0] == NONE || face[1] == NONE;
+    }
   };
   std::vector<Part> parts;
   /** All faces on each side that have an edge or a vertex in the line, sorted by id. */
   std::map<PersistentId, uint32_t> side[2];
 
-  void add(int s, const PlanFace &f, uint32_t i)
+  void add(const Planner &planner, int s, uint32_t face)
   {
-    side[s].emplace(f.id, i);
+    if (face != NONE) {
+      side[s].emplace(planner.face_of(face).id, face);
+    }
   }
 };
 
@@ -68,7 +75,7 @@ template <geom::CoordType C> bool Planner<C>::read_other_ring(PlanCornerRing &r)
       n++;
       good = good && other_face(k_.face_of(c)) != NONE;
     });
-    good = good && n == 2 && k_.edges.template get<".e.curve">()[e.i].none();
+    good = good && (n == 1 || n == 2) && k_.edges.template get<".e.curve">()[e.i].none();
   });
   return good && read_ring(r);
 }
@@ -102,10 +109,10 @@ void Planner<C>::follow_line(Line &line, VertRef v, double distance, std::set<ui
     const auto face = [&](int side, size_t i) { return r.faces[s.faces[side][i]]; };
     const int first = face(own, 0) == at.face[0] ? 0 : 1; /* the line's side that is the vertex's side `own` */
     for (size_t i = 0; i < s.faces[own].size(); i++) {
-      line.add(first, face_of(face(own, i)), face(own, i));
+      line.add(*this, first, face(own, i));
     }
     for (size_t i = 0; i < s.faces[1 - own].size(); i++) {
-      line.add(1 - first, face_of(face(1 - own, i)), face(1 - own, i));
+      line.add(*this, 1 - first, face(1 - own, i));
     }
     at.edge = next;
     at.face[first] = face(own, s.faces[own].size() - 1);
@@ -137,7 +144,7 @@ template <geom::CoordType C> void Planner<C>::use_line(const Line &line)
   std::map<PersistentId, Selected> selected;
   const typename Line::Part *smallest = &line.parts[0];
   for (const typename Line::Part &part : line.parts) {
-    if (k_.edge_id(part.edge) < k_.edge_id(smallest->edge)) {
+    if (!part.is_rim() && k_.edge_id(part.edge) < k_.edge_id(smallest->edge)) {
       smallest = &part;
     }
     if (const auto it = chamfer_at_.find(part.edge.i); it != chamfer_at_.end()) {
@@ -223,7 +230,7 @@ template <geom::CoordType C> EditCode Planner<C>::read_lines()
     int s = 0;
     k_.for_each_radial(c->edge, [&](CoedgeRef x) {
       part.face[s] = face_at_.at(k_.face_of(x).i);
-      line.add(s, p_.faces[part.face[s]], part.face[s]);
+      line.add(*this, s, part.face[s]);
       s++;
     });
     line.parts.push_back(part);

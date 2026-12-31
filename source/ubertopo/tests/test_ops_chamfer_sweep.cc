@@ -1,8 +1,10 @@
 /* ops::chamfer on many bodies: every set of edges at a vertex, then random sets of edges, with all three coordinate
- * types and all corner styles. Each gives a valid body that passes the checks of support/chamfer_run.h, or a refusal that
+ * types and all corner styles. Some of the bodies are open: faces are missing. Each gives a valid body that passes the checks of support/chamfer_run.h, or a refusal that
  * leaves the body as it was.
  *
- *   test_ops_chamfer_sweep [--long] [--seed n] [--rounds n] [--verbose] [--style name] */
+ * With --part i/n, only every n-th body is used, beginning with number i. The n parts together are the whole test.
+ *
+ *   test_ops_chamfer_sweep [--long] [--seed n] [--rounds n] [--verbose] [--style name] [--part i/n] */
 
 #include "support/chamfer_run.h"
 #include "ubertopo/ops/chamfer/corner_log.h"
@@ -73,6 +75,22 @@ std::vector<Named> usual_bodies()
   return out;
 }
 
+/* One of the usual bodies or a hull, without one to three of its faces. */
+Named open_body(std::mt19937 &rng, int i)
+{
+  const std::vector<Named> usual = usual_bodies();
+  Named n = i % 3 ? usual[rng() % usual.size()] : Named{"hull", random_hull(rng, 5 + i % 7)};
+  std::vector<uint32_t> missing;
+  for (uint32_t left = 1 + rng() % 3; left > 0; left--) {
+    missing.push_back(uint32_t(rng() % n.shape.faces.size()));
+  }
+  n.shape = without(n.shape, missing);
+  n.name = "open " + std::to_string(i) + ", from " + n.name;
+  n.convex = false;
+  n.fits = 0;
+  return n;
+}
+
 struct Counts {
   int done = 0;
   int refused[32] = {};
@@ -107,6 +125,13 @@ struct Counts {
 
 bool g_verbose = false, g_whole = false;
 int g_rounded = 0;
+int g_part = 1, g_parts = 1, g_body = 0;
+
+/* Whether the next body is in this part. All bodies are made in every part, so that the random numbers stay the same. */
+bool mine()
+{
+  return g_body++ % g_parts == g_part - 1;
+}
 ChamferCornerStyle g_style = ChamferCornerStyle::Point;
 
 /* Whether the same chamfers work with a lattice 16 times finer. */
@@ -237,9 +262,15 @@ template <geom::CoordType C> void sweep(const Named &n, const BuildHow &how, uin
   const auto in_one_plane = [&](EdgeRef e) {
     std::vector<D3> normals;
     b.k.for_each_radial(e, [&](topo::CoedgeRef c) { normals.push_back(unit(shape_of<C>(b.k, b.k.face_of(c)).normal)); });
-    return n.divided && len(cross(normals[0], normals[1])) < 0.01;
+    return n.divided && normals.size() == 2 && len(cross(normals[0], normals[1])) < 0.01;
   };
-  at.erase(std::remove_if(at.begin(), at.end(), in_one_plane), at.end());
+  const auto faces_at = [&](EdgeRef e) {
+    int faces = 0;
+    b.k.for_each_radial(e, [&](topo::CoedgeRef) { faces++; });
+    return faces;
+  };
+  const auto left_out = [&](EdgeRef e) { return in_one_plane(e) || faces_at(e) == 1; };
+  at.erase(std::remove_if(at.begin(), at.end(), left_out), at.end());
   if (at.size() <= 7) {
     /* the short run takes some of the 127 sets of seven edges */
     const uint32_t step = !g_whole && at.size() > 4 ? 11 : 1;
@@ -253,13 +284,12 @@ template <geom::CoordType C> void sweep(const Named &n, const BuildHow &how, uin
       one<C>(n, how, b, distances<C>(rng, b, edges, between(rng, 0.2, 1.2), n.divided), false, counts);
     }
   }
-  /* An edge with four faces is refused, and so is any other edge that ends there. Most rounds leave them out. */
+  /* An edge with four faces is refused, and so is any other edge that ends there. So is the rim of an open body. Most rounds
+   * leave them out. */
   const std::vector<EdgeRef> all = b.all_edges();
   std::set<uint32_t> crowded;
   for (const EdgeRef e : all) {
-    int faces = 0;
-    b.k.for_each_radial(e, [&](topo::CoedgeRef) { faces++; });
-    if (faces != 2) {
+    if (faces_at(e) > 2) {
       crowded.insert(b.k.edge_verts(e)[0].i);
       crowded.insert(b.k.edge_verts(e)[1].i);
     }
@@ -270,7 +300,7 @@ template <geom::CoordType C> void sweep(const Named &n, const BuildHow &how, uin
     const bool leave_out = rng() % 8 != 0 || n.divided;
     for (const EdgeRef e : all) {
       const auto vs = b.k.edge_verts(e);
-      const bool clear = !in_one_plane(e) && !crowded.count(vs[0].i) && !crowded.count(vs[1].i);
+      const bool clear = !left_out(e) && !crowded.count(vs[0].i) && !crowded.count(vs[1].i);
       if (rng() % 4 < part && (clear || !leave_out)) {
         edges.push_back(e);
       }
@@ -307,7 +337,11 @@ void sweep_style(const Style &style, uint32_t seed, int rounds)
   printf("%s\n", style.name);
   const char *types[3] = {"double", "lattice", "float"};
   Counts all[3];
+  g_body = 0;
   for (const Named &n : usual_bodies()) {
+    if (!mine()) {
+      continue;
+    }
     Counts c[3];
     sweep_all(n, seed, rounds, c);
     for (int t = 0; t < 3; t++) {
@@ -320,11 +354,14 @@ void sweep_style(const Style &style, uint32_t seed, int rounds)
   for (int t = 0; t < 3; t++) {
     all[t].print(types[t]);
   }
-  Counts hulls[3], blocks[3];
+  Counts hulls[3], blocks[3], sheets[3];
   std::mt19937 rng(seed + 100);
   for (int i = 0; i < (g_whole ? 100 : 4); i++) {
     const uint32_t s = rng();
-    sweep_all({"hull " + std::to_string(i), random_hull(rng, 4 + i % 7), true, 0}, s, 1 + rounds / 10, hulls);
+    const Shape hull = random_hull(rng, 4 + i % 7);
+    if (mine()) {
+      sweep_all({"hull " + std::to_string(i), hull, true, 0}, s, 1 + rounds / 10, hulls);
+    }
   }
   for (int i = 0; i < (g_whole ? 200 : 4);) {
     const uint32_t s = rng();
@@ -343,11 +380,21 @@ void sweep_style(const Style &style, uint32_t seed, int rounds)
       continue;
     }
     i++;
-    sweep_all({"blocks " + std::to_string(i), *shape, false, 0}, s, 1 + rounds / 10, blocks);
+    if (mine()) {
+      sweep_all({"blocks " + std::to_string(i), *shape, false, 0}, s, 1 + rounds / 10, blocks);
+    }
+  }
+  for (int i = 0; i < (g_whole ? 200 : 6); i++) {
+    const uint32_t s = rng();
+    Named n = open_body(rng, i);
+    if (mine()) {
+      sweep_all(n, s, 1 + rounds / 10, sheets);
+    }
   }
   for (int t = 0; t < 3; t++) {
     hulls[t].print((std::string("hulls, ") + types[t]).c_str());
     blocks[t].print((std::string("blocks, ") + types[t]).c_str());
+    sheets[t].print((std::string("open bodies, ") + types[t]).c_str());
   }
 }
 
@@ -369,6 +416,13 @@ int main(int argc, char **argv)
     }
     if (i + 1 < argc && !strcmp(argv[i], "--style")) {
       only = argv[i + 1];
+    }
+    if (i + 1 < argc && !strcmp(argv[i], "--part")) {
+      const bool two = sscanf(argv[i + 1], "%d/%d", &g_part, &g_parts) == 2;
+      if (!two || g_part < 1 || g_part > g_parts) {
+        fprintf(stderr, "--part needs i/n with i from 1 to n\n");
+        return 1;
+      }
     }
   }
   if (g_whole) {

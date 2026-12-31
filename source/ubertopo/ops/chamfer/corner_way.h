@@ -20,6 +20,9 @@ template <typename T, int N> void sort_unique(Vector<T, N> &v)
   v.resize(size_t(std::unique(v.data(), v.data() + v.size()) - v.data()));
 }
 
+/** The name of face @p i of the input, or of the gap at a rim. */
+CornerPlane plane_of_face(const ChamferCorner &corner, int i);
+
 /** A side of a region between two points, once for each face beside it. */
 struct Half {
   int a, b;

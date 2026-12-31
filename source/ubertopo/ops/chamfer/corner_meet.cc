@@ -26,7 +26,7 @@ Vector<EndPlane> list_end_planes(const Ring &ring)
     const int from = int(all.size());
     for (int p = 0; p < ring.size(); p++) {
       const RingPlane &r = ring.planes[p];
-      if (r.name.is_chamfer() != edges) {
+      if (r.name.is_chamfer() != edges || r.plane.rim) {
         continue;
       }
       const V3 n = edges ? ring.rays[p].dir : r.plane.n;

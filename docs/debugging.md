@@ -164,6 +164,7 @@ moved there verbatim in W20 (2026-12-08). Add new UV entries there.
 - An unfolded face loses length beside a very short edge
 - A dividing edge ends in the wrong place after its neighbor was moved
 - A divided face makes the corner solver refuse an edge
+- A straight rim gives another chamfer on the lattice than with double
 
 ## [Topology, attributes and editing](debugging/topology.md)
 
@@ -206,6 +207,7 @@ moved there verbatim in W20 (2026-12-08). Add new UV entries there.
 - A check that asks `face_proj_axis` treats a flat face as a bent one
 - Splitting a face with many holes ends the process
 - Cutting a turned mesh takes far longer than the same mesh before the turn
+- A chamfer has its two distances swapped in a box inside an open box
 
 ## [Spatial queries and derived caches](debugging/spatial.md)
 

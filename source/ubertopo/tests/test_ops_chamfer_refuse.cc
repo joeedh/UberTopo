@@ -120,10 +120,10 @@ template <geom::CoordType C> void test_kinds()
     s.verts = {{0, 0, 0}, {4, 0, 0}, {4, 4, 0}, {0, 4, 0}, {4, 0, 4}, {4, 4, 4}};
     s.faces = {{{0, 1, 2, 3}}, {{1, 4, 5, 2}}};
     Body<C> b(s);
-    const EdgeRef e = b.edge({4, 0, 0}, {4, 4, 0});
-    const auto r = b.run(b.input({e}, 1));
-    UT_CHECK(r.refusal == ChamferRefusal::OpenEdge && r.issue.kind == ElemKind::Edge && !(r.issue.id == b.k.edge_id(e)));
-    g_seen.insert(int(r.refusal));
+    const EdgeRef e = b.edge({4, 0, 0}, {4, 4, 0}), rim = b.edge({4, 0, 0}, {4, 0, 4});
+    refused<C>(b, b.input({rim}, 1), ChamferRefusal::OpenEdge, ElemKind::Edge, b.k.edge_id(rim));
+    refused<C>(b, b.input({e, rim}, 1), ChamferRefusal::OpenEdge, ElemKind::Edge, b.k.edge_id(rim));
+    UT_CHECK(checked<C>(b, b.input({e}, 1), "an open sheet").refusal == ChamferRefusal::None);
   }
   {
     /* two boxes that touch in a corner */

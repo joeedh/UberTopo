@@ -96,7 +96,7 @@ private:
 
   /* chamfer_read.cc: the edges, faces and corners of the plan, with all that is known without the solver */
   EditCode read();
-  EditCode check_edge(EdgeRef e);
+  EditCode check_edge(EdgeRef e, bool can_be_rim);
   EditCode read_edges();
   EditCode check_material();
   EditCode read_faces();
@@ -120,7 +120,8 @@ private:
 
   /* chamfer_plan.cc */
   double3 normal_in(const PlanCornerRing &r, size_t i) const;
-  double3 edge_direction(const PlanCornerRing &r, size_t i) const;
+  double3 edge_direction(const PlanCornerRing &r, const std::vector<double3> &normals, size_t i) const;
+  bool straight_rim(const PlanCornerRing &r, double3 &line) const;
   void make_straight(const PlanCornerRing &r, std::vector<double3> &normals, std::vector<double3> &directions) const;
   ChamferCorner corner_of(const PlanCornerRing &r, double distance = 0) const;
   EditCode read_choices();

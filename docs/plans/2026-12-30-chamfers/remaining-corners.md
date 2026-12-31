@@ -1,6 +1,6 @@
 # The remaining corners of stage 3
 
-Status: **draft 2 (2026-12-31), reviewed. Steps 0 to 2 are built, steps 3 to 5 are not.** [What was built](remaining-corners-as-built.md)
+Status: **draft 2 (2026-12-31), reviewed. Steps 0 to 3 are built, steps 4 and 5 are not.** [What was built](remaining-corners-as-built.md)
 is in its own file. This is the plan for the three kinds of corners that `ops::chamfer` still
 refused when it was written: `EdgesInLine`, `OpenEdge` and `SeveralFans`. It replaces their rows in the table "Special corners" of
 [the main plan](../2026-12-30-chamfers.md#special-corners).
@@ -138,7 +138,7 @@ A slanted dividing edge adds one more point to the rows with an end face, unless
 | Slanted rims, uneven distances, or a wall that turns back sharply | The same. Each end is where the contact line meets the rim edge | [run] |
 | One wall goes on straight past the end of the edge | A triangular end face, so the rim runs where it did before | [run] |
 | Three or more faces at the vertex | As in a closed body. The stand-in plane is one more face of the ring | [run] |
-| Rim edges in one line | The same, with the plane described below. On the lattice this isn't solved yet (finding 2) | [run] with `double` |
+| Rim edges in one line | The same, with the plane described below. Step 3 [solved this on the lattice](remaining-corners-as-built.md#straight-rims-on-the-lattice) | [run] |
 | The rim lies in one plane with a neighbouring face | Both are one group, and the rim edge is treated like a dividing edge | [run] |
 | The rim edge itself is selected | Refused as `OpenEdge` | [read] |
 
@@ -269,7 +269,7 @@ This step is independent of the rest and should be merged on its own, because th
   `Outline::meets()` skip it, and so does `list_end_planes()`.
 - All places in `chamfer_plan.cc` that look up a ring's face need a guard for the open sector.
 - The rules for a line also at vertices with a rim. Seeds 88 and 1145 of the random boxes are tests for this.
-- **Straight rims on the lattice** need a solution first. With the new limit alone, 30 of 1,200 calls were refused and 66 still differed
+- **Straight rims on the lattice** need a solution first ([found](remaining-corners-as-built.md#straight-rims-on-the-lattice)). With the new limit alone, 30 of 1,200 calls were refused and 66 still differed
   [run]. If none is found, refuse a straight rim on the lattice when three or more faces are at the vertex, and tell the owner.
 - `corner_log.cc` writes and reads the open sector. Old lines must still be readable.
 - **Tests,** in a new file `test_ops_chamfer_rim.cc`: every row of the table; walls with the exact ends on slanted rims; rims in one line, among them a Z-shaped sheet

@@ -53,7 +53,8 @@ struct ChamferEdge {
    *
    * Several edges can lie in one straight line, one after the other, with faces in only two planes. All edges of the line,
    * chamfered or not, then have side A on the same side: that of the chamfered edge with the smallest id that has a side_a,
-   * or else that of the edge with the smallest id. An edge's own side_a always counts for that edge. */
+   * or else that of the edge with the smallest id. An edge's own side_a always counts for that edge. The rim of an open
+   * sheet can be part of the line. It has no side A, but the line goes on behind it. */
   topo::FaceRef side_a;
   /** Instead of ChamferInput::material. */
   std::optional<ChamferMaterial> material;
@@ -146,9 +147,9 @@ enum class ChamferRefusal : uint8_t {
   FoldedFaces, /* two neighbouring faces lie on each other */
   FacesCross,  /* the faces at a corner touch or cross each other already */
   EdgesInLine, /* two parts of a straight edge meet at the vertex, and each has the larger distance on one of the two sides */
-  /* stage 3 of the plan makes these work */
-  OpenEdge,    /* an edge at a corner has one face: the rim of an open sheet */
-  SeveralFans, /* several groups of faces touch only in the vertex */
+  OpenEdge,    /* an edge to chamfer has one face: it is the rim of an open sheet */
+  SeveralFans, /* several groups of faces touch only in the vertex. Step 4 of the plan
+                * docs/plans/2026-12-30-chamfers/remaining-corners.md makes this work */
   /* the result */
   NoWay,         /* the chamfers can't be joined at a corner */
   TooManyPlanes, /* too many faces and chamfers meet at a corner */
@@ -228,6 +229,9 @@ ident::PersistentId chamfer_root(std::string_view seed);
  *   divides a face there. Where a chamfer stops or its distances change, an end face closes the step.
  * - The faces around the ends are made again with their ids, holes, flags, side hints and values, and so are the edges
  *   that end there. The old vertices are replaced by new ones.
+ * - A chamfer can end at the rim of an open sheet. The two rim edges at the vertex get shorter or longer along their lines,
+ *   and new edges with one face join their ends. All of these lie in the plane of the two rim edges. If those are in one
+ *   line, the plane goes from it straight away from the faces that end there.
  * - A solid stays solid, although all its faces may be new (Editor::set_side_regions).
  * - A new vertex gets the values of the old one. A new corner of an old face gets its values from that face's own corners:
  *   along the old edge that it is on (extended if the edge got longer), otherwise in the triangle of the face that holds it.
@@ -242,7 +246,8 @@ ident::PersistentId chamfer_root(std::string_view seed);
  * - If SideA or SideB is set for the corner, that chamfer may follow its other face. The end face or patch is then where it
  *   would be if the chamfer followed the same face. So it touches the followed face in the layout, but not the chamfer.
  * - A new edge gets the values of the old edge between the two faces that the faces beside it follow. If they follow the
- *   same face, it gets default values. So seams and sharp edges go on around the chamfer, on one side of it.
+ *   same face, it gets default values. So seams and sharp edges go on around the chamfer, on one side of it. A new edge at a
+ *   rim gets the values of the old rim edge of the face that the face beside it follows.
  * - New ids come from the seed and the old elements' ids, and at a corner with a patch also from its style. The result is
  *   the same for any order of the edges.
  *

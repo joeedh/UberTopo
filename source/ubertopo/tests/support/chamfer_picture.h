@@ -23,6 +23,7 @@ struct FaceShape {
   std::vector<std::vector<D3>> loops;
   D3 normal{0, 0, 0}; /* its length is twice the area */
   D3 point{0, 0, 0};
+  bool solid_in_front = false, solid_behind = false;
 };
 struct EdgeShape {
   PersistentId ends[2]; /* the smaller one first */
@@ -52,6 +53,10 @@ template <geom::CoordType C> FaceShape shape_of(const topo::Complex<C> &k, FaceR
     s.loops.emplace_back();
     k.for_each_coedge(l, [&](topo::CoedgeRef c) { s.loops.back().push_back(place<C>(k, k.start_vert(c))); });
   });
+  const auto regions = k.faces.template get<".f.region">()[f.i];
+  const auto solid = [&](uint32_t r) { return r != 0 && topo::occupancy(k, topo::RegionRef(r)) == topo::Occupancy::Solid; };
+  s.solid_in_front = solid(regions[0]);
+  s.solid_behind = solid(regions[1]);
   s.point = s.loops[0][0];
   for (const auto &loop : s.loops) {
     for (size_t i = 0; i < loop.size(); i++) {

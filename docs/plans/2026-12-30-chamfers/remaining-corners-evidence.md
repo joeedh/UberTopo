@@ -229,3 +229,75 @@ A pyramid stands with its tip in the corner of a room. All three edges of both a
 - **Side A and the automatic material** weren't considered for divided faces.
 - **The sum of the normals** isn't a safe choice for rims in one line.
 - **The stand-in plane** has to be left out of the tests between faces, which the main plan doesn't say.
+
+## Step 3 as built
+
+### Closed bodies don't change
+
+The operator from before step 3 and the new one ran on the same 89,698 random closed bodies: hulls, blocks of cubes, divided boxes, prisms, and prisms with a divided top, in all three kinds of coordinates. 82,797 were chamfered. The content
+hash, the refusal and its message were the same every time.
+
+### Random open bodies
+
+The same kinds of bodies without some of their faces. No result was wrong.
+
+| | `double` | `float` | Lattice |
+|---|---|---|---|
+| Bodies | 19,291 | 19,285 | 19,287 |
+| Chamfered and checked | 16,806 | 16,797 | 16,734 |
+| Largest distance from a chamfer's plane | below 1e-10 units | 4.7e-6 units | 2.35 steps |
+| `ManyFaces`, only in blocks of cubes | 1,730 | 1,730 | 1,730 |
+| `SeveralFans`, which step 4 covers | 526 | 526 | 526 |
+| `TooLong` | 194 | 195 | 248 |
+| `FoldedFaces` | 24 | 22 | 29 |
+| A chamfer doesn't fit on a face, or would make two faces cross | 6 | 8 | 10 |
+| `NoWay` | 5 | 7 | 5 |
+| `BadCorner` or `FacesCross` | 0 | 0 | 5 |
+
+- **The last four rows** were looked at with fewer and fewer selected edges. Almost all are at vertices without a rim, or in prisms with a divided top, where a dividing edge can leave very thin or overlapping faces.
+- **The prototype's random program** (seeds 1 to 1,000, four kinds of bodies) gives no wrong result either. Seeds 688, 88 and 1145 are chamfered now. Seeds 485 and 18 are refused as before, as the plan expected.
+
+### Compared with closed bodies
+
+Faces were removed that have no chamfered edge and don't touch each other. All other faces must be the same as on the closed body.
+
+| | Compared | Different |
+|---|---|---|
+| No missing face touches a corner of a chamfer, `double` and lattice | about 4,600 each | 1 |
+| Missing faces may touch it, `double` and `float` | 5,228 each, 4,207 with a rim at a corner | 0 |
+| The same on the lattice | 5,228 | 6 |
+
+- **The one difference in the first row** is a vertex with four equally good ways. IDs decide there, and the two bodies have different IDs.
+- **The six on the lattice:** three have equally good ways, and rounding decides. In one, a point is exactly as far away as the solver looks (`kFarReach`). In two hulls with `square`, a patch has two points only 2 and 7 steps
+  apart, and it is divided into triangles in another way.
+- **All others on the lattice** agree within 3.74 steps.
+
+### Straight rims on the lattice
+
+- **The sheet from [straight rims](#straight-rims), 200 angles, 1,200 calls:** none refused, and at most 0.001 units from the points of `double`.
+- **Without the exact line,** points were 2.2 units off at some angles. Without turning the faces beside the rim, they were 1.2 units off.
+
+### Random fans with a straight rim
+
+24,000 random fans of 3 to 5 faces, among them Z-shaped ones, with at least 0.1 between the normals of neighbouring faces:
+
+| | Straight rim | Bent rim, for comparison |
+|---|---|---|
+| Chamfered with `double` | 11,208 | 8,924 |
+| `float` takes another way or refuses | 0 | not measured |
+| The lattice takes another way | 18 to 31, depending on the version of the code | 24 |
+| The lattice refuses | 4 to 9 | 16 |
+
+So straight rims are no less reliable than other corners.
+
+### Deliberate mistakes at rims
+
+Each was made in a copy of the code, one at a time. `test_ops_chamfer_rim` found all of them.
+
+- **The stand-in plane:** things may not cross the gap; it is treated as a real face; it is never turned to match a neighbour; the sum of the directions has a wrong sign; there is no answer if the sum is zero; it isn't joined with other faces in
+  its plane.
+- **Straight rims:** the edges keep their rounded directions; the faces beside the rim aren't turned; nearly parallel faces keep their normals.
+- **Lines:** they stop at a rim; a rim edge can have the smallest ID.
+- **The rest:** the largest face can be the gap; a sheet has a solid side; a new rim edge has no values; the log leaves out the gap; the log leaves out `square`.
+
+Five of these first went unnoticed, and the test got a case for each. One more change had no effect on 57,472 random fans: leaving out the gap in `Patch::usable()`. `Outline::meets()` leaves it out already.

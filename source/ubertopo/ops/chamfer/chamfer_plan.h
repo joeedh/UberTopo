@@ -81,6 +81,8 @@ struct PlanFace {
   double3 normal;
   /** How sure the normal's direction is, as an angle. 0 if the face is exactly flat. */
   double unsure = 0;
+  /** How far rounding its corners can have turned it, as an angle, also if it is exactly flat. */
+  double rounding = 0;
   double area = 0; /* before the chamfers */
   /** For each axis, whether all its corners have the same coordinate. */
   bool level[3] = {false, false, false};
@@ -129,10 +131,11 @@ struct PlanCornerRing {
   VertRef vert;
   PersistentId id;
   /* the ring as ChamferCorner has it */
-  std::vector<uint32_t> faces; /* indices of Plan::faces */
+  std::vector<uint32_t> faces; /* indices of Plan::faces, or NONE for the gap at a rim */
   std::vector<bool> turned;    /* seen from the ring's front, the face's back is in front */
   std::vector<EdgeRef> edges;
   std::vector<int> chamfer; /* the index in Plan::chamfers of each edge, or -1 */
+  int open = -1;            /* ChamferCorner::open */
   /** Set if the vertex is in the middle of a straight edge. Then the style is always Point. */
   std::optional<StraightEdge> straight;
   /** ChamferCorner::square */

@@ -143,6 +143,9 @@ conic cuts at a corner.
   and mixed corners. If several ways are valid, the one with the shortest new edges is taken
   (owner, 2026-12-30), and the user can choose another. The
   [chamfer plan](../plans/2026-12-30-chamfers.md) has the rules.
+- **At the rim of an open sheet,** a chamfer ends on the rim edges. They get shorter or longer, and a new
+  rim edge joins their ends. An edge that is itself part of the rim can't be chamfered
+  ([as built](../plans/2026-12-30-chamfers/remaining-corners-as-built.md#step-3-open-sheets)).
 - **Rare corners have no way.** They are refused by name and logged (owner, 2026-12-30).
 - **Corner style `point`** (default if all chamfered edges are convex or all concave): nothing more.
 - **Corner style `flat`:** a flat patch through the points where the contact lines meet on each

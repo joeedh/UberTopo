@@ -46,6 +46,35 @@ Refusal bad(std::string message, ident::PersistentId id = ident::kNoId)
   return Refusal{CornerCode::BadInput, id, std::move(message)};
 }
 
+/** The normal of the stand-in plane between the rim edges @p a and @p b. The face before @p a has the normal @p before, and
+ * the face after @p b has the normal @p after. Normals that differ by less than @p same are one. */
+Refusal rim_normal(V3 a, V3 b, V3 before, V3 after, double flat, double same, V3 &out)
+{
+  out = cross(a, b);
+  const bool straight = length(out) <= 1e-9;
+  if (straight) {
+    if (dot(a, b) > 0) {
+      return bad("the two rim edges lie on each other");
+    }
+    /* away from both faces; if they point in opposite directions, square to them */
+    V3 away = -1.0 * (cross(a, before) + cross(after, b));
+    if (length(away) <= 2 * std::max(flat, 1e-9)) {
+      away = after;
+    }
+    out = cross(a, away);
+  }
+  out = (1 / length(out)) * out;
+  /* a face in the same plane has its front on the same side */
+  const auto lies_on = [&](V3 n) { return length(cross(out, n)) <= same && dot(out, n) < 0; };
+  if (lies_on(before) || lies_on(after)) {
+    out = -1.0 * out;
+    if (lies_on(before) || lies_on(after)) {
+      return {CornerCode::FoldedFaces, ident::kNoId, "the two faces at the ends of a rim lie on each other"};
+    }
+  }
+  return {};
+}
+
 /** Checks the input and finds the groups. If no edge is selected, @p distance takes the place of the largest distance.
  * Without it, such a corner is refused, and edges have to be closer to the planes of their faces. */
 Refusal read_input(const ChamferCorner &c, std::optional<double> distance, Reading &out)
@@ -60,19 +89,25 @@ Refusal read_input(const ChamferCorner &c, std::optional<double> distance, Readi
     return bad("the rounding step, the grid or the flat angle is out of range");
   }
 
+  if (c.open < -1 || c.open >= k) {
+    return bad("the gap at a rim is out of range");
+  }
+
   /* the ring starts at the smallest face id */
+  out.start = c.open == 0 ? 1 : 0;
   for (int i = 1; i < k; i++) {
-    if (c.faces[i].id < c.faces[out.start].id) {
+    if (i != c.open && c.faces[i].id < c.faces[out.start].id) {
       out.start = i;
     }
   }
   const auto input = [&](int i) { return (out.start + i) % k; };
+  const int gap = c.open < 0 ? -1 : (c.open + k - out.start) % k;
 
   for (int i = 0; i < k; i++) {
     const ChamferCorner::Face &f = c.faces[input(i)];
     const ChamferCorner::Edge &e = c.edges[input(i)];
     V3 n, d;
-    if (!unit(f.normal, n)) {
+    if (i != gap && !unit(f.normal, n)) {
       return bad("a face has no normal", f.id);
     }
     if (!unit(e.direction, d)) {
@@ -81,6 +116,9 @@ Refusal read_input(const ChamferCorner &c, std::optional<double> distance, Readi
     out.normal.append(n);
     out.dir.append(d);
     if (e.selected) {
+      if (gap >= 0 && (i == gap || i == (gap + 1) % k)) {
+        return bad("a selected edge has a face on one side only", e.id);
+      }
       for (const double x : e.distance) {
         if (!(x > 0) || !std::isfinite(x)) {
           return bad("a distance isn't positive", e.id);
@@ -89,7 +127,7 @@ Refusal read_input(const ChamferCorner &c, std::optional<double> distance, Readi
       }
     }
     for (int j = 0; j < i; j++) {
-      if (c.faces[input(j)].id == f.id) {
+      if (i != gap && j != gap && c.faces[input(j)].id == f.id) {
         return {CornerCode::FaceTwice, f.id, "a face is at the vertex twice"};
       }
       if (c.edges[input(j)].id == e.id) {
@@ -105,6 +143,15 @@ Refusal read_input(const ChamferCorner &c, std::optional<double> distance, Readi
     out.merge = std::max(1e-9, 16 * c.step / size);
     if (out.merge > (c.grid > 0 ? kMostMerge : 0.01) || c.grid / size > 0.5) {
       return bad("the distances are too small for the coordinates");
+    }
+  }
+
+  if (gap >= 0) {
+    const int next = (gap + 1) % k;
+    const Refusal no = rim_normal(out.dir[gap], out.dir[next], out.normal[(gap + k - 1) % k], out.normal[next], c.flat,
+                                  std::max({out.merge, c.flat, 1e-9}), out.normal[gap]);
+    if (no.code != CornerCode::Ok) {
+      return no;
     }
   }
 
@@ -168,7 +215,7 @@ Plane make_plane(V3 n, double d)
 bool Ring::same_plane(int p, int q) const
 {
   const Plane &a = planes[p].plane, &b = planes[q].plane;
-  return planes[p].name.kind == planes[q].name.kind && dot(a.n, b.n) > 0 &&
+  return planes[p].name.is_chamfer() == planes[q].name.is_chamfer() && dot(a.n, b.n) > 0 &&
          length(cross(a.n, b.n)) <= merge && std::fabs(a.d - b.d) <= merge;
 }
 
@@ -203,15 +250,24 @@ Refusal make_ring(const ChamferCorner &c, Ring &ring, bool straight)
   for (const int e : r.edges) {
     starts.append({e, V3()});
   }
-  for (int g = 0; g < m; g++) {
-    int best = ring.groups[g].faces[0];
-    for (const int i : ring.groups[g].faces) {
-      if (c.faces[input(i)].id < c.faces[input(best)].id) {
+  /* the gap at a rim is alone in its group, or it has no say there */
+  const auto is_rim = [&](int g) { return ring.groups[g].faces.size() == 1 && input(ring.groups[g].faces[0]) == c.open; };
+  Vector<int> smallest; /* the face of each group with the smallest id */
+  for (const Group &group : ring.groups) {
+    int best = group.faces[0];
+    for (const int i : group.faces) {
+      if (input(best) == c.open || (input(i) != c.open && c.faces[input(i)].id < c.faces[input(best)].id)) {
         best = i;
       }
     }
-    V3 n = normal[best];
-    for (int h = 0; h < g; h++) {
+    smallest.append(best);
+  }
+  const auto set_normal = [&](int g) {
+    V3 n = normal[smallest[g]];
+    for (int h = 0; h < (is_rim(g) ? m : g); h++) {
+      if (is_rim(h)) {
+        continue;
+      }
       const V3 o = starts[h].n;
       if (length(cross(o, n)) <= std::max(c.flat, 1e-9)) {
         n = dot(o, n) > 0 ? o : -1.0 * o;
@@ -219,6 +275,13 @@ Refusal make_ring(const ChamferCorner &c, Ring &ring, bool straight)
       }
     }
     starts[g].n = n;
+  };
+  for (const bool rim : {false, true}) {
+    for (int g = 0; g < m; g++) {
+      if (is_rim(g) == rim) {
+        set_normal(g);
+      }
+    }
   }
   for (int g = 0; g < m; g++) {
     if (length(cross(starts[(g + m - 1) % m].n, starts[g].n)) <= 1e-9) {
@@ -259,11 +322,9 @@ Refusal make_ring(const ChamferCorner &c, Ring &ring, bool straight)
     }
     RingPlane r;
     r.plane = make_plane(b, 0);
+    r.plane.rim = is_rim(g);
     r.source = g;
-    r.name = {c.faces[input(ring.groups[g].faces[0])].id};
-    for (const int i : ring.groups[g].faces) {
-      r.name = std::min(r.name, CornerPlane{c.faces[input(i)].id});
-    }
+    r.name = r.plane.rim ? CornerPlane{c.vertex, CornerPlaneKind::Rim} : CornerPlane{c.faces[input(smallest[g])].id};
     ring.planes.append(r);
   }
   ring.bend = concave == 0 ? 1 : convex == 0 ? -1 : 0;
@@ -275,7 +336,9 @@ Refusal make_ring(const ChamferCorner &c, Ring &ring, bool straight)
   for (int p = 0; p < n; p++) {
     for (int q = 0; q < p; q++) {
       if (ring.same_plane(p, q)) {
+        const bool rim = ring.planes[p].plane.rim;
         ring.planes[p].plane = ring.planes[q].plane;
+        ring.planes[p].plane.rim = rim;
         break;
       }
     }
@@ -309,6 +372,11 @@ bool in_straight_edge(const ChamferCorner &c, StraightEdge &out, double distance
     return false;
   }
   /* the ring's face 0 has the smallest id */
+  for (const Group &g : r.groups) {
+    if (g.faces.size() == 1 && r.input(g.faces[0]) == c.open) {
+      return false;
+    }
+  }
   const Vector<int> &one = r.groups[0].faces;
   const int from = std::find(one.begin(), one.end(), 0) != one.end() ? 0 : 1;
   for (const int s : {0, 1}) {

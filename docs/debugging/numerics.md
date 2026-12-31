@@ -434,3 +434,12 @@ Part of [the debugging guide](../debugging.md): predicates, determinism, certifi
 - **Fix / technique:** give all faces that count as one plane the normal of the largest one. Take the direction from the edge's own ends and put it into that plane (`Planner::make_straight` in `ops/chamfer/chamfer_plan.cc`).
 - **A trap with the same cause:** distances that should be equal but differ by rounding have to be made equal along the whole line. Doing it at one vertex bends the chamfer, because its other end keeps the old distance.
 - **How to spot it:** turn boxes with divided faces by random angles, and compare the refusals with those of `double` (`test_ops_chamfer_in_line_random`).
+
+## A straight rim gives another chamfer on the lattice than with double
+
+- **Symptom:** a chamfer that ends at the rim of an open sheet is up to 2 units off, or refused with "an edge doesn't lie in the planes of its faces". It happens only on the lattice, at some angles, and where the rim is straight.
+- **Cause:** the plane between the two rim edges comes from their cross product. If they are in one line, that is only rounding error.
+- **Fix / technique:** decide from the edges' lengths whether the rim is straight. Then use the line through the far ends as the direction of both edges, and turn the normals of both faces beside the rim so that the faces contain it
+  (`Planner::corner_of` in `ops/chamfer/chamfer_plan.cc`).
+- **A trap:** a face that is exactly flat on the lattice can still be turned by rounding. How flat it is says nothing about that. `PlanFace::rounding` is the limit to use when two normals are compared.
+- **How to spot it:** turn one sheet by 200 angles and compare the points with those of `double` (`test_ops_chamfer_rim`).

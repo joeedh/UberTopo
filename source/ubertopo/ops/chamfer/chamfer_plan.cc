@@ -62,6 +62,7 @@ CornerPatchStyle patch_style(ChamferCornerStyle style)
 
 } // namespace
 
+/* Of a face, as seen from the ring's front. */
 template <geom::CoordType C> double3 Planner<C>::normal_in(const PlanCornerRing &r, size_t i) const
 {
   return scaled(face_of(r.faces[i]).normal, r.turned[i] ? -1 : 1);
@@ -69,10 +70,16 @@ template <geom::CoordType C> double3 Planner<C>::normal_in(const PlanCornerRing 
 
 /* The direction of an edge for the solver, which wants it to lie in the planes of both faces. With coordinates on a
  * lattice, a short edge can be off by more than it takes. */
-template <geom::CoordType C> double3 Planner<C>::edge_direction(const PlanCornerRing &r, size_t i) const
+template <geom::CoordType C>
+double3 Planner<C>::edge_direction(const PlanCornerRing &r, const std::vector<double3> &normals, size_t i) const
 {
   const double3 p = at(r.vert), d = unit(sub(at(other_end(r.edges[i], r.vert)), p));
-  const double3 a = normal_in(r, (i + r.faces.size() - 1) % r.faces.size()), b = normal_in(r, i);
+  const size_t before = (i + r.faces.size() - 1) % r.faces.size();
+  if (int(before) == r.open || int(i) == r.open) {
+    const double3 &n = normals[int(i) == r.open ? before : i];
+    return unit(sub(d, scaled(n, dot(n, d))));
+  }
+  const double3 a = normals[before], b = normals[i];
   if (std::fabs(dot(d, a)) <= 1e-6 && std::fabs(dot(d, b)) <= 1e-6) {
     return d;
   }
@@ -83,6 +90,22 @@ template <geom::CoordType C> double3 Planner<C>::edge_direction(const PlanCorner
   }
   const double3 m = unit(double3(a[0] + b[0], a[1] + b[1], a[2] + b[2]));
   return sub(d, scaled(m, dot(m, d)));
+}
+
+/* Whether the two rim edges at a vertex are in one line, as far as rounding lets them. Then @p line is that line's direction, away
+ * from the vertex along the edge before the gap. */
+template <geom::CoordType C> bool Planner<C>::straight_rim(const PlanCornerRing &r, double3 &line) const
+{
+  const double3 p = at(r.vert);
+  double3 far[2];
+  double off = 0;
+  for (int s = 0; s < 2; s++) {
+    far[s] = at(other_end(r.edges[(size_t(r.open) + s) % r.edges.size()], r.vert));
+    off += 2 * step_at<C>(std::max(largest_of(p), largest_of(far[s]))) / length(sub(far[s], p));
+  }
+  const double3 a = unit(sub(far[0], p)), b = unit(sub(far[1], p));
+  line = unit(sub(far[0], far[1]));
+  return dot(a, b) < 0 && length(cross(a, b)) <= std::max(off, 1e-9);
 }
 
 /* In the middle of a straight edge, all faces of a side get the plane of the largest one, whose normal is the most exact.
@@ -96,6 +119,12 @@ void Planner<C>::make_straight(const PlanCornerRing &r, std::vector<double3> &no
     const auto &faces = r.straight->faces[s];
     uint32_t largest = faces[0];
     for (const uint32_t i : faces) {
+      if (int(i) == r.open) {
+        continue;
+      }
+      if (int(largest) == r.open) {
+        largest = i;
+      }
       const PlanFace &f = face_of(r.faces[i]), &best = face_of(r.faces[largest]);
       if (f.area > best.area || (f.area == best.area && f.id < best.id)) {
         largest = i;
@@ -122,16 +151,41 @@ template <geom::CoordType C> ChamferCorner Planner<C>::corner_of(const PlanCorne
   double most = 0, unsure = 0;
   std::vector<double3> normals, directions;
   for (size_t i = 0; i < r.faces.size(); i++) {
-    normals.push_back(normal_in(r, i));
-    directions.push_back(edge_direction(r, i));
+    normals.push_back(int(i) == r.open ? double3(0, 0, 0) : normal_in(r, i));
+  }
+  /* If the rim edges are in one line, the direction of the stand-in plane comes from the faces beside them, and rounding must
+   * not have a say. So both faces get planes that contain exactly that line. */
+  const size_t n = r.faces.size();
+  double3 rim;
+  const bool straight = r.open >= 0 && straight_rim(r, rim);
+  if (straight) {
+    const size_t before = (size_t(r.open) + n - 1) % n, after = (size_t(r.open) + 1) % n;
+    for (const size_t i : {before, after}) {
+      normals[i] = unit(sub(normals[i], scaled(rim, dot(rim, normals[i]))));
+    }
+    /* The solver can't tell a small bend from two rounded faces in one plane. */
+    const double rounding = face_of(r.faces[before]).rounding + face_of(r.faces[after]).rounding;
+    const double same = dot(normals[before], normals[after]) < 0 ? -1 : 1;
+    if (length(sub(normals[after], scaled(normals[before], same))) <= rounding) {
+      normals[after] = scaled(normals[before], same);
+    }
+  }
+  for (size_t i = 0; i < n; i++) {
+    directions.push_back(edge_direction(r, normals, i));
+  }
+  if (straight) {
+    directions[r.open] = rim;
+    directions[(size_t(r.open) + 1) % n] = scaled(rim, -1);
   }
   if (r.straight) {
     make_straight(r, normals, directions);
   }
   for (size_t i = 0; i < r.faces.size(); i++) {
-    const PlanFace &f = face_of(r.faces[i]);
     ChamferCorner::Face face;
-    face.id = f.id;
+    if (int(i) != r.open) {
+      face.id = face_of(r.faces[i]).id;
+      unsure = std::max(unsure, face_of(r.faces[i]).unsure);
+    }
     ChamferCorner::Edge edge;
     edge.id = k_.edge_id(r.edges[i]);
     for (int x = 0; x < 3; x++) {
@@ -146,12 +200,12 @@ template <geom::CoordType C> ChamferCorner Planner<C>::corner_of(const PlanCorne
       edge.distance[1] = c.distance[1 - s];
       most = std::max({most, c.distance[0], c.distance[1]});
     }
-    unsure = std::max(unsure, f.unsure);
     out.faces.append(face);
     out.edges.append(edge);
   }
   out.material = material(r.faces, r.turned);
   out.square = r.square;
+  out.open = r.open;
   most = most > 0 ? most : distance;
   const double step = step_at<C>(largest_of(at(r.vert)) + most);
   /* The solver joins points closer than 16 of its steps. */
@@ -276,7 +330,7 @@ template <geom::CoordType C> EditCode Planner<C>::refuse_corner(const PlanCorner
     if (s.id == ident::kNoId) {
       break;
     }
-    if (p_.faces[r.faces[i]].id == s.id) {
+    if (int(i) != r.open && p_.faces[r.faces[i]].id == s.id) {
       kind = ElemKind::Face, id = s.id;
     }
     if (k_.edge_id(r.edges[i]) == s.id) {
@@ -427,7 +481,7 @@ bool Planner<C>::in_place(const PlanCornerRing &r, const CornerWay &way, uint32_
 {
   double most = from_chamfers(r, way.points[point], x);
   for (size_t i = 0; i < r.faces.size(); i++) {
-    if (is_on(way.points[point], p_.faces[r.faces[i]].id, CornerPlaneKind::Face)) {
+    if (int(i) != r.open && is_on(way.points[point], p_.faces[r.faces[i]].id, CornerPlaneKind::Face)) {
       most = std::max(most, std::fabs(dot(p_.faces[r.faces[i]].normal, x)));
     }
     if (r.chamfer[i] < 0 && last_of(way.faces[i]) == point) {
@@ -499,7 +553,7 @@ EditCode Planner<C>::place_points(PlanCornerRing &r, std::vector<geom::Point<C>>
       }
     }
     for (const uint32_t f : r.faces) {
-      for (int x = 0; x < 3; x++) {
+      for (int x = 0; x < 3 && f != NONE; x++) {
         if (p_.faces[f].level[x] && on(p_.faces[f].id, CornerPlaneKind::Face)) {
           q[x] = p[x];
         }
@@ -703,11 +757,11 @@ template <geom::CoordType C> void Planner<C>::make_patch(uint32_t ri)
   }
 }
 
-/* The old face that a face at a corner is or follows. */
+/* The old face that a face at a corner is or follows. NONE for the gap at a rim. */
 template <geom::CoordType C> uint32_t Planner<C>::followed(const PlanCornerRing &r, const CornerPlane &plane) const
 {
   for (const uint32_t f : r.faces) {
-    if (plane == CornerPlane{p_.faces[f].id, CornerPlaneKind::Face}) {
+    if (f != NONE && plane == CornerPlane{p_.faces[f].id, CornerPlaneKind::Face}) {
       return f;
     }
   }
@@ -726,7 +780,8 @@ template <geom::CoordType C> uint32_t Planner<C>::followed(const PlanCornerRing 
   return NONE;
 }
 
-/* The old edge at a corner between two faces, the one with the smallest id if there are several. */
+/* The old edge at a corner between two faces, the one with the smallest id if there are several. With NONE for one of them it
+ * is the rim edge of the other one. */
 template <geom::CoordType C> EdgeRef Planner<C>::between(const PlanCornerRing &r, uint32_t a, uint32_t b) const
 {
   EdgeRef out;

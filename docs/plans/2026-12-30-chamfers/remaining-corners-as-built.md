@@ -111,7 +111,7 @@ automatic material and for refusals are those of the plan.
   - A looser test changed the results of ordinary corners in the prototype, so the plan ruled it out.
 - **An end face only a step or two wide** can be refused with `Edit` on the lattice. This is rare: at most 3 of 300,000 calls.
 - **Strict bodies:** if a complex takes only exactly flat faces, rounding can refuse a chamfer with "this face wouldn't be flat after rounding", as at other corners.
-- **The corner log doesn't have `square`.** A logged corner of this kind is solved again without it.
+- **The corner log didn't have `square`.** Step 3 added it.
 
 ### What the next steps have to know
 
@@ -134,3 +134,67 @@ automatic material and for refusals are those of the plan.
 - **Deliberate mistakes:** 19 errors, each in a copy of the code, all made a test fail ([list](remaining-corners-evidence.md#deliberate-mistakes-in-the-operator)).
 - **Run in Release with clang-cl, all passed:** all 16 short chamfer tests in `ut_tests_ops`, `test_ops_chamfer_sweep --long --style automatic` and `test_ops_chamfer_csg --long`. The new random test ran as a separate program with far more
   bodies than `--long` has. Not run: the long sweeps of the other three styles, the long versions of the other chamfer tests, other compilers, and sanitizers.
+
+## Step 3: open sheets
+
+Built on 2026-12-31. A chamfer can end at the rim of an open sheet, in all four styles and with `double`, `float` and lattice coordinates. Straight rims on the lattice, which the plan left open, work too, so
+the refusal that the plan had as a fallback isn't needed.
+
+### What was built
+
+- **The ring has a gap.** `read_ring()` walks around the vertex, and at a rim it goes back to the start and walks the other way. `ChamferCorner::open` is the index of the gap, and `CornerPlaneKind::Rim` with the vertex's ID is the name of its plane.
+- **The solver makes the stand-in plane** (`rim_normal` in `corner_ring.cc`) as the plan describes. The tests for faces that cross leave it out, and no end face uses it.
+- **`OpenEdge` now means** that a selected edge is itself part of the rim. The message names that edge.
+- **New edges at a rim** get the marks and other values of the old rim edge, on the face that the chamfer or end face follows.
+- **Lines go on along a rim** if only two planes meet at the vertex, counting the gap. Rim edges have no side A of their own and don't count as the edge with the smallest ID.
+- **The corner log** has the gap (`open` and its index) and `square`, as optional words at the end of a line. Older lines can still be read.
+
+### Straight rims on the lattice
+
+Rounding bends a straight rim a little, and then `a × b` is only rounding error. Three things together solve it (`straight_rim()` and `corner_of()` in `chamfer_plan.cc`):
+
+- **The line:** a rim counts as straight if it bends by no more than rounding allows, from the lengths of its two edges. Both edges then get exactly the direction of the line through their far ends.
+- **The faces beside it:** their normals are turned so that both faces contain this line. The sum that gives the plane's direction then has no part from rounding.
+- **Nearly parallel faces:** if the two normals still differ only by rounding, they are made equal or exactly opposite. A Z-shaped sheet needs this, because the sum is zero there.
+
+The sheet of the review gives the points of `double` within 0.001 units in all 1,200 calls, and none is refused ([numbers](remaining-corners-evidence.md#straight-rims-on-the-lattice)).
+
+### What differs from the plan
+
+- **The gap is joined with every group in its plane,** not only with its neighbours. Otherwise some block bodies were refused with `NoWay`, where a face on the other side of the vertex lies in the gap's plane. In such a joined group, the
+  real faces give the name and the exact normal.
+- **`PlanFace::rounding`** is new: how far rounding can have turned a face. The existing `unsure` is almost zero for faces that are exactly flat, but rounding turns those too.
+- **The choice between several ways** needed no new rule. A sheet has no solid side, so only the length of the new edges decides between several ways.
+- **The refusal test** for `OpenEdge` was rewritten, because a corner at a rim isn't refused any more.
+- **The sweep has open bodies already.** The plan had them in step 5.
+
+### Limits
+
+- **A rim that is really bent,** but by little more than rounding, is not straight. Its plane then follows the bend, and the result can jump by more than the chamfer's width. The plan names this limit.
+- **`FoldedFaces`:** if the two faces at the ends of a rim lie in the gap's plane and have opposite fronts, the gap can't match both, and the chamfer is refused.
+- **Several ways of nearly the same length:** the lattice can take another way than `double`, as at closed corners ([numbers](remaining-corners-evidence.md#random-fans-with-a-straight-rim)).
+- **Very thin fans:** where neighbouring faces differ by less than 0.1 in their normals and the body is small, 8 of about 13,300 lattice results failed the shared checks, mostly with "a chamfer follows the wrong face". Their points agree with `double`
+  within a few steps. The checks seem to be too strict there, but that wasn't proved.
+
+### What step 4 has to know
+
+- **`read_ring()` reads one fan** and refuses if it hasn't seen every edge at the vertex. `PlanCornerRing::open` is already kept by ring, and open and closed fans can be handled the same way.
+- **The name of the gap's plane is the vertex's ID.** Two open fans at one vertex would have the same name for two planes. Whether new elements could then get the same ID has to be checked. If so, the name needs one more part.
+- **Everything that is looked up by vertex** has to be by fan: `corner_at_`, `Follow`, and the chosen ways and styles.
+- **`Expected::meeting()`** in `chamfer_sides.h` says "not straight" if there are more than two rim edges at a vertex. That matches the operator, whose lines stop at several fans.
+
+### Tests
+
+- **`test_ops_chamfer_rim`** (new, 7 s, and 93 s with `--long`):
+  - Every row of the plan's table, with points worked out by hand, in four styles.
+  - A straight rim, a Z-shaped sheet, and one of triangles at 200 angles, the lattice compared with `double`.
+  - Random hulls, divided boxes and prisms without some of their faces, compared with the closed body. The missing faces have no chamfered edge and don't touch each other, so all other faces must be the same.
+  - Lines behind a rim with shuffled IDs, all sets of edges at a corner of six faces without one of them, ways chosen by name, marks, towers without a bottom, `FoldedFaces`, the solver with a gap, and the log.
+- **`test_ops_chamfer_sweep`** also has open bodies: 6 in the short run and 200 in the long one, with one to three faces removed.
+- **`--part i/n`** makes the sweep use every n-th body. All bodies are still made, so that the random numbers stay the same. In the short run, the counts of three parts add up to the whole.
+  CTest has four parts for each style instead of one long run.
+- **The shared checks** know the gap, rim edges and lines behind a rim, without using the operator's code. They also know now that outside is where the body isn't solid. Before, they took the front of the face with the smaller ID. That was wrong for a closed box
+  inside an open one.
+- **Deliberate mistakes:** 16, each in a copy of the code, and each made `test_ops_chamfer_rim` fail ([list](remaining-corners-evidence.md#deliberate-mistakes-at-rims)).
+- **Run in Release with clang-cl, all passed:** all 17 short chamfer tests in `ut_tests_ops`, and `test_ops_chamfer_csg --long`. `test_ops_chamfer_rim --long` and the open bodies of the long sweep passed in separate programs with the same code.
+- **Not run:** the long sweeps as a whole, the long versions of the other chamfer tests, other compilers, and sanitizers. So the time of one part of the sweep isn't measured.

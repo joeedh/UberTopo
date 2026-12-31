@@ -15,6 +15,11 @@ bool pairs_match(const Vector<Half> &halves)
   return true;
 }
 
+CornerPlane plane_of_face(const ChamferCorner &corner, int i)
+{
+  return i == corner.open ? CornerPlane{corner.vertex, CornerPlaneKind::Rim} : CornerPlane{corner.faces[i].id};
+}
+
 bool write_pieces(const ChamferCorner &corner, const Ring &ring, const Points &points, const Vector<Piece> &pieces,
                   CornerWay &way, Vector<int> *numbers)
 {
@@ -28,7 +33,7 @@ bool write_pieces(const ChamferCorner &corner, const Ring &ring, const Points &p
   for (const Piece &p : pieces) {
     CornerPlane name = p.name;
     if (name.kind == CornerPlaneKind::Face) {
-      name.id = corner.faces[p.source].id; /* not that of its group */
+      name = plane_of_face(corner, p.source); /* not that of its group */
     }
     names.append(name);
     Vector<uint32_t> &list = name.is_patch()     ? way.patch[name.number].outline

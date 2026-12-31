@@ -140,7 +140,7 @@ Median of 25 calls, with the validation at the commit, `double`. The lattice tak
 - **A tiny edge can remain on the lattice** where several planes meet in one point, if rounding puts the points one step apart. That happened in 3 of
   1,000 calls on a turned star-shaped prism, and in none on a turned box. The body is valid, but a second chamfer
   at such an edge is refused as `TooLong`.
-- **Two of stage 3's corners** are refused by name: `OpenEdge` and `SeveralFans`.
+- **One of stage 3's corners** is refused by name: `SeveralFans`. Corners at the rim of an open sheet [came later](remaining-corners-as-built.md#step-3-open-sheets).
 - **Edges in one line work since [step 2 of stage 3](remaining-corners-as-built.md#step-2-edges-in-one-line-the-operator),** also beside a face that is divided across the chamfered edge. `EdgesInLine`
   now only means that the distances of two parts of a straight edge cross.
 

@@ -4,7 +4,10 @@
  * places and ids, and uses nothing of the operator.
  *
  * Two edges in one line are one straight edge if exactly two planes meet at the vertex between them. All edges of such a line
- * have the same side A, and the areas of all faces that touch it count for the face that they follow. */
+ * have the same side A, and the areas of all faces that touch it count for the face that they follow.
+ *
+ * The faces around a vertex on the rim of a sheet leave a gap. It counts as one more plane, through both rim edges, so a line can
+ * go on along a rim. There it has a face on one side only. Such a part is never chamfered and has no side A of its own. */
 
 #include <algorithm>
 #include <array>
@@ -32,7 +35,7 @@ inline Inwards into_face(const FaceShape &f, const EdgeShape &e)
   return {};
 }
 
-/* Faces by id. Side A is empty if both faces are on the left, or none. */
+/* Faces by id. */
 struct EdgeRules {
   PersistentId side_a, follows;
 };
@@ -74,7 +77,7 @@ public:
   }
 
 private:
-  /* The faces on both sides of a line, and its edges with their own face on each side. */
+  /* The faces on both sides of a line, and its edges with their own face on each side. At a rim, that is no id. */
   struct Line {
     std::set<PersistentId> side[2];
     std::map<PersistentId, std::array<PersistentId, 2>> parts;
@@ -82,7 +85,7 @@ private:
   struct Meeting {
     bool straight = false;
     PersistentId part[2];
-    std::map<PersistentId, int> group; /* of each face: 0 or 1 */
+    std::map<PersistentId, int> group; /* of each face: 0 or 1. The gap at a rim has no id */
   };
 
   const Picture &body_;
@@ -114,8 +117,14 @@ private:
       return f;
     };
     const std::vector<PersistentId> &edges = at_.at(vertex);
+    std::vector<const EdgeShape *> rim;
     for (const PersistentId &id : edges) {
       const EdgeShape &e = body_.edges.at(id);
+      if (e.faces.size() == 1) {
+        rim.push_back(&e);
+        root.emplace(e.faces[0], e.faces[0]);
+        continue;
+      }
       if (e.faces.size() != 2) {
         return out;
       }
@@ -137,6 +146,18 @@ private:
         root[find(e.faces[0])] = find(e.faces[1]);
       }
     }
+    if (!rim.empty()) {
+      if (rim.size() != 2) {
+        return out;
+      }
+      const PersistentId gap = ident::kNoId;
+      root.emplace(gap, gap);
+      for (size_t i = 0; i < 2; i++) {
+        if (gap_in_plane(vertex, *rim[i], *rim[1 - i])) {
+          root[find(gap)] = find(rim[i]->faces[0]);
+        }
+      }
+    }
     std::map<PersistentId, int> number;
     for (const auto &[f, x] : root) {
       out.group[f] = number.emplace(find(f), int(number.size())).first->second;
@@ -144,7 +165,7 @@ private:
     std::vector<PersistentId> between;
     for (const PersistentId &id : edges) {
       const EdgeShape &e = body_.edges.at(id);
-      if (out.group.at(e.faces[0]) != out.group.at(e.faces[1])) {
+      if (out.group.at(e.faces[0]) != out.group.at(e.faces.size() == 2 ? e.faces[1] : ident::kNoId)) {
         between.push_back(id);
       }
     }
@@ -154,6 +175,23 @@ private:
       out.part[1] = between[1];
     }
     return out;
+  }
+
+  /* Whether the gap between two rim edges lies in the plane of @p own's face. It does if @p other lies in it. If both are in one
+   * line that says nothing. Then the gap is on the other side of the line than the faces beside it, so it is in the plane of
+   * either only if both are in one plane. */
+  bool gap_in_plane(PersistentId vertex, const EdgeShape &own, const EdgeShape &other) const
+  {
+    const auto away = [&](const EdgeShape &e) { return sub(e.at[e.ends[0] == vertex ? 1 : 0], e.at[e.ends[0] == vertex ? 0 : 1]); };
+    const D3 a = away(own), b = away(other);
+    const FaceShape &f = body_.faces.at(own.faces[0]), &g = body_.faces.at(other.faces[0]);
+    const double bend = len(cross(unit(a), unit(b))), rounded = slack<C>() * (1 / len(a) + 1 / len(b));
+    if (bend <= std::max(1e-9, 2 * rounded)) {
+      const double tilts = tilt(own.faces[0]) + tilt(other.faces[0]);
+      return len(sub(into_face(f, own).dir, into_face(g, other).dir)) <= std::max(1e-9, 5 * tilts);
+    }
+    const double off = std::fabs(dot(unit(f.normal), unit(b))) / bend, rounding = (tilt(own.faces[0]) + rounded) / bend;
+    return off <= 1e-9 || (doubt_ == Doubt::SamePlane && off <= 5 * rounding);
   }
 
   /* On a lattice, all numbers here are whole and below 2^53. */
@@ -200,11 +238,14 @@ private:
         }
         const int zero = m.group.at(line.parts.at(at)[0]); /* the group that is side 0 */
         for (const auto &[f, g] : m.group) {
-          line.side[g == zero ? 0 : 1].insert(f);
+          if (!(f == ident::kNoId)) {
+            line.side[g == zero ? 0 : 1].insert(f);
+          }
         }
         const EdgeShape &e = body_.edges.at(next);
-        const bool swap = m.group.at(e.faces[0]) != zero;
-        line.parts[next] = {e.faces[swap], e.faces[!swap]};
+        const PersistentId beside[2] = {e.faces[0], e.faces.size() == 2 ? e.faces[1] : ident::kNoId};
+        const bool swap = m.group.at(beside[0]) != zero;
+        line.parts[next] = {beside[swap], beside[!swap]};
         v = e.ends[e.ends[0] == v ? 1 : 0];
         at = next;
       }
@@ -224,11 +265,15 @@ private:
         a = side_a[it->second] == faces[0] ? 0 : 1;
       }
     }
-    if (a < 0) {
-      const auto &[id, faces] = *line.parts.begin();
-      const EdgeShape &e = body_.edges.at(id);
-      const bool left[2] = {into_face(body_.faces.at(faces[0]), e).left, into_face(body_.faces.at(faces[1]), e).left};
-      a = left[0] == left[1] ? -1 : left[0] ? 0 : 1;
+    for (const auto &[id, faces] : line.parts) {
+      if (a < 0 && body_.edges.at(id).faces.size() == 2) {
+        /* Seen from outside, the face with the smaller id is on the left, or else the other one is. Outside is in front of
+         * that face if only the side behind it is solid, or if nothing is known. */
+        const int smaller = faces[0] < faces[1] ? 0 : 1;
+        const FaceShape &f = body_.faces.at(faces[size_t(smaller)]);
+        const bool from_behind = f.solid_in_front && !f.solid_behind;
+        a = into_face(f, body_.edges.at(id)).left != from_behind ? smaller : 1 - smaller;
+      }
     }
     double area[2] = {0, 0};
     for (int s = 0; s < 2; s++) {
@@ -248,11 +293,8 @@ private:
       const int own = named == ident::kNoId ? a : named == faces[0] ? 0 : 1;
       const auto &material = edges[it->second].material;
       const From from = material ? material->from : From::Automatic;
-      EdgeRules &r = rules_[id];
-      if (own >= 0) {
-        r.side_a = faces[size_t(own)];
-        r.follows = faces[size_t(from == From::SideA ? own : from == From::SideB ? 1 - own : larger)];
-      }
+      rules_[id] = {faces[size_t(own)],
+                    faces[size_t(from == From::SideA ? own : from == From::SideB ? 1 - own : larger)]};
     }
   }
 };

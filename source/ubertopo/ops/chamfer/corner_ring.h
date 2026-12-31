@@ -78,6 +78,8 @@ struct Plane {
   V3 n;
   double d = 0;
   V3 x, y;
+  /** The stand-in plane at a rim. Nothing is there, so nothing can cross it, and it can't lie wrong. */
+  bool rim = false;
 
   double height(V3 p) const
   {

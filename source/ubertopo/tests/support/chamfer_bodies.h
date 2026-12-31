@@ -429,6 +429,39 @@ inline bool cut(Shape &s, const D3 &from, const D3 &to)
   return divide(s, from, to);
 }
 
+/* The faces in this order. Faces that aren't named are left out, and so are vertices without a face. If two lists start with
+ * the same faces, these and their vertices have the same names in both. */
+inline Shape only_faces(const Shape &s, const std::vector<uint32_t> &faces)
+{
+  Shape out;
+  std::map<uint32_t, uint32_t> now;
+  for (const uint32_t f : faces) {
+    out.faces.push_back(s.faces[f]);
+    for (std::vector<uint32_t> &loop : out.faces.back()) {
+      for (uint32_t &v : loop) {
+        const auto [it, added] = now.emplace(v, uint32_t(out.verts.size()));
+        if (added) {
+          out.verts.push_back(s.verts[v]);
+        }
+        v = it->second;
+      }
+    }
+  }
+  return out;
+}
+
+/* An open sheet: the shape without these faces. */
+inline Shape without(const Shape &s, const std::vector<uint32_t> &faces)
+{
+  std::vector<uint32_t> left;
+  for (uint32_t f = 0; f < s.faces.size(); f++) {
+    if (std::find(faces.begin(), faces.end(), f) == faces.end()) {
+      left.push_back(f);
+    }
+  }
+  return only_faces(s, left);
+}
+
 /* A box with its front at y = 0, its top at z = 5, and a vertex at (4, 0, 5) in the middle of the edge between them. From
  * there, edges divide the top, ending at these x on its back, and the front, ending at these x on its bottom. */
 inline Shape box_in_line(const std::vector<double> &back = {}, const std::vector<double> &bottom = {}, double height = 5)

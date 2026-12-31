@@ -16,8 +16,8 @@ template <geom::CoordType C> EditCode Planner<C>::read()
   return EditCode::Ok;
 }
 
-/* An edge at a corner has to be straight and have two faces. */
-template <geom::CoordType C> EditCode Planner<C>::check_edge(EdgeRef e)
+/* An edge at a corner has to be straight and have two faces, or one if it @p can_be_rim. */
+template <geom::CoordType C> EditCode Planner<C>::check_edge(EdgeRef e, bool can_be_rim)
 {
   if (!k_.edges.template get<".e.curve">()[e.i].none()) {
     return no_edge(ChamferRefusal::CurvedEdge, e, "an edge at a corner of the chamfer is curved", EditCode::CurvedEdge);
@@ -28,7 +28,8 @@ template <geom::CoordType C> EditCode Planner<C>::check_edge(EdgeRef e)
     case 0:
       return no_edge(ChamferRefusal::WireEdge, e, "an edge at a corner of the chamfer has no faces");
     case 1:
-      return no_edge(ChamferRefusal::OpenEdge, e, "an edge at a corner of the chamfer has a face on one side only");
+      return can_be_rim ? EditCode::Ok :
+                          no_edge(ChamferRefusal::OpenEdge, e, "an edge to chamfer has a face on one side only");
     case 2:
       return EditCode::Ok;
     default:
@@ -55,7 +56,7 @@ template <geom::CoordType C> EditCode Planner<C>::read_edges()
         return no_edge(ChamferRefusal::BadDistance, e.edge, "a distance has to be larger than 0");
       }
     }
-    if (const EditCode c = check_edge(e.edge); c != EditCode::Ok) {
+    if (const EditCode c = check_edge(e.edge, false); c != EditCode::Ok) {
       return c;
     }
   }
@@ -116,7 +117,7 @@ template <geom::CoordType C> EditCode Planner<C>::read_faces()
   for (const PlanCornerRing &r : p_.corners) {
     EditCode bad = EditCode::Ok;
     k_.for_each_edge_at(r.vert, [&](EdgeRef e) {
-      if (bad != EditCode::Ok || (bad = check_edge(e)) != EditCode::Ok) {
+      if (bad != EditCode::Ok || (bad = check_edge(e, true)) != EditCode::Ok) {
         return;
       }
       k_.for_each_radial(e, [&](CoedgeRef c) { faces.emplace(k_.face_id(k_.face_of(c)), k_.face_of(c).i); });
@@ -206,14 +207,15 @@ template <geom::CoordType C> ChamferRefusal Planner<C>::read_face(PlanFace &pf, 
   for (int x = 0; x < 3; x++) {
     pf.level[x] = lo[x] == hi[x];
   }
+  const double step = step_at<C>(largest);
+  pf.rounding = 2 * std::max(flat.off(), step) * length(sub(hi, lo)) / pf.area;
   if (k_.face_proj_axis(f) >= 0) {
-    const double step = step_at<C>(largest);
     /* A corner that was rounded to a lattice is less than a step from the plane it should be in. */
     if (!flat.known || (topo::kFlatTolerance<C> ? !flat.flat() : flat.off() > 2 * step)) {
       off = flat.off();
       return ChamferRefusal::BentFace;
     }
-    pf.unsure = 2 * std::max(flat.off(), step) * length(sub(hi, lo)) / pf.area;
+    pf.unsure = pf.rounding;
   }
   return ChamferRefusal::None;
 }
@@ -222,6 +224,9 @@ template <geom::CoordType C> ChamferRefusal Planner<C>::read_face(PlanFace &pf, 
 template <geom::CoordType C>
 CornerMaterial Planner<C>::material(std::span<const uint32_t> faces, const std::vector<bool> &turned) const
 {
+  if (std::find(faces.begin(), faces.end(), NONE) != faces.end()) {
+    return CornerMaterial::None; /* the rim of a sheet */
+  }
   const auto *column = topo::occupancy_column(k_);
   bool solid[2] = {false, false}, both_sides = false;
   for (size_t i = 0; i < faces.size(); i++) {
@@ -271,8 +276,8 @@ template <geom::CoordType C> EditCode Planner<C>::finish_chamfers()
   return EditCode::Ok;
 }
 
-/* The faces around a vertex, counter-clockwise seen from the front of the one with the smallest id. False if they aren't one
- * closed fan. */
+/* The faces around a vertex, counter-clockwise seen from the front of the one with the smallest id. At a rim, the gap has a
+ * place too. False if they aren't one fan. */
 template <geom::CoordType C> bool Planner<C>::read_ring(PlanCornerRing &r) const
 {
   CoedgeRef start; /* leaves the vertex */
@@ -285,21 +290,45 @@ template <geom::CoordType C> bool Planner<C>::read_ring(PlanCornerRing &r) const
       }
     });
   });
-  CoedgeRef c = start;
-  bool turned = false; /* c is then the coedge that comes to the vertex */
-  while (r.faces.size() <= edges) {
-    r.faces.push_back(face_index(k_.face_of(c)));
+  const auto add = [&](uint32_t face, bool turned, EdgeRef e) {
+    r.faces.push_back(face);
     r.turned.push_back(turned);
-    const EdgeRef e = k_.edge_of(c);
     r.edges.push_back(e);
     const auto it = chamfer_at_.find(e.i);
     r.chamfer.push_back(it == chamfer_at_.end() ? -1 : int(it->second));
+  };
+  CoedgeRef c = start;
+  bool turned = false; /* c is then the coedge that comes to the vertex */
+  while (r.faces.size() <= edges) {
+    add(face_index(k_.face_of(c)), turned, k_.edge_of(c));
     /* the face's other edge at the vertex, and the next face across it */
     const CoedgeRef far = turned ? k_.next(c) : k_.prev(c);
     c = k_.radial_next(far);
+    if (c == far) {
+      r.open = int(r.faces.size());
+      add(NONE, false, k_.edge_of(far));
+      break;
+    }
     turned = k_.start_vert(c) != r.vert;
     if (k_.edge_of(c) == r.edges[0]) {
       break;
+    }
+  }
+  if (r.open >= 0) {
+    /* the faces from the start to the other rim edge, the other way around */
+    std::vector<std::pair<CoedgeRef, bool>> back;
+    CoedgeRef first = start;
+    while (r.faces.size() + back.size() <= edges) {
+      const CoedgeRef over = k_.radial_next(first);
+      if (over == first) {
+        break;
+      }
+      turned = k_.start_vert(over) == r.vert;
+      first = turned ? k_.prev(over) : k_.next(over);
+      back.emplace_back(first, turned);
+    }
+    for (size_t i = back.size(); i-- > 0;) {
+      add(face_index(k_.face_of(back[i].first)), back[i].second, k_.edge_of(back[i].first));
     }
   }
   return r.faces.size() == edges;
