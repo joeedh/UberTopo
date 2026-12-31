@@ -4,6 +4,7 @@ All documents of the procedural plans and of the plans that followed from them. 
 
 - [procedural-tasklist.md](procedural-tasklist.md) — Master tasklist for the procedural systems: the eleven plans, in order, with what each covers and needs; what plans 3 to 9 found for the next ones; later tasks and open questions
 - [2026-12-31-parts-on-twisted-walls.md](2026-12-31-parts-on-twisted-walls.md) — Why placed windows, balconies and lamps stand beside twisted walls (**built**): the causes with measurements, the possible fixes with their costs, why only the guide should change, and what the pressure test broke
+- [2026-12-31-bridges.md](2026-12-31-bridges.md) — Procedural plan 12 (**draft 1**, not approved): gaps in a road with abutments, decks and piers over water and valleys, and culverts under dams
 - [2026-12-30-water.md](2026-12-30-water.md) — Procedural plan 11 (**built**, PD-056, a kept document is missing): lakes from a place and a level, rivers along a line, water as a body of its own, and ops that ask how deep and how far water is
   - [pressure-test.md](2026-12-30-water/pressure-test.md) — What the pressure test of draft 1 found, with its numbers
   - [stage-1-lakes.md](2026-12-30-water/stage-1-lakes.md) — Stage 1 (**built**, its tests not run yet): the type `water`, `water.lake` and `water.at`, how exact they are, what differs from the plan, what was measured, and what stage 2 calls
