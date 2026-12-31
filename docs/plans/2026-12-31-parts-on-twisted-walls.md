@@ -1,6 +1,6 @@
 # Parts on twisted walls
 
-- **Status:** approved by the owner on 2026-12-31. Nothing is built yet.
+- **Status:** approved by the owner on 2026-12-31. Built the same day (UberTopo#103, forgedcc#186): see [Outcome](#outcome).
 - **Question:** after `shape.twist` and `place.twist` with the same values, why do placed windows, balconies and lamps stand beside the wall or inside it, and what should be done?
 - **Before:** [the plan of the twist](2026-12-29-graph-bending.md), [place.twist](2026-12-29-graph-bending/stage-5-places.md), and [the guide](../design/procedural-buildings.md#parts-that-follow-a-twist-or-a-bend), which already names the limit.
 
@@ -147,11 +147,17 @@ A fresh reviewer got draft 1 and the code, without the reasoning, and measured w
 
 **Not checked by the reviewer:** the tables of whole buildings and of wrong values, how much panes fold, and tilted parts.
 
+## Outcome
+
+- **Guide:** "Parts on twisted walls" in [procedural-buildings.md](../design/procedural-buildings.md), and in short in forgedcc's guide to procedural graphs.
+- **Test:** points on the panelled 8 m walls at 10° a storey are at most 0.105 m off, and 0.349 m without panels. The limit is 0.12.
+- **Rule 4 was wrong about the bands.** The part gets the same bands as the building, and more bands for the part alone don't help, because the fold of the wall decides. The door of 1.0 × 2.2 m at 7.5° a storey was 0.39 m off in the middle of a blank 12 m wall, 0.10 m at its end, and at most 0.04 m on a wall with panels or windows.
+- **Panels need `margin` 0,** which the plan didn't say.
+
 ## What stays open
 
 - **The guide is enough for now** (the owner, 2026-12-31). If lamps on blank walls have to be exact without panels, an op needs a plan of its own. The reviewer's idea is to give it the shape before and after the twist, find the part's wall on the straight one, and move the part with that wall's triangle. That would keep intended distances and never choose another wall. Nobody has tried it.
 - **Gable triangles** stay whole, so parts on them can be off by cause 1.
 - **Unequal storeys** can't get a band each from one twist. Two twists after each other gave exact floors.
 - **Slanted walls after `shape.bend`** have cause 1 as well, up to 1.05 m in the same random test. They weren't measured apart here.
-- **Rule 4** was measured by the reviewer only, for one door.
 - **Not measured:** how much a wall with panels folds, round outlines, courtyards, slanted axes, and how far off a part has to be before people notice it. "Clearly" and "hardly" above are a judgement from pictures and numbers.
