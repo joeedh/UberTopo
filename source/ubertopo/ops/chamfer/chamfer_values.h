@@ -4,9 +4,9 @@
  * Values for the corners that a chamfer makes, such as UVs. They are computed from the old faces before anything changes.
  * Used only by chamfer.cc.
  *
- * Every new corner belongs to one old face: a trimmed face's corners to that face, those of a chamfer or an end face to the
- * face it follows. Only corners of that face give values, never those of a neighbour, so the two sides of a UV seam don't
- * mix. */
+ * Every new corner belongs to one old face: a trimmed face's corners to that face, those of a chamfer, an end face or a
+ * patch to the face it follows. Only corners of that face give values, never those of a neighbour, so the two sides of a UV
+ * seam don't mix. */
 
 #include <vector>
 

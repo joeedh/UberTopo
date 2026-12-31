@@ -352,22 +352,22 @@ private:
       if (c != EditCode::Ok) {
         return about(ElemKind::Face, f.id, c);
       }
-      match(vs, f.loop_sizes, made, true);
+      match(vs, f.loop_sizes, made);
     }
     for (const PlanChamfer &e : p_.chamfers) {
-      if (const EditCode c = make_new_face(e.outline, e.face_id, e.face[e.follow], true); c != EditCode::Ok) {
+      if (const EditCode c = make_new_face(e.outline, e.face_id, e.face[e.follow]); c != EditCode::Ok) {
         return about(ElemKind::Edge, e.edge_id, c);
       }
     }
     for (const PlanEnd &e : p_.ends) {
-      if (const EditCode c = make_new_face(e.outline, e.id, e.like, !e.patch); c != EditCode::Ok) {
+      if (const EditCode c = make_new_face(e.outline, e.id, e.like); c != EditCode::Ok) {
         return about(ElemKind::Vertex, p_.corners[e.corner].id, c);
       }
     }
     return EditCode::Ok;
   }
 
-  EditCode make_new_face(const std::vector<PlanVert> &outline, PersistentId id, uint32_t like, bool mixed)
+  EditCode make_new_face(const std::vector<PlanVert> &outline, PersistentId id, uint32_t like)
   {
     std::vector<VertRef> vs;
     for (const PlanVert v : outline) {
@@ -377,14 +377,13 @@ private:
     FaceRef made;
     const EditCode c = make_face(vs, {&size, 1}, id, p_.faces[like], made);
     if (c == EditCode::Ok) {
-      match(vs, {&size, 1}, made, mixed);
+      match(vs, {&size, 1}, made);
     }
     return c;
   }
 
-  /* Notes the new rows of a face, its sides, loops and corners, in the order of the plan. A face has a vertex only once.
-   * @p mixed: corner_mixes() has mixes for its corners. The corners of a patch keep the default values. */
-  void match(const std::vector<VertRef> &vs, std::span<const uint32_t> sizes, FaceRef made, bool mixed)
+  /* Notes the new rows of a face, its sides, loops and corners, in the order of the plan. A face has a vertex only once. */
+  void match(const std::vector<VertRef> &vs, std::span<const uint32_t> sizes, FaceRef made)
   {
     to_[2].push_back(made.i);
     to_[3].push_back(topo::face_side_index(made, 0));
@@ -397,10 +396,7 @@ private:
     for (const uint32_t size : sizes) {
       to_[4].push_back(k_.loop_of(starts.at(vs[at].i)).i);
       for (uint32_t i = 0; i < size; i++) {
-        if (mixed) {
-          to_[5].push_back(starts.at(vs[at].i).i);
-        }
-        at++;
+        to_[5].push_back(starts.at(vs[at++].i).i);
       }
     }
   }

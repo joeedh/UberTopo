@@ -318,3 +318,9 @@ Part of [the debugging guide](../debugging.md): flaky, slow or vacuous tests, mu
   with a solver that compared the exact lengths.
 - **Cause:** the corner solver places its points by the faces' normals. The edges' directions hardly matter, so the test moved nothing.
 - **Fix / technique:** move the normals. To see that a test of ties works, break the rounding in the solver: the results must then differ.
+
+## A test program that crashed looks as if it had passed
+
+- **Symptom:** a chamfer test run by hand printed nothing for two seconds, which looked like success. It had stopped at an exception that nobody caught.
+- **Cause:** on Windows such a program ends with code `0xC0000409` and prints no message. Behind a pipe (`test.exe | tail`), the shell shows the last program's exit code.
+- **Fix / technique:** run tests with `ctest`, or look at `${PIPESTATUS[0]}`. To find the exception, catch `std::exception` around the call in a scratch copy and print `what()`.

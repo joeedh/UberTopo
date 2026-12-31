@@ -287,6 +287,16 @@ const char *wrong_corner(const Picture &before, const Picture &now, const ops::C
       return "the faces of a patch";
     }
   }
+  /* If a face is divided in its plane, a contact line can cross the dividing edge and end beside the other half. */
+  const auto one_plane = [&](PersistentId f, PersistentId g) {
+    const auto a = before.faces.find(f), b = before.faces.find(g);
+    if (a == before.faces.end() || b == before.faces.end()) {
+      return false;
+    }
+    const D3 n = unit(a->second.normal);
+    return f == g || (len(cross(n, unit(b->second.normal))) < 1e-3 && faces.count(g) &&
+                      std::fabs(dot(n, sub(b->second.point, a->second.point))) < 8 * slack<C>());
+  };
   int sides = 0;
   for (const auto &[id, e] : now.edges) {
     const bool here[2] = {own.count(e.ends[0]) > 0, own.count(e.ends[1]) > 0};
@@ -302,7 +312,7 @@ const char *wrong_corner(const Picture &before, const Picture &now, const ops::C
       const PersistentId other = e.faces[e.faces.size() - 1 - i];
       if (it != chamfers.end()) {
         line = line || std::any_of(it->second->faces.begin(), it->second->faces.end(),
-                                   [&](const PersistentId &f) { return f == other; });
+                                   [&](const PersistentId &f) { return one_plane(f, other); });
       }
       of_patch += patch.count(e.faces[i]);
       if (patch.count(e.faces[i]) && !patch.count(other) && !chamfers.count(other) && !faces.count(other)) {

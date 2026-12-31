@@ -225,6 +225,7 @@ ut_test(test_ops_chamfer.cc ops ubertopo_ops)
 ut_test(test_ops_chamfer_corners.cc ops ubertopo_ops)
 ut_test(test_ops_chamfer_refuse.cc ops ubertopo_ops)
 ut_test(test_ops_chamfer_values.cc ops ubertopo_ops)
+ut_test(test_ops_chamfer_patch_values.cc ops ubertopo_ops)
 ut_test(test_ops_chamfer_material.cc ops ubertopo_ops)
 ut_test(test_ops_chamfer_sweep.cc ops ubertopo_ops)
 ut_test(test_ops_chamfer_corner_rules.cc ops ubertopo_ops)
@@ -555,6 +556,8 @@ set(ut_san_slow
   test_ops_chamfer test_ops_chamfer_sweep
   # 4 s in Release; not yet measured under a sanitizer
   test_ops_chamfer_corners
+  # 5 s in Release; not yet measured under a sanitizer
+  test_ops_chamfer_patch_values
   # 4 s in Release, 45 s with gcc under ASan and UBSan without optimization (2026-12-30)
   test_ops_chamfer_material)
 set_property(TEST ${ut_san_slow} APPEND PROPERTY LABELS san_slow)

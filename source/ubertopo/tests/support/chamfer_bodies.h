@@ -374,4 +374,31 @@ inline Shape cells_of(const std::array<int, 3> &n, std::vector<std::array<int, 3
   return *cells(n, [&](int x, int y, int z) { return set.count({x, y, z}) > 0; }, size);
 }
 
+/* Divides the first face without holes that has both corners into two in one plane. False if there is none. */
+inline bool divide(Shape &s, const D3 &from, const D3 &to)
+{
+  for (size_t f = 0; f < s.faces.size(); f++) {
+    const std::vector<uint32_t> loop = s.faces[f][0];
+    const auto at = [&](const D3 &p) {
+      return size_t(std::find_if(loop.begin(), loop.end(), [&](uint32_t v) { return s.verts[v] == p; }) - loop.begin());
+    };
+    const size_t a = at(from), b = at(to);
+    if (a == loop.size() || b == loop.size() || s.faces[f].size() != 1) {
+      continue;
+    }
+    std::vector<uint32_t> half[2];
+    for (int i = 0; i < 2; i++) {
+      const size_t first = i ? b : a, last = i ? a : b;
+      for (size_t j = first; j != last; j = (j + 1) % loop.size()) {
+        half[i].push_back(loop[j]);
+      }
+      half[i].push_back(loop[last]);
+    }
+    s.faces[f] = {half[0]};
+    s.faces.push_back({half[1]});
+    return true;
+  }
+  return false;
+}
+
 } // namespace chamfer_test

@@ -1,6 +1,6 @@
 # Chamfers: the styles of a corner
 
-Part of [the plan for chamfers](../2026-12-30-chamfers.md), first part of its stage 3. Status: **steps 1 and 2 are built** ([as built](corner-styles-as-built.md)), steps 3 and 4 are open. A prototype has tested the rules, an agent
+Part of [the plan for chamfers](../2026-12-30-chamfers.md), first part of its stage 3. Status: **steps 1 to 3 are built** ([as built](corner-styles-as-built.md)), step 4 is open. A prototype has tested the rules, an agent
 with fresh context has reviewed the plan, and its findings are worked in. [The measurements and the review](corner-styles-evidence.md) have a file of their own.
 
 - **[measured]** marks what the prototype showed. **[assumed]** marks what nobody has tried.
@@ -202,7 +202,7 @@ struct ChamferInput {
 
 ## Values and materials
 
-All of this is [assumed]. It extends the rules of [stage 2](stage-2.md).
+This extends the rules of [stage 2](stage-2.md). It is built, with one difference and one limit ([as built](corner-styles-as-built.md#step-3-as-built)).
 
 - **One vote for the whole patch:** all its faces follow the same face and get the same material, because a triangle in the middle may touch no chamfer. The vote is that of end faces,
   among all chamfers at the corner. Each of them shares an edge with the patch.
@@ -277,7 +277,6 @@ The other parts of stage 3 (open sheets, edges in one line, several fans) come a
 
 ## Not tested
 
-- Values of patches, and most of their materials: they are only planned here.
 - Open sheets, vertices with several fans, and edges in one line with a kept edge between faces in one plane.
 - More than six edges, except for the tent's top with eight.
 - Holes near a corner.

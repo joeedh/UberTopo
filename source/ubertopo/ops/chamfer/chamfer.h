@@ -221,8 +221,11 @@ ident::PersistentId chamfer_root(std::string_view seed);
  * - A chamfer and an end face get the columns of the face they follow, and of its sides and outer loop. Their corners get
  *   values as if they were unfolded into that face's plane: a chamfer about its contact line, an end face about the edge
  *   that it shares with the chamfer it follows. So a UV layout keeps its lengths, but can overlap itself.
- * - The faces of a patch get the columns of the face they follow, and of its sides and outer loop. Their corners get
- *   default values for now (step 3 of the plan for corner styles).
+ * - The faces of a patch get the same from the face they follow. One of them is unfolded like an end face, about its edge
+ *   with the largest chamfer among those that the corner's material comes from. The others are unfolded about the edges
+ *   between them. So in a UV layout the patch is one piece, and continues that chamfer.
+ * - If SideA or SideB is set for the corner, that chamfer may follow its other face. The end face or patch is then where it
+ *   would be if the chamfer followed the same face. So it touches the followed face in the layout, but not the chamfer.
  * - A new edge gets the values of the old edge between the two faces that the faces beside it follow. If they follow the
  *   same face, it gets default values. So seams and sharp edges go on around the chamfer, on one side of it.
  * - New ids come from the seed and the old elements' ids, and at a corner with a patch also from its style. The result is

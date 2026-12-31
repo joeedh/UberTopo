@@ -2,15 +2,13 @@
  * places of the corners, never with the operator's own sources. */
 
 #include <cstring>
-#include <random>
 
-#include "support/chamfer_values.h"
+#include "support/chamfer_uv.h"
 #include "support/curve_fixture.h"
 #include "ubertopo/topo/edit/journal.h"
 
 using namespace chamfer_test;
 using geom::Lattice;
-using litestl::math::double2;
 using litestl::math::float2;
 using ops::ChamferCornerMaterial;
 using ops::ChamferInput;
@@ -19,186 +17,13 @@ using From = ops::ChamferMaterial::From;
 
 namespace {
 
-/* A map from the plane of a face to UVs that keeps lengths. Each face has its own, so every edge is a seam. */
-struct FaceMap {
-  D3 u, v;
-  double at[2];
-  double2 operator()(const D3 &p) const
-  {
-    return double2(dot(u, p) + at[0], dot(v, p) + at[1]);
-  }
-};
-FaceMap map_of(const FaceShape &s, uint32_t seed)
-{
-  std::mt19937 rng(seed);
-  const D3 n = unit(s.normal), a = unit(cross(n, std::fabs(n[0]) < 0.8 ? D3{1, 0, 0} : D3{0, 1, 0})), b = cross(n, a);
-  const double angle = double(rng() % 6283) / 1000, c = std::cos(angle), d = std::sin(angle);
-  const auto mix = [&](double x, double y) { return plus(D3{a[0] * x, a[1] * x, a[2] * x}, b, y); };
-  return {mix(c, d), mix(-d, c), {double(rng() % 100) / 7, double(rng() % 100) / 9}};
-}
-
-double2 minus(const double2 &a, const double2 &b)
-{
-  return double2(a[0] - b[0], a[1] - b[1]);
-}
-double size(const double2 &a)
-{
-  return std::sqrt(a[0] * a[0] + a[1] * a[1]);
-}
-/* Twice the area that UVs enclose, negative if they are mirrored. */
-double enclosed(const std::vector<double2> &p)
-{
-  double out = 0;
-  for (size_t i = 0; i < p.size(); i++) {
-    const double2 &a = p[i], &b = p[(i + 1) % p.size()];
-    out += a[0] * b[1] - a[1] * b[0];
-  }
-  return out;
-}
-
-/**
- * How far UVs can be from where the corner's place says. A corner's values come from its place along an edge or in a
- * triangle, but its place was rounded: across the edge by up to a step, which the UVs don't follow. On an unfolded face,
- * both the contact line and the corner are off. The solver's own numbers are off by 1e-9 at most.
- */
-template <geom::CoordType C> constexpr double uv_slack()
-{
-  return 4 * slack<C>();
-}
-
-struct Seen {
-  int longer = 0, inside = 0, holes = 0, ends = 0, unfolded = 0, other_side = 0;
-};
-
 /* Chamfers a body with a linear map on each face, and checks all corners of the result. */
 template <geom::CoordType C>
 bool check_linear(const Shape &s, const BuildHow &how, const std::function<std::vector<EdgeRef>(const Body<C> &)> &edges,
                   double a, double b, const char *what, Seen &seen, From end = From::Automatic)
 {
-  std::map<PersistentId, FaceMap> maps;
-  Body<C> body(s, how, true, [&](topo::Complex<C> &k) {
-    uint32_t n = 0;
-    for (const auto &[id, f] : picture<C>(k).faces) {
-      maps[id] = map_of(f, n++);
-    }
-    auto &exact = column<double2>(k, Grp::Coedges, "exact");
-    auto &uv = column<float2>(k, Grp::Coedges, "uv");
-    each_corner(k, [&](PersistentId f, PersistentId, CoedgeRef c) {
-      const double2 x = maps.at(f)(place<C>(k, k.start_vert(c)));
-      exact.set(c.i, x);
-      uv.set(c.i, float2(float(x[0]), float(x[1])));
-    });
-  });
-  UT_CHECK(body.built);
-  const Picture before = picture<C>(body.k);
-  std::vector<ChamferEdge> list = body.input(edges(body), a, b);
-  for (ChamferEdge &e : list) { /* where faces look inwards, side A has to be named */
-    body.k.for_each_radial(e.edge, [&](CoedgeRef c) { e.side_a = body.k.face_of(c); });
-  }
-  std::vector<ChamferCornerMaterial> ends; /* the side that end faces follow */
-  if (end != From::Automatic) {
-    std::set<uint32_t> at;
-    for (const ChamferEdge &e : list) {
-      for (const VertRef v : body.k.edge_verts(e.edge)) {
-        at.insert(v.i);
-      }
-    }
-    for (const uint32_t v : at) {
-      ends.push_back({VertRef(v), {end, {}}});
-    }
-  }
-  const auto r = checked<C>(body, list, what, {}, {}, ends);
-  if (r.refusal != ChamferRefusal::None) {
-    return false;
-  }
-  const Picture now = picture<C>(body.k);
-  const auto exact = corner_values<double2>(body.k, "exact");
-  const auto uv = corner_values<float2>(body.k, "uv");
-  double worst = 0, worst_float = 0, worst_unfolded = 0;
-  int off_line = 0, mirrored = 0;
-  for (const auto &[key, x] : exact) {
-    const float2 y = uv.at(key);
-    worst_float = std::max(worst_float, size(minus(x, double2(y[0], y[1]))));
-    if (maps.count(key.first)) {
-      worst = std::max(worst, size(minus(x, maps.at(key.first)(now.verts.at(key.second)))));
-    }
-  }
-  for (const auto &[id, e] : before.edges) {
-    const auto it = now.edges.find(id);
-    seen.longer += it != now.edges.end() && len(sub(it->second.at[1], it->second.at[0])) > len(sub(e.at[1], e.at[0])) + 0.01;
-  }
-  for (const auto &[id, f] : before.faces) {
-    seen.holes += f.loops.size() > 1;
-  }
-
-  /* Chamfers and end faces: lengths, orientation, and for a chamfer the same values as the followed face where they touch.
-   * An end face can touch that face too, but it is unfolded about its edge with the chamfer. */
-  const auto check_unfolded = [&](PersistentId face, PersistentId follows, bool chamfer) {
-    std::vector<double2> values, old;
-    std::vector<D3> places;
-    const FaceRef f = body.face(face);
-    int shared = 0;
-    body.k.for_each_loop(f, [&](topo::LoopRef l) {
-      body.k.for_each_coedge(l, [&](CoedgeRef c) {
-        const PersistentId v = body.k.vert_id(body.k.start_vert(c));
-        values.push_back(exact.at({face, v}));
-        places.push_back(now.verts.at(v));
-        const auto it = exact.find({follows, v});
-        if (it != exact.end()) {
-          shared++;
-          off_line += chamfer && (it->second != values.back() || !(uv.at({face, v}) == uv.at({follows, v})));
-        }
-      });
-    });
-    body.k.for_each_loop(body.face(follows), [&](topo::LoopRef l) {
-      if (old.empty()) {
-        body.k.for_each_coedge(l, [&](CoedgeRef c) { old.push_back(exact.at({follows, body.k.vert_id(body.k.start_vert(c))})); });
-      }
-    });
-    for (size_t i = 0; i < places.size(); i++) {
-      for (size_t j = 0; j < i; j++) {
-        worst_unfolded = std::max(worst_unfolded, std::fabs(size(minus(values[i], values[j])) - len(sub(places[i], places[j]))));
-      }
-    }
-    const double area = len(shape_of<C>(body.k, f).normal);
-    mirrored += area > 1e-3 && (enclosed(values) > 0) != (enclosed(old) > 0);
-    seen.unfolded++;
-    return shared;
-  };
-  for (const auto &c : r.chamfers) {
-    UT_CHECK(check_unfolded(c.face, c.follows, true) >= 2);
-  }
-  for (const auto &c : r.corners) {
-    if (const auto end_face = chamfer_test::end_face(c); !(end_face.face == ident::kNoId)) {
-      seen.ends++;
-      check_unfolded(end_face.face, end_face.follows, false);
-      /* It continues a chamfer that follows the same face. If the corner has another side, no chamfer may follow that one, but
-       * where the end face and a chamfer touch it, the values agree. */
-      bool joined = false;
-      for (const auto &x : r.chamfers) {
-        const bool other = !(x.follows == end_face.follows);
-        int same = 0, apart = 0;
-        for (const auto &[key, value] : exact) {
-          if (key.first == end_face.face && exact.count({x.face, key.second})) {
-            const auto it = exact.find({other ? end_face.follows : x.face, key.second});
-            same += it != exact.end() && it->second == value;
-            apart += it != exact.end() && it->second != value;
-          }
-        }
-        joined = joined || (other ? end != From::Automatic && apart == 0 : same >= 2);
-      }
-      UT_CHECK(joined);
-      seen.other_side += end != From::Automatic && r.chamfers.size() == 1 && !(r.chamfers[0].follows == end_face.follows);
-    }
-    seen.inside++;
-  }
-  /* float2 has 24 bits, UVs are below 32, and at most six are added */
-  if (worst > uv_slack<C>() || worst_float > 1e-5 || worst_unfolded > 2 * uv_slack<C>() || off_line || mirrored) {
-    fprintf(stderr, "  %s: UVs off by %g, %g as floats, unfolded by %g; %d differ on a contact line, %d mirrored\n", what, worst,
-            worst_float, worst_unfolded, off_line, mirrored);
-    UT_CHECK(false);
-  }
-  return true;
+  return check_uvs<C>(s, how, ops::ChamferCornerStyle::Automatic, end,
+                      [&](const Body<C> &body) { return body.input(edges(body), a, b); }, what, seen);
 }
 
 template <geom::CoordType C> std::function<std::vector<EdgeRef>(const Body<C> &)> between(std::vector<std::array<D3, 2>> list)

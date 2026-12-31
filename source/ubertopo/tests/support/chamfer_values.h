@@ -8,6 +8,7 @@
 namespace chamfer_test {
 
 using litestl::attr::Column;
+using litestl::math::double2;
 using topo::CoedgeRef;
 using topo::Grp;
 
@@ -60,6 +61,103 @@ template <geom::CoordType C> ops::ChamferResult run_input(Body<C> &b, const ops:
   const EditCode c = ops::chamfer<C>(*b.ed, in, r);
   UT_CHECK((c == EditCode::Ok) == (r.refusal == ChamferRefusal::None) && c == r.issue.code);
   return r;
+}
+
+/* A chamfer's plane, from the edge as it was and the two distances. */
+struct Cut {
+  D3 from, dir;
+  double length = 0;
+  PersistentId face[2]; /* side A and side B */
+  D3 foot[2];           /* from the edge to the contact line on each side */
+
+  /* before corners cut it */
+  double area() const
+  {
+    return length * len(sub(foot[0], foot[1]));
+  }
+  /* Where a point of the chamfer lies in the plane of the face of @p side, after the chamfer is unfolded about the contact
+   * line there. */
+  D3 unfolded(size_t side, const D3 &p) const
+  {
+    const D3 line = plus(from, foot[side]), d = sub(p, line);
+    return plus(plus(line, dir, dot(d, dir)), unit(foot[side]), -dot(d, unit(sub(foot[1 - side], foot[side]))));
+  }
+};
+template <geom::CoordType C>
+Cut cut_of(const Picture &before, PersistentId edge, PersistentId side_a, const ChamferEdge &input)
+{
+  const EdgeShape &e = before.edges.at(edge);
+  Cut out;
+  out.from = e.at[0];
+  out.dir = unit(sub(e.at[1], e.at[0]));
+  out.length = len(sub(e.at[1], e.at[0]));
+  UT_CHECK(e.faces.size() == 2 && (e.faces[0] == side_a || e.faces[1] == side_a));
+  for (const PersistentId &face : e.faces) {
+    const size_t side = face == side_a ? 0 : 1;
+    const FaceShape &shape = before.faces.at(face);
+    out.face[side] = face;
+    for (const auto &loop : shape.loops) {
+      for (size_t j = 0; j < loop.size(); j++) {
+        const D3 &a = loop[j], &b = loop[(j + 1) % loop.size()];
+        if ((a == e.at[0] && b == e.at[1]) || (a == e.at[1] && b == e.at[0])) {
+          out.foot[side] = plus({0, 0, 0}, unit(cross(shape.normal, sub(b, a))), input.distance[side] / unit_of<C>());
+        }
+      }
+    }
+  }
+  return out;
+}
+
+/* The vote of chamfers about what an end face or a patch gets, by the rules in chamfer.h. */
+template <typename T> struct Voter {
+  PersistentId edge;
+  double area = 0;
+  T value;
+  PersistentId follows;
+  size_t chamfer = 0;
+};
+template <typename T> struct Vote {
+  T value;
+  PersistentId follows; /* the face of the largest chamfer with that value, and that chamfer */
+  size_t chamfer = 0;
+  /* how it was decided, for counting: with other values as frequent, with as much area too, against more area */
+  bool one = false, tie = false, equal = false, smaller = false;
+};
+template <typename T> Vote<T> count_votes(std::vector<Voter<T>> list)
+{
+  const auto larger = [](double a, double b) { return a > b * (1 + 1e-9); };
+  std::sort(list.begin(), list.end(), [](const Voter<T> &a, const Voter<T> &b) { return a.edge < b.edge; });
+  struct Group {
+    int count = 0;
+    double area = 0;
+    const Voter<T> *first = nullptr, *largest = nullptr;
+  };
+  std::map<T, Group> groups;
+  for (const Voter<T> &v : list) {
+    Group &g = groups[v.value];
+    g.count++;
+    g.area += v.area;
+    g.first = g.first ? g.first : &v;
+    g.largest = !g.largest || larger(v.area, g.largest->area) ? &v : g.largest;
+  }
+  const auto better = [&](const Group &g, const Group &h) {
+    return g.count != h.count        ? g.count > h.count :
+           larger(g.area, h.area)    ? true :
+           larger(h.area, g.area)    ? false :
+                                       g.first->edge < h.first->edge;
+  };
+  const Group *best = nullptr;
+  for (const auto &[value, g] : groups) {
+    best = !best || better(g, *best) ? &g : best;
+  }
+  Vote<T> out{best->first->value, best->largest->follows, best->largest->chamfer, groups.size() == 1};
+  for (const auto &[value, g] : groups) {
+    const bool same = &g != best && g.count == best->count;
+    out.tie = out.tie || same;
+    out.equal = out.equal || (same && !larger(best->area, g.area));
+    out.smaller = out.smaller || (g.count < best->count && larger(g.area, best->area));
+  }
+  return out;
 }
 
 inline Shape roof()

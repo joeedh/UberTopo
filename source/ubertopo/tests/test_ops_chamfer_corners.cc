@@ -415,40 +415,8 @@ template <geom::CoordType C> void test_exactly_flat()
 template <geom::CoordType C> void test_divided()
 {
   Shape s = slab();
-  int divided = 0;
-  const auto divide = [&](const D3 &to) {
-    for (size_t f = 0; f < s.faces.size(); f++) {
-      const std::vector<uint32_t> loop = s.faces[f][0];
-      size_t a = loop.size(), b = a;
-      for (size_t i = 0; i < loop.size(); i++) {
-        a = s.verts[loop[i]] == kMiddle ? i : a;
-        b = s.verts[loop[i]] == to ? i : b;
-      }
-      if (a == loop.size() || b == loop.size()) {
-        continue;
-      }
-      std::vector<uint32_t> half[2];
-      for (size_t i = a;; i = (i + 1) % loop.size()) {
-        half[0].push_back(loop[i]);
-        if (i == b) {
-          break;
-        }
-      }
-      for (size_t i = b;; i = (i + 1) % loop.size()) {
-        half[1].push_back(loop[i]);
-        if (i == a) {
-          break;
-        }
-      }
-      s.faces[f] = {half[0]};
-      s.faces.push_back({half[1]});
-      divided++;
-      return;
-    }
-  };
-  divide({8, 8, 4}); /* the slab's top */
-  divide({4, 0, 8}); /* a side of the box */
-  UT_CHECK(divided == 2);
+  UT_CHECK(divide(s, kMiddle, {8, 8, 4})); /* the slab's top */
+  UT_CHECK(divide(s, kMiddle, {4, 0, 8})); /* a side of the box */
   for (int round = 0; round < 24; round++) {
     BuildHow how;
     how.projectable = round >= 4;

@@ -395,3 +395,13 @@ Part of [the debugging guide](../debugging.md): predicates, determinism, certifi
   lie on each other (`Patch::folded` and `Patch::covers_corner` in `ops/chamfer/corner_style.cc`).
 - **How to spot it:** random corners almost never have two contact lines in one plane. Use cube corners with random whole distances
   (`test_on_each_other` in `test_ops_chamfer_style`).
+
+## An unfolded face loses length beside a very short edge
+
+- **Symptom:** a patch of `ops::chamfer` has UVs that are too short by up to 0.04 units (float), although unfolding should keep lengths. It happens only beside a chamfer
+  a few rounding steps wide.
+- **Cause:** the face was unfolded with two directions: along the shared edge, and across it (`cross(normal, along)`). A short edge between rounded points can stand out of the
+  face's plane, and then these two directions don't span that plane. The part of each distance that points out of it is lost.
+- **Fix / technique:** take the direction across first, `unit(cross(normal, edge))`, and then `along = cross(across, normal)`. Both lie in the plane, whatever the edge is
+  (`Mixer::of_patch` in `ops/chamfer/chamfer_values.cc`).
+- **How to spot it:** test with one very narrow chamfer beside wide ones. If all are equally narrow, the lost lengths are as small as rounding.

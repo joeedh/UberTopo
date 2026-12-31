@@ -42,7 +42,7 @@ Share of corners that fit, in the long form of `test_ops_chamfer_style_random`:
 
 ## Step 2, as built
 
-`ops::chamfer` has the styles: input, result, IDs, fallback and the edit. Values of patches are step 3.
+`ops::chamfer` has the styles: input, result, IDs, fallback and the edit. Values of patches came with step 3.
 
 ### Files
 
@@ -122,15 +122,6 @@ The long sweep with one seed. "OK" and `TooLong` count calls on the usual bodies
 - **A repeated plan** after rounding keeps the styles of the first plan, as planned. That includes a fallback: a corner that fell back to `point` stays there.
 - **The material vote for patches is already complete,** with `corner_materials`, because it is the same code as for end faces.
 
-### What step 3 has to add
-
-- **Corner values of patch faces, such as UVs,** are default values now. `chamfer_values.cc` leaves patches out where it goes through `PlanEnd` (`!e.patch`). There the unfolding has to be added.
-- **What patch faces already have:**
-  - front, flags, side hints, and the columns of faces, sides and outer loops, all from the face that they follow (`Closing::follows`);
-  - the material, by one vote of all chamfers at the corner.
-- **Diagonals** get default values, since the patch follows one face. That is the planned rule.
-- **Missing tests:** the vote for patches has only a small test with fixed bodies (`test_patch` in `test_ops_chamfer_material`), without side A and side B. The comparison with a second implementation covers only end faces.
-
 ### Tests
 
 | Test | What it checks | Time in Release |
@@ -153,3 +144,63 @@ The long sweep with one seed. "OK" and `TooLong` count calls on the usual bodies
 - Sanitizer builds, and compilers other than clang-cl.
 - Holes in the faces around a patch, except for one frame.
 - Open sheets, several fans at a vertex, and edges in one line, which are refused as before.
+
+## Step 3, as built
+
+Corners of patch faces have values, and the tests cover the materials of patches. Shapes, IDs and the results of `point` are unchanged: the code for end faces is the same as before.
+
+### The rule for corner values
+
+- **The first face of the patch** is the one that has an edge with the chamfer in `PlanEnd::chamfer`, the longest edge if there are several. It is unfolded about that edge, together with the chamfer.
+- **The other faces** are unfolded about their diagonals, each from a neighbour that already has its place. A patch is a polygon divided by diagonals, so each of its points has exactly one place, and the
+  order makes no difference.
+- **Side A and side B:** the chamfer is unfolded as if it followed the same face as the patch, even if it follows the other one. In the layout, the patch then touches the followed face at the contact
+  line, but not the chamfer. A custom material changes only the value in the material column, so the patch is where it would be with `Automatic`.
+- **Where the patch touches the chamfer or the trimmed face,** it has their values, to the last bit.
+- **If the patch has no edge with that chamfer,** because rounding made a point of it, each corner of the patch is projected into the chamfer's plane and isn't turned. This never happened (see below).
+
+The code is `Mixer::of_patch` in `chamfer_values.cc`. `chamfer.h` has the rule for users.
+
+### Difference from the plan
+
+- **A patch is laid directly into the plane of the followed face.** End faces are first turned into the chamfer's plane, and then unfolded with it. The first version did the same with patches, and that
+  changed lengths beside a very narrow chamfer: the edge is then only a few rounding steps long, so its direction is wrong, and it stands out of the planes.
+
+  | Largest error of a length, chamfers 1 to 20 steps wide beside wide ones | First version | Now |
+  |---|---|---|
+  | float, steps of 0.00001 | 0.003 | 0.00002 |
+  | float, steps of 0.000001 | 0.04 | 0.000004 |
+  | lattice | 4 steps | 1 step |
+
+- **End faces still have this error,** because the results of `point` must not change here.
+
+### Materials and edges
+
+- **Nothing had to be fixed.** One vote gives all faces of a patch the same material and followed face, with all five kinds of settings.
+- **Diagonals** get default values, and all other edges follow the existing rule.
+- **Limit: a seam can have gaps at corners with four or more edges.** If the faces that two neighbours follow have no old edge between them, the new edge gets default values. It then isn't marked as a
+  seam, even if the two faces belong to different islands.
+  - In 72 random bodies with such corners (tower and pyramid, one of three labels per face) this was the case at 122 edges.
+  - The rule is from stage 2, and `point` has the same limit: 12 of the 122 lie between two chamfers, or between a chamfer and an old face.
+
+### Measurements
+
+- **The chamfer with the vote always had an edge with the patch,** at more than 70,000 patches: double, float and lattice, chamfers from one rounding step to one unit wide. It was never more than one edge.
+
+### Tests
+
+| Test | What it checks | Time in Release |
+|---|---|---|
+| `test_ops_chamfer_patch_values` (new) | Nine bodies, `flat` and `square`, all types, upright and turned, some faces looking inwards, side A and side B, narrow chamfers: the map of trimmed faces, lengths, orientation, one piece, the place beside the chamfer. Also columns that can't be interpolated, rules, faces without values, order of the input | 5 s |
+| `test_ops_chamfer_material` | New: the vote for patches against a second implementation, with all settings (160 bodies). Diagonals, and seams at corners with four or more edges | 3 s |
+
+- **The second implementation** of the vote is `count_votes` in `tests/support/chamfer_values.h`. The checks of UVs are in `tests/support/chamfer_uv.h`.
+- **A check of the old tests was too strict:** where a face is divided in its plane, a contact line can end beside the other half (`one_plane` in `chamfer_run.h`).
+- **Deliberate mistakes:** 20 of 22 are caught. These survive:
+  - the shortest edge with the chamfer instead of the longest. There was never more than one;
+  - another place for a patch without an edge to its chamfer. No body was found that has one.
+
+### Not tested
+
+- Sanitizer builds, and compilers other than clang-cl.
+- Patches beside faces with curved edges away from the corner.
