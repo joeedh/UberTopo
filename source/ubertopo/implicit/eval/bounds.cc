@@ -1,8 +1,8 @@
 /* The interval of every node in a box.
  *
- * The four basic operations, sqrt, min, max and abs are rounded correctly, so a larger argument never gives a smaller
- * result. The ends of the arguments then give the ends of the result without any allowance. Only the functions of
- * detmath, smooth_union and the shapes need one. */
+ * The four basic operations, sqrt, min, max, abs and floor are rounded correctly, so a larger argument never gives a
+ * smaller result. The ends of the arguments then give the ends of the result without any allowance. Only the functions
+ * of detmath, pow, smooth_union and the shapes need one. */
 
 #include <algorithm>
 #include <cmath>
@@ -22,6 +22,9 @@ namespace {
 constexpr double kPi = 0x1.921fb54442d18p+1;
 /* Allowances, all far above the error bounds of detmath.h and of a few operations. */
 constexpr double kFunctionError = 1e-14;
+/* The exponent of exp() is at most 746 in size for a result that isn't 0 or infinite, and wrong by 3.5 units in the
+ * last place. That makes the result wrong by 6e-13 of its size, and an end can be wrong the other way. */
+constexpr double kPowerError = 4e-12;
 constexpr double kBlendError = 1e-14;
 constexpr double kShapeError = 1e-12;
 constexpr double kLeastError = 1e-300;    /* for results so small that their error isn't relative */
@@ -39,6 +42,12 @@ Interval corners(double a, double b, double c, double d)
   /* an infinite product hides behind a not-a-number otherwise */
   return std::isfinite(a) && std::isfinite(b) && std::isfinite(c) && std::isfinite(d) ? Interval{lo, hi}
                                                                                       : Interval::everything();
+}
+
+/** For results that are wrong by up to @p error of their size. */
+Interval widened(double lo, double hi, double error)
+{
+  return {lo - std::fabs(lo) * error - kLeastError, hi + std::fabs(hi) * error + kLeastError};
 }
 
 /** The interval of |a|. */
@@ -72,7 +81,7 @@ Interval angle(const Interval &y, const Interval &x)
   }
   const Interval v = corners(detmath::atan2(y.lo, x.lo), detmath::atan2(y.lo, x.hi), detmath::atan2(y.hi, x.lo),
                              detmath::atan2(y.hi, x.hi));
-  return {v.lo - std::fabs(v.lo) * kFunctionError - kLeastError, v.hi + std::fabs(v.hi) * kFunctionError + kLeastError};
+  return widened(v.lo, v.hi, kFunctionError);
 }
 
 Interval blend(const Interval &a, const Interval &b, const Interval &k)
@@ -251,6 +260,8 @@ Interval Evaluator::node_interval(const Graph &graph, const GraphNode &node, con
       return {larger(a.lo, arg(1).lo), larger(a.hi, arg(1).hi)};
     case Op::abs:
       return magnitude(a);
+    case Op::floor:
+      return {std::floor(a.lo), std::floor(a.hi)};
     case Op::norm2:
     case Op::norm3: {
       double lo = 0, hi = 0;
@@ -270,6 +281,15 @@ Interval Evaluator::node_interval(const Graph &graph, const GraphNode &node, con
     case Op::exp:
       return finite_or_everything(larger(detmath::exp(a.lo) * (1 - kFunctionError) - kLeastError, 0),
                                   detmath::exp(a.hi) * (1 + kFunctionError) + kLeastError);
+    case Op::log:
+      return a.lo > 0 ? widened(detmath::log(a.lo), detmath::log(a.hi), kFunctionError) : Interval::everything();
+    case Op::pow: {
+      if (a.lo < 0) {
+        return Interval::everything();
+      }
+      const Interval v = widened(power(a.lo, node.value), power(a.hi, node.value), kPowerError);
+      return finite_or_everything(larger(v.lo, 0), v.hi);
+    }
     case Op::atan2:
       return angle(a, arg(1));
     case Op::mod: {

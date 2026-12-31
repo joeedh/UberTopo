@@ -12,11 +12,12 @@ struct OpInfo {
   int arguments;
 };
 constexpr OpInfo kOps[] = {
-    {"x", 0},   {"y", 0},        {"z", 0},     {"const", 0},        {"add", 2},     {"sub", 2},    {"mul", 2},
-    {"div", 2}, {"min", 2},      {"max", 2},   {"abs", 1},          {"norm2", 2},   {"norm3", 3},  {"sqrt", 1},
-    {"sin", 1}, {"cos", 1},      {"exp", 1},   {"atan2", 2},        {"mod", 2},     {"lt", 2},     {"le", 2},
-    {"and", 2}, {"or", 2},       {"where", 3}, {"smooth_union", 3}, {"mark", 1},    {"sphere", 3}, {"ellipsoid", 3},
-    {"box", 3}, {"cylinder", 3}, {"cone", 3},  {"sweep", 3},        {"extrude", 3},
+    {"x", 0},    {"y", 0},      {"z", 0},         {"const", 0}, {"add", 2},      {"sub", 2},   {"mul", 2},
+    {"div", 2},  {"min", 2},    {"max", 2},       {"abs", 1},   {"floor", 1},    {"norm2", 2}, {"norm3", 3},
+    {"sqrt", 1}, {"sin", 1},    {"cos", 1},       {"exp", 1},   {"log", 1},      {"pow", 1},   {"atan2", 2},
+    {"mod", 2},  {"lt", 2},     {"le", 2},        {"and", 2},   {"or", 2},       {"where", 3}, {"smooth_union", 3},
+    {"mark", 1}, {"sphere", 3}, {"ellipsoid", 3}, {"box", 3},   {"cylinder", 3}, {"cone", 3},  {"sweep", 3},
+    {"extrude", 3},
 };
 static_assert(std::size(kOps) == size_t(kOpCount));
 
@@ -127,6 +128,11 @@ int32_t Formula::constant(double value)
   return add(Op::constant, -1, -1, -1, util::span<const double>(&value, 1));
 }
 
+int32_t Formula::pow(int32_t node, double exponent)
+{
+  return add(Op::pow, node, -1, -1, util::span<const double>(&exponent, 1));
+}
+
 int32_t Formula::mark(int32_t node, int32_t part)
 {
   const double number = part;
@@ -167,11 +173,14 @@ FormulaError check(const Formula &formula)
         return {message, i};
       }
     }
-    else if (numbers.size() != (node.op == Op::constant || node.op == Op::mark ? 1u : 0u)) {
+    else if (numbers.size() != (has_one_number(node.op) ? 1u : 0u)) {
       return {"wrong number of constants", i};
     }
     else if (node.op == Op::constant && !std::isfinite(numbers[0])) {
       return {"a constant isn't finite", i};
+    }
+    else if (node.op == Op::pow && !(numbers[0] > 0 && std::isfinite(numbers[0]))) {
+      return {"the exponent of `pow` isn't a finite number above 0", i};
     }
     else if (node.op == Op::mark &&
              !(numbers[0] >= 0 && numbers[0] <= kMostPart && std::floor(numbers[0]) == numbers[0]))

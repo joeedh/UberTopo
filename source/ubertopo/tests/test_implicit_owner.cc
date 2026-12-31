@@ -333,6 +333,19 @@ void test_other_calculations()
     l.f.add(Op::add, l.f.add(Op::mul, l.number(0.1), l.f.add(Op::sin, l.x)), wall(l));
     check_scene("formula on one part", l, {{{0, 1, 0}, kWall}});
   }
+  for (const Op op : {Op::floor, Op::log, Op::pow}) {
+    /* 0 on the surface, and it grows with the distance, so a cut stays a cut */
+    Library l;
+    const int32_t d = l.cut(wall(l), l.bore(0, 1));
+    if (op == Op::floor) {
+      l.f.add(op, l.f.add(Op::add, d, l.number(0.5)));
+    }
+    else {
+      const int32_t more = l.f.add(Op::add, d, l.number(1));
+      op == Op::log ? l.f.add(op, more) : l.f.add(Op::sub, l.f.pow(more, 2.5), l.number(1));
+    }
+    check_scene("function of a cut", l, {{{4, 1, 0}, kWall}, {{1, 0, 0}, kWall}, {{0, 0, 1}, kWall}});
+  }
   {
     /* half of each, and the first counts */
     Library l;

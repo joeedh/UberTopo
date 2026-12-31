@@ -3,7 +3,7 @@
 /** \file
  * Reads tests/data/implicit/<name>.txt: the graph of a model, reference values, and how many cubes the Python version
  * counted. The text has one node on each line: its name, its arguments, and for a constant its value, for a mark the
- * number of the part, or for a shape the count of its numbers and the numbers. */
+ * number of the part, for pow the exponent, or for a shape the count of its numbers and the numbers. */
 
 #include <cmath>
 #include <cstdint>
@@ -127,7 +127,7 @@ inline bool read_node(Words &words, Formula &formula)
       return false;
     }
   }
-  int32_t count = op == Op::constant || op == Op::mark ? 1 : 0;
+  int32_t count = ubertopo::implicit::has_one_number(op) ? 1 : 0;
   if (ubertopo::implicit::is_shape(op) && !words.integer(count)) {
     return false;
   }

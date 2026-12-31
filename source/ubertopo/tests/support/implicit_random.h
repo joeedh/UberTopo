@@ -212,7 +212,7 @@ inline Formula random_formula(Random &r, int size)
   };
   const auto constant = [&](double a, double b) { return f.constant(r.between(a, b)); };
   while (int(f.nodes.size()) < size) {
-    switch (r.below(21)) {
+    switch (r.below(24)) {
       case 0:
         numbers.append(f.add(Op::add, pick(), r.coin() ? pick() : constant(-1, 1)));
         break;
@@ -273,6 +273,19 @@ inline Formula random_formula(Random &r, int size)
         break;
       case 16:
         numbers.append(f.mark(pick(), int32_t(r.below(5))));
+        break;
+      case 17:
+        numbers.append(f.add(Op::floor, r.coin() ? f.add(Op::mul, pick(), constant(1, 4)) : pick()));
+        break;
+      case 18:
+        /* without the constant, the logarithm of 0 is infinite */
+        numbers.append(f.add(Op::log, r.one_in(6) ? f.add(Op::abs, pick())
+                                                  : f.add(Op::add, f.add(Op::abs, pick()), constant(0, 1))));
+        break;
+      case 19:
+        /* abs() gives intervals that begin at 0 */
+        numbers.append(f.pow(r.one_in(6) ? pick() : f.add(Op::abs, pick()),
+                             r.one_in(4) ? r.magnitude(-2, 1) : r.between(0.3, 4)));
         break;
       default: {
         const Op op = r.coin() ? (r.coin() ? Op::sweep : Op::extrude) : Op(int(Op::sphere) + int(r.below(7)));

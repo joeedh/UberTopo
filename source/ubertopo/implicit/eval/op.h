@@ -21,12 +21,15 @@ enum class Op : uint8_t {
   min,
   max,
   abs,
+  floor,
   norm2, /* length of a vector with 2 coordinates */
   norm3,
   sqrt,
   sin,
   cos,
   exp,
+  log,
+  pow,          /* a to the power of a positive constant; not a number if a < 0 */
   atan2,        /* (y, x), in [-pi, pi] */
   mod,          /* a modulo a positive constant, in [0, q] */
   less,         /* a < b */
@@ -54,6 +57,12 @@ constexpr bool is_shape(Op op)
 constexpr bool is_condition(Op op)
 {
   return op >= Op::less && op <= Op::either;
+}
+
+/** Whether the node has one number: a constant's value, a part's number or an exponent. */
+constexpr bool has_one_number(Op op)
+{
+  return op == Op::constant || op == Op::pow || op == Op::mark;
 }
 
 /** How many nodes @p op takes its values from: 0 to 3. */
