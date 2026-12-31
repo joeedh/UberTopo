@@ -1,6 +1,6 @@
 # Parts on twisted walls
 
-- **Status:** a plan, not approved. Nothing is built.
+- **Status:** approved by the owner on 2026-12-31. Nothing is built yet.
 - **Question:** after `shape.twist` and `place.twist` with the same values, why do placed windows, balconies and lamps stand beside the wall or inside it, and what should be done?
 - **Before:** [the plan of the twist](2026-12-29-graph-bending.md), [place.twist](2026-12-29-graph-bending/stage-5-places.md), and [the guide](../design/procedural-buildings.md#parts-that-follow-a-twist-or-a-bend), which already names the limit.
 
@@ -149,7 +149,7 @@ A fresh reviewer got draft 1 and the code, without the reasoning, and measured w
 
 ## What stays open
 
-- **For the owner:** is the guide enough? If lamps on blank walls have to be exact without panels, an op needs a plan of its own. The reviewer's idea is to give it the shape before and after the twist, find the part's wall on the straight one, and move the part with that wall's triangle. That would keep intended distances and never choose another wall. Nobody has tried it.
+- **The guide is enough for now** (the owner, 2026-12-31). If lamps on blank walls have to be exact without panels, an op needs a plan of its own. The reviewer's idea is to give it the shape before and after the twist, find the part's wall on the straight one, and move the part with that wall's triangle. That would keep intended distances and never choose another wall. Nobody has tried it.
 - **Gable triangles** stay whole, so parts on them can be off by cause 1.
 - **Unequal storeys** can't get a band each from one twist. Two twists after each other gave exact floors.
 - **Slanted walls after `shape.bend`** have cause 1 as well, up to 1.05 m in the same random test. They weren't measured apart here.
