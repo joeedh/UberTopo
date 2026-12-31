@@ -149,7 +149,8 @@ add_library(ubertopo_road STATIC gen/road/clearance.cc gen/road/lanes.cc gen/roa
             gen/road/keep_clear.cc gen/road/road_ops.cc
             gen/road/fit/abutments.cc gen/road/fit/crossings.cc gen/road/fit/cuts.cc gen/road/fit/foot.cc
             gen/road/fit/lane_lines.cc
-            gen/road/fit/near_itself.cc gen/road/fit/slope_fit.cc gen/road/fit/stations.cc
+            gen/road/fit/near_itself.cc gen/road/fit/road_samples.cc gen/road/fit/slope_fit.cc
+            gen/road/fit/stations.cc
             gen/road/mouth/apron_surface.cc gen/road/mouth/corridor_apron.cc gen/road/mouth/find_mouth.cc
             gen/road/mouth/lane_change.cc gen/road/mouth/level_mouth.cc gen/road/mouth/mouth.cc
             gen/road/mouth/road_mouth.cc
