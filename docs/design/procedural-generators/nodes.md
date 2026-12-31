@@ -195,6 +195,10 @@ All of these are built. `terrain.level`, `terrain.level_along`, `ground.drape` a
 | `water.lake` | Op | terrain, water before, places, levels, closed → water, areas, volumes, depths | Fills hollows up to a level | Row of the place | – | Yes, in stage 1 of [plan 11](../../plans/2026-12-30-water.md) | M |
 | `water.at` | Op | water, terrain, places, farthest → depth, distance, surface | How deep water is, and how far the shore is | Kept | – | Yes, in the same stage | M |
 | `water.body` | Op | terrain, water, steps, material → body | Makes the body of the water: a level surface, a bed and sides that the bank hides | (lake, block, part) for faces, places in the grid for sides | – | Yes, in [stage 2](../../plans/2026-12-30-water/stage-2-body.md) of the same plan | L |
+| `water.river` | Op | terrain, water before, curve, reach → water, width | Fills a river's bed | River | – | Yes, in [stage 3](../../plans/2026-12-30-water/stage-3-rivers.md) | L |
+| `water.cover` | Op | terrain, water → terrain | Ground with the water on top, for roads | – | – | Stage 3 | S |
+| `terrain.basin` | Op | terrain, area, frame, depth, slope → terrain | Digs a hollow | – | – | Stage 3 | S |
+| `ground.descend` | Op | terrain, curve, … → curve | A line that always falls | – | – | Stage 3 | M |
 
 ### Stage 4. Scatter (completes G4)
 

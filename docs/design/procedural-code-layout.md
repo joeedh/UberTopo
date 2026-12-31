@@ -8,7 +8,7 @@ The code of procedural graphs is in three folders of `source/ubertopo/`:
 - **`dcc/proc/`** puts graphs into coredcc's documents. Only code under `dcc/` includes coredcc
   ([DEC-027](../decisions.md)).
 
-`gen/` has the generators that need nodes of their own, such as roads and terrain. The distance from a road (`corridor.clearance`) and the error for a road that digs into level places (`corridor.keep_clear`) are in `gen/road/`. The ops for a drive that joins a road (`road.mouth`, `terrain.level_mouth` and `corridor.apron`) are in `gen/road/mouth/`. Level ground and lines on the ground are in `gen/terrain/`. Lakes (`water.lake` and `water.at`) and the body of the water (`water.body`) are in `gen/water/`.
+`gen/` has the generators that need nodes of their own, such as roads and terrain. The distance from a road (`corridor.clearance`) and the error for a road that digs into level places (`corridor.keep_clear`) are in `gen/road/`. The ops for a drive that joins a road (`road.mouth`, `terrain.level_mouth` and `corridor.apron`) are in `gen/road/mouth/`. Level ground and lines on the ground are in `gen/terrain/`. So are hollows (`terrain.basin`) and the heights for a river's line (`ground.descend`). Lakes, rivers (`water.lake`, `water.river`, `water.at` and `water.cover`) and the body of the water (`water.body`) are in `gen/water/`.
 
 ## `proc/`
 

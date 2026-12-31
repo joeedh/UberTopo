@@ -46,7 +46,7 @@ struct River {
   {
     using Kind = RiverFault::Kind;
     const auto source = [&](int mark) {
-      before &&mark <= int(before->sources().size()) ? append_source(out, *before, mark) :
+      before && mark <= int(before->sources().size()) ? append_source(out, *before, mark) :
                                                        append(out, "the river");
     };
     switch (fault.kind) {
@@ -117,7 +117,8 @@ struct River {
       append_height(out, fault.height);
       append(out, ", and the lake at ");
       append_height(out, fault.other);
-      append(out, ". At most 0.5 m are possible. Let the line come down to the level of the lake before the open water");
+      append(out, ". At most 0.5 m are possible. Let the line come down to the level of the lake before the open "
+                  "water");
       return kCurve;
     case Kind::NotJoined:
       append(out, "the river doesn't get to ");
