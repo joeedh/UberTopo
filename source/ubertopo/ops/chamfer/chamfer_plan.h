@@ -1,9 +1,9 @@
 #pragma once
 
 /** \file
- * What a chamfer operation will do, worked out before anything changes. Used only inside ops/chamfer/: chamfer_plan.cc
- * makes the plan, chamfer_follow.cc says which faces the new ones follow, chamfer_values.cc finds the values of what is
- * new, and chamfer.cc makes the edit. */
+ * What a chamfer operation will do, worked out before anything changes. Used only inside ops/chamfer/: chamfer_read.cc
+ * and chamfer_plan.cc make the plan, chamfer_follow.cc says which faces the new ones follow, chamfer_values.cc finds the
+ * values of what is new, and chamfer.cc makes the edit. */
 
 #include <algorithm>
 #include <cmath>
@@ -126,6 +126,12 @@ struct PlanCornerRing {
   std::vector<bool> turned;    /* seen from the ring's front, the face's back is in front */
   std::vector<EdgeRef> edges;
   std::vector<int> chamfer; /* the index in Plan::chamfers of each edge, or -1 */
+  /** The style isn't given, but Automatic. */
+  bool automatic = false;
+  /** The style that is used, never Automatic, and why the one that was wanted doesn't fit. */
+  ChamferCornerStyle style = ChamferCornerStyle::Point;
+  CornerMisfit why = CornerMisfit::None;
+  /** For a style with a patch, its corner is the only way in here. */
   CornerSolution solution;
   uint32_t first_vert = 0; /* point i of the way is Plan::verts[first_vert + i] */
 
@@ -135,9 +141,10 @@ struct PlanCornerRing {
   }
 };
 
-/** The small face that closes the end of a chamfer. */
+/** The small face that closes the end of a chamfer, or one face of a patch. */
 struct PlanEnd {
   uint32_t corner = 0;
+  bool patch = false;
   PersistentId id;
   /** The chamfer whose corner values it continues, an index of Plan::chamfers, and the side of that chamfer (0 or 1)
    * whose face it follows. */
@@ -195,10 +202,19 @@ topo::EditCode refuse(ChamferResult &out,
                       PersistentId id,
                       const char *text);
 
-/** Checks the input and the body, solves the corners, and checks the lengths. On a lattice, new points of a corner that are
- * closer than @p merge steps become one. */
+/** Checks the input and the body, solves the corners, and checks the lengths.
+ *
+ * On a lattice, new points of a corner that are closer than @p merge steps become one. @p first is the plan without that,
+ * and the corners then have the same styles as there. If one of them doesn't fit any more, the plan is refused.
+ *
+ * @param flat makes Automatic use Flat at all corners. */
 template <geom::CoordType C>
-topo::EditCode
-make_plan(topo::Editor<C> &ed, const ChamferInput &input, Plan<C> &plan, ChamferResult &out, double merge = 0);
+topo::EditCode make_plan(topo::Editor<C> &ed,
+                         const ChamferInput &input,
+                         Plan<C> &plan,
+                         ChamferResult &out,
+                         bool flat = false,
+                         double merge = 0,
+                         const Plan<C> *first = nullptr);
 
 } // namespace ubertopo::ops::chamfer_detail

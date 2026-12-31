@@ -109,6 +109,7 @@ template <geom::CoordType C> struct Body {
   topo::Journal<C> j;
   std::unique_ptr<topo::Editor<C>> ed;
   bool built = false;
+  ops::ChamferCornerStyle style = ops::ChamferCornerStyle::Automatic; /* for run() */
 
   /* @p prepare can add columns and values, before there is an editor. */
   explicit Body(const Shape &s, BuildHow how = {}, bool solid = true,
@@ -189,6 +190,7 @@ template <geom::CoordType C> struct Body {
     ops::ChamferInput in;
     in.edges = edges;
     in.corner_materials = corners;
+    in.corner_style = style;
     in.choices = choices;
     in.seed = seed;
     ops::ChamferResult r;
@@ -232,6 +234,112 @@ template <geom::CoordType C> struct Body {
     return n;
   }
 };
+
+/* What is wrong with the corners in place of an old vertex, or null, beyond what is true of all vertices. */
+template <geom::CoordType C>
+const char *wrong_corner(const Picture &before, const Picture &now, const ops::ChamferResult &r,
+                         const ops::ChamferResult::Corner &c)
+{
+  using Kind = ops::ChamferResult::Closing::Kind;
+  std::map<PersistentId, const EdgeShape *> chamfers; /* those at the vertex, by their new face */
+  std::set<PersistentId> faces;                       /* the old ones at the vertex */
+  for (const auto &[id, e] : before.edges) {
+    if (e.ends[0] == c.vertex || e.ends[1] == c.vertex) {
+      faces.insert(e.faces.begin(), e.faces.end());
+      for (const auto &x : r.chamfers) {
+        if (x.edge == id) {
+          chamfers[x.face] = &e;
+        }
+      }
+    }
+  }
+  for (const auto &x : c.closing) {
+    if (!now.faces.count(x.face) || !faces.count(x.follows)) {
+      return "a small face is missing, or follows a face that isn't at the corner";
+    }
+  }
+  if (c.style == ops::ChamferCornerStyle::Automatic || (c.style == ops::ChamferCornerStyle::Point) != (c.ways.size() != 0)) {
+    return "a corner's style";
+  }
+  if (c.why != ops::CornerMisfit::None && (c.style != ops::ChamferCornerStyle::Point || !c.fell_back)) {
+    return "a style that doesn't fit was used";
+  }
+  if (c.style == ops::ChamferCornerStyle::Point) {
+    if (c.closing.size() > 1) {
+      return "a corner has several end faces";
+    }
+    for (const auto &x : c.closing) {
+      const FaceShape &f = now.faces.at(x.face);
+      if (x.kind != Kind::EndFace || std::fabs(dot(unit(f.normal), sub(before.verts.at(c.vertex), f.point))) > 8 * slack<C>()) {
+        return "an end face's plane misses the vertex";
+      }
+    }
+    return nullptr;
+  }
+
+  if (chamfers.size() < 2) {
+    return "a patch style with one chamfer";
+  }
+  const std::set<PersistentId> own(c.verts.begin(), c.verts.end());
+  std::set<PersistentId> patch, on_line, in_patch;
+  for (const auto &x : c.closing) {
+    if (x.kind != Kind::Patch || !patch.insert(x.face).second || !(x.follows == c.closing[0].follows)) {
+      return "the faces of a patch";
+    }
+  }
+  /* If a face is divided in its plane, a contact line can cross the dividing edge and end beside the other half. */
+  const auto one_plane = [&](PersistentId f, PersistentId g) {
+    const auto a = before.faces.find(f), b = before.faces.find(g);
+    if (a == before.faces.end() || b == before.faces.end()) {
+      return false;
+    }
+    const D3 n = unit(a->second.normal);
+    return f == g || (len(cross(n, unit(b->second.normal))) < 1e-3 && faces.count(g) &&
+                      std::fabs(dot(n, sub(b->second.point, a->second.point))) < 8 * slack<C>());
+  };
+  int sides = 0;
+  for (const auto &[id, e] : now.edges) {
+    const bool here[2] = {own.count(e.ends[0]) > 0, own.count(e.ends[1]) > 0};
+    if (!here[0] && !here[1]) {
+      continue;
+    }
+    /* A trimmed edge is on its old line, and a chamfer and a face are in their planes. So what they share is a contact
+     * line. */
+    bool line = before.edges.count(id) > 0;
+    size_t of_patch = 0;
+    for (size_t i = 0; i < e.faces.size(); i++) {
+      const auto it = chamfers.find(e.faces[i]);
+      const PersistentId other = e.faces[e.faces.size() - 1 - i];
+      if (it != chamfers.end()) {
+        line = line || std::any_of(it->second->faces.begin(), it->second->faces.end(),
+                                   [&](const PersistentId &f) { return one_plane(f, other); });
+      }
+      of_patch += patch.count(e.faces[i]);
+      if (patch.count(e.faces[i]) && !patch.count(other) && !chamfers.count(other) && !faces.count(other)) {
+        return "a patch's border has something else beside it than the ends of chamfers and faces";
+      }
+    }
+    for (size_t i = 0; i < 2; i++) {
+      if (line && here[i]) {
+        on_line.insert(e.ends[i]);
+      }
+      if (of_patch) {
+        in_patch.insert(e.ends[i]);
+      }
+    }
+    if (of_patch && (!here[0] || !here[1])) {
+      return "a patch reaches another corner";
+    }
+    sides += of_patch > 0;
+  }
+  if (on_line != own) {
+    return "a new vertex is neither on a contact line nor on an old edge";
+  }
+  if (!patch.empty() && int(in_patch.size()) - sides + int(patch.size()) != 1) {
+    return "a patch isn't in one piece, or has a hole";
+  }
+  return nullptr;
+}
 
 /* What is wrong with a chamfered body, or null. @p before is the body as it was. */
 template <geom::CoordType C>
@@ -318,15 +426,9 @@ const char *wrong_result(const Picture &before, const Picture &now, const std::v
     for (const PersistentId v : c.verts) {
       new_verts += now.verts.count(v);
     }
-    if (!(c.end_face == ident::kNoId)) {
-      new_faces++;
-      const auto f = now.faces.find(c.end_face);
-      if (f == now.faces.end()) {
-        return "an end face is missing";
-      }
-      if (std::fabs(dot(unit(f->second.normal), sub(before.verts.at(c.vertex), f->second.point))) > 8 * off) {
-        return "an end face's plane misses the vertex";
-      }
+    new_faces += c.closing.size();
+    if (const char *why = wrong_corner<C>(before, now, r, c)) {
+      return why;
     }
   }
   if (now.faces.size() != before.faces.size() + new_faces ||
@@ -392,6 +494,17 @@ const char *wrong_result(const Picture &before, const Picture &now, const std::v
     }
   }
   return nullptr;
+}
+
+/* The end face at a corner. Its ids are empty if there is none. */
+inline ops::ChamferResult::Closing end_face(const ops::ChamferResult::Corner &c)
+{
+  for (const auto &f : c.closing) {
+    if (f.kind == ops::ChamferResult::Closing::Kind::EndFace) {
+      return f;
+    }
+  }
+  return {};
 }
 
 /* Chamfers, checks the result, undoes it and does it again. For a refusal, the body has to be as it was. */

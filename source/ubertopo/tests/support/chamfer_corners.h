@@ -390,6 +390,86 @@ inline ex::Corner roof_corner()
   return c;
 }
 
+/* A corner with convex and concave edges, not necessarily visible from any one direction. A third of its faces, or more,
+ * have over 180 degrees. */
+inline ex::Corner mixed_corner(std::mt19937 &rng, int faces)
+{
+  const size_t k = size_t(faces);
+  for (;;) {
+    ex::Corner c;
+    const bool around = rng() % 2 && k > 3;
+    for (size_t i = 0; i < k; i++) {
+      const I3 r{whole(rng, -9, 9), whole(rng, -9, 9), whole(rng, -9, 9)};
+      c.ray.push_back(r == I3{0, 0, 0} ? I3{1, 0, 0} : r);
+    }
+    if (around) {
+      std::stable_sort(c.ray.begin(), c.ray.end(), [](const I3 &a, const I3 &b) {
+        return std::atan2(double(a[1]), double(a[0])) < std::atan2(double(b[1]), double(b[0]));
+      });
+    }
+    /* not nearly parallel */
+    const auto apart = [](I3 a, I3 b, double sine) {
+      const I3 n = ex::cross(a, b);
+      return n != I3{0, 0, 0} && double(dot(n, n)) > sine * sine * double(dot(a, a)) * double(dot(b, b));
+    };
+    bool good = true;
+    for (size_t i = 0; i < k && good; i++) {
+      const I3 a = c.ray[i], b = c.ray[(i + 1) % k], n = ex::cross(a, b);
+      good = apart(a, b, 0.2);
+      c.normal.push_back(ex::small(rng() % 3 == 0 ? ex::neg(n) : n));
+    }
+    if (!good) {
+      continue;
+    }
+    c.selected.assign(k, false);
+    c.foot.assign(k, {1, 1});
+    int convex = 0;
+    for (size_t i = 0; i < k; i++) {
+      good = good && apart(c.normal[(i + k - 1) % k], c.normal[i], 0.12);
+      convex += c.bend(i) > 0;
+    }
+    if (good && convex > 0 && convex < faces && ex::original_valid(c)) {
+      return c;
+    }
+  }
+}
+
+/* Selects all edges but the flat ones, or some of them, and at least two. The distances are at most three times apart. */
+inline void select_edges(std::mt19937 &rng, ex::Corner &c, bool all, int distances)
+{
+  std::vector<size_t> can;
+  for (size_t i = 0; i < c.size(); i++) {
+    if (c.bend(i) != 0) {
+      can.push_back(i);
+    }
+  }
+  size_t count;
+  do {
+    count = 0;
+    for (const size_t i : can) {
+      c.selected[i] = all || rng() % 2;
+      count += c.selected[i];
+    }
+  } while (count < 2 || (!all && count == can.size() && count > 2));
+  c.foot.assign(c.size(), {1, 1});
+  for (size_t i = 0; i < c.size(); i++) {
+    const double d = between(rng, 10, 30), e = between(rng, 10, 30);
+    c.set_distance(i, 0, distances == 0 ? 16 : d);
+    c.set_distance(i, 1, distances == 0 ? 16 : distances == 1 ? d : e);
+  }
+}
+
+/* selected edges are both convex and concave */
+inline bool is_mixed(const ex::Corner &c)
+{
+  bool up = false, down = false;
+  for (size_t i = 0; i < c.size(); i++) {
+    up = up || (c.selected[i] && c.bend(i) > 0);
+    down = down || (c.selected[i] && c.bend(i) < 0);
+  }
+  return up && down;
+}
+
 /* A corner from its edges, for faces of less than 180 degrees. */
 inline ex::Corner corner_of(std::vector<I3> rays)
 {

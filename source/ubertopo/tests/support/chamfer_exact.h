@@ -138,15 +138,80 @@ template <typename Exact> int sign(double v, double s, const Exact &exact)
   return exact().sign();
 }
 
-inline Big height(const Plane &p, const Point &x) /* times x.w */
+/* The plane through three points, for the faces of patches. Its numbers are too long for a Plane. */
+struct WidePlane {
+  B3 n;
+  Big d;
+  double f[3] = {0, 0, 0}, dd = 0; /* scaled */
+
+  WidePlane() = default;
+  WidePlane(const Point &a, const Point &b, const Point &c)
+  {
+    B3 u, v;
+    for (int i = 0; i < 3; i++) {
+      u[i] = b.x[i] * a.w - a.x[i] * b.w;
+      v[i] = c.x[i] * a.w - a.x[i] * c.w;
+    }
+    n = cross(u, v);
+    d = dot(n, a.x);
+    n = {n[0] * a.w, n[1] * a.w, n[2] * a.w};
+    const double size = std::max({std::fabs(to_double(n[0])), std::fabs(to_double(n[1])), std::fabs(to_double(n[2]))});
+    for (int i = 0; i < 3 && size > 0; i++) {
+      f[i] = to_double(n[i]) / size;
+    }
+    dd = size > 0 ? to_double(d) / size : 0;
+  }
+  bool good() const
+  {
+    return f[0] != 0 || f[1] != 0 || f[2] != 0;
+  }
+};
+
+inline B3 normal(const Plane &p)
 {
-  return dot(big(p.n), x.x) - p.d * x.w;
+  return big(p.n);
 }
-inline int side(const Plane &p, const Point &x)
+inline B3 normal(const WidePlane &p)
 {
+  return p.n;
+}
+using D3 = std::array<double, 3>;
+inline D3 about(const Plane &p)
+{
+  return {double(p.n[0]), double(p.n[1]), double(p.n[2])};
+}
+inline D3 about(const WidePlane &p)
+{
+  return {p.f[0], p.f[1], p.f[2]};
+}
+inline D3 cross(const D3 &a, const D3 &b)
+{
+  return {a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]};
+}
+inline double length(const D3 &a)
+{
+  return std::sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]);
+}
+template <typename P, typename Q> bool parallel(const P &p, const Q &q)
+{
+  const D3 a = about(p), b = about(q);
+  if (length(cross(a, b)) > 1e-9 * length(a) * length(b)) {
+    return false;
+  }
+  const B3 c = cross(normal(p), normal(q));
+  return c[0].sign() == 0 && c[1].sign() == 0 && c[2].sign() == 0;
+}
+
+template <typename P> Big height(const P &p, const Point &x) /* times x.w */
+{
+  return dot(normal(p), x.x) - p.d * x.w;
+}
+template <typename P> int side(const P &p, const Point &x)
+{
+  const D3 n = about(p);
   double v = -p.dd, s = std::fabs(p.dd);
-  for (int i = 0; i < 3; i++) {
-    const double t = double(p.n[i]) * x.f[i];
+  for (size_t i = 0; i < 3; i++) {
+    const double t = n[i] * x.f[i];
     v += t;
     s += std::fabs(t);
   }
@@ -172,15 +237,15 @@ inline bool meet(const Plane &a, const Plane &b, const Plane &c, Point &out)
 /* The two coordinates in which a plane is looked at from its front. */
 struct View {
   int u, v;
-  explicit View(I3 n)
+  explicit View(const D3 &n)
   {
     int a = 0;
     for (int i = 1; i < 3; i++) {
-      a = std::abs(n[i]) > std::abs(n[a]) ? i : a;
+      a = std::fabs(n[size_t(i)]) > std::fabs(n[size_t(a)]) ? i : a;
     }
     u = (a + 1) % 3;
     v = (a + 2) % 3;
-    if (n[a] < 0) {
+    if (n[size_t(a)] < 0) {
       std::swap(u, v);
     }
   }
@@ -242,10 +307,12 @@ inline bool touch(View s, const Point &a, const Point &b, const Point &c, const 
 }
 
 /* A face as a polygon, counter-clockwise. Equal points have equal numbers. */
-struct Face {
-  Plane plane;
+template <typename P> struct FaceIn {
+  P plane;
   std::vector<int> at;
 };
+using Face = FaceIn<Plane>;
+using WideFace = FaceIn<WidePlane>;
 
 struct World {
   std::vector<Point> points;
@@ -274,9 +341,9 @@ struct World {
   }
 
   /* a simple polygon that runs the right way round and never back along itself */
-  bool simple(const Face &f) const
+  template <typename P> bool simple(const FaceIn<P> &f) const
   {
-    const View s(f.plane.n);
+    const View s(about(f.plane));
     const size_t n = f.at.size();
     if (n < 3) {
       return false;
@@ -335,9 +402,9 @@ struct World {
   }
 
   /* True if two faces share anything but corners and whole edges that both have. */
-  bool cross_each_other(const Face &f, const Face &g) const
+  template <typename P, typename Q> bool cross_each_other(const FaceIn<P> &f, const FaceIn<Q> &g) const
   {
-    const View s(f.plane.n), t(g.plane.n);
+    const View s(about(f.plane)), t(about(g.plane));
     const size_t n = f.at.size(), m = g.at.size();
     const auto p = [&](size_t i) -> const Point & { return points[size_t(f.at[i % n])]; };
     const auto q = [&](size_t i) -> const Point & { return points[size_t(g.at[i % m])]; };
@@ -365,7 +432,7 @@ struct World {
       }
       return Point(x, a.w * b.w * big(2));
     };
-    if (cross(f.plane.n, g.plane.n) == I3{0, 0, 0}) {
+    if (parallel(f.plane, g.plane)) {
       /* in one plane */
       for (size_t i = 0; i < n; i++) {
         for (size_t j = 0; j < m; j++) {
@@ -404,7 +471,7 @@ struct World {
       int id;
     };
     std::vector<On> line;
-    const auto collect = [&](const Plane &plane, const std::vector<int> &at, const std::vector<int> &sides) {
+    const auto collect = [&](const auto &plane, const std::vector<int> &at, const std::vector<int> &sides) {
       const size_t c = at.size();
       for (size_t i = 0; i < c; i++) {
         const Point &a = points[size_t(at[i])], &b = points[size_t(at[(i + 1) % c])];
@@ -423,10 +490,10 @@ struct World {
     };
     collect(g.plane, f.at, sp);
     collect(f.plane, g.at, sq);
-    const I3 along = cross(f.plane.n, g.plane.n);
+    const D3 along = cross(about(f.plane), about(g.plane));
     int axis = 0;
     for (int i = 1; i < 3; i++) {
-      axis = std::abs(along[i]) > std::abs(along[axis]) ? i : axis;
+      axis = std::fabs(along[size_t(i)]) > std::fabs(along[size_t(axis)]) ? i : axis;
     }
     std::sort(line.begin(), line.end(), [&](const On &a, const On &b) {
       const int c = compare(a.x, b.x, axis);
@@ -459,15 +526,24 @@ struct World {
     return false;
   }
 
-  /* around every point with number < @p finite the faces form one fan */
-  static bool one_fan_each(const std::vector<Face> &faces, const std::vector<bool> &finite)
+  static std::vector<std::vector<int>> outlines_of(const std::vector<Face> &faces)
+  {
+    std::vector<std::vector<int>> out;
+    for (const Face &f : faces) {
+      out.push_back(f.at);
+    }
+    return out;
+  }
+
+  /* around every finite point the faces form one fan */
+  static bool one_fan_each(const std::vector<std::vector<int>> &outlines, const std::vector<bool> &finite)
   {
     std::map<int, std::vector<std::array<int, 2>>> around; /* the neighbours of the point in each face */
-    for (const Face &f : faces) {
-      const size_t n = f.at.size();
+    for (const std::vector<int> &at : outlines) {
+      const size_t n = at.size();
       for (size_t i = 0; i < n; i++) {
-        if (finite[size_t(f.at[i])]) {
-          around[f.at[i]].push_back({f.at[(i + n - 1) % n], f.at[(i + 1) % n]});
+        if (finite[size_t(at[i])]) {
+          around[at[i]].push_back({at[(i + n - 1) % n], at[(i + 1) % n]});
         }
       }
     }
@@ -509,7 +585,7 @@ struct World {
         }
       }
     }
-    return one_fan_each(faces, finite);
+    return one_fan_each(outlines_of(faces), finite);
   }
 };
 
@@ -1064,7 +1140,7 @@ private:
     for (const int f : far_) {
       finite[size_t(f)] = false;
     }
-    if (!World::one_fan_each(faces, finite)) {
+    if (!World::one_fan_each(World::outlines_of(faces), finite)) {
       return;
     }
     Name name;

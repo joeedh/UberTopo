@@ -6,6 +6,7 @@
 
 using namespace chamfer_test;
 using geom::Lattice;
+using ops::ChamferCornerStyle;
 
 namespace {
 
@@ -43,9 +44,11 @@ void expect_corner(const Body<C> &b, const ops::ChamferResult &r, PersistentId v
 }
 
 template <geom::CoordType C> void known_corner(const char *what, const Shape &s, const std::vector<D3> &to, double d,
-                                               const std::vector<D3> &points)
+                                               const std::vector<D3> &points,
+                                               ChamferCornerStyle style = ChamferCornerStyle::Point)
 {
   Body<C> b(s);
+  b.style = style;
   UT_CHECK(b.built);
   const D3 at{4, 4, 4};
   std::vector<EdgeRef> edges;
@@ -308,7 +311,7 @@ template <geom::CoordType C> void test_stable()
 template <geom::CoordType C> void test_exact()
 {
   std::mt19937 rng(8);
-  for (int round = 0; round < 40; round++) {
+  for (int round = 0; round < 60; round++) {
     /* a box anywhere, or a prism turned about an upright axis, with its bottom at 0, where even the smallest error stays */
     const bool turn = round % 2;
     Shape s = turn ? prism({{0, 0}, {6, 0}, {7, 4}, {2, 5}}, 5) : box(4.1, 5.3, 6.7);
@@ -323,9 +326,10 @@ template <geom::CoordType C> void test_exact()
     BuildHow how;
     how.projectable = true;
     Body<C> b(s, how);
+    b.style = std::array{ChamferCornerStyle::Point, ChamferCornerStyle::Flat, ChamferCornerStyle::Square}[size_t(round / 2 % 3)];
     std::vector<ChamferEdge> in;
     for (const EdgeRef e : b.all_edges()) {
-      if (round < 2 || rng() % 3 == 0) {
+      if (round < 6 || rng() % 3 == 0) {
         /* not inside the call: compilers evaluate arguments in different orders */
         const double first = 0.3 + double(rng() % 5) / 7, second = 0.2 + double(rng() % 5) / 11;
         in.push_back(b.input({e}, first, second)[0]);
@@ -334,11 +338,22 @@ template <geom::CoordType C> void test_exact()
     if (in.empty()) {
       continue;
     }
-    UT_CHECK(b.run(in).refusal == ChamferRefusal::None);
+    const auto r = b.run(in);
+    UT_CHECK(r.refusal == ChamferRefusal::None);
+    std::set<PersistentId> patches;
+    for (const auto &c : r.corners) {
+      for (const auto &f : c.closing) {
+        patches.insert(f.face);
+      }
+    }
     /* No more than rounding can make: a turned prism also has new edges that are short and really lean this little. */
     const double rounding = std::is_same_v<C, float> ? 1e-5 : 1e-9;
     int crooked = 0;
     for (const auto &[id, e] : picture<C>(b.k).edges) {
+      /* A side of a patch can be level only because two distances are equal. Nothing makes that exact. */
+      if (std::any_of(e.faces.begin(), e.faces.end(), [&](const PersistentId &f) { return patches.count(f) > 0; })) {
+        continue;
+      }
       for (size_t x = 0; x < 3; x++) {
         const double off = std::fabs(e.at[0][x] - e.at[1][x]);
         crooked += off > 0 && off < rounding;
@@ -380,6 +395,7 @@ template <geom::CoordType C> void test_choice()
   BuildHow how;
   how.projectable = true;
   Body<C> b(slab, how);
+  b.style = ChamferCornerStyle::Point;
   const D3 at{4, 4, 4};
   const std::vector<EdgeRef> edges = {b.edge(at, {4, 4, 8}), b.edge(at, {4, 0, 4})};
   const PersistentId v = b.k.vert_id(b.vert(at));
@@ -402,7 +418,7 @@ template <geom::CoordType C> void test_choice()
   const double v0 = picture<C>(b.k).volume();
   UT_CHECK(b.ed->undo() == EditCode::Ok && content_hash(b.k) == start);
   const auto choose = [&](const ops::CornerWayName &way, double d) {
-    const std::vector<ops::ChamferCornerChoice> c = {{b.vert(at), way}};
+    const std::vector<ops::ChamferCornerChoice> c = {{b.vert(at), {}, way}};
     return corner(checked<C>(b, b.input(edges, d), "chosen way", {}, c));
   };
   const auto undo = [&] {
@@ -424,7 +440,7 @@ template <geom::CoordType C> void test_choice()
   for (auto &p : wrong) {
     p.a.id = face_name(99);
   }
-  const auto fell = corner(b.run(b.input(edges, 1), {}, {{b.vert(at), wrong}}));
+  const auto fell = corner(b.run(b.input(edges, 1), {}, {{b.vert(at), {}, wrong}}));
   UT_CHECK(fell.fell_back && fell.used == 0 && content_hash(b.k) == h0);
 }
 
@@ -620,7 +636,7 @@ template <geom::CoordType C> void test_opposite_faces()
 }
 
 /* Which way is the best depends on where the solid is, not on where the faces' fronts are. */
-void test_inwards()
+void test_inwards(ChamferCornerStyle style)
 {
   const Shape tower = cells_of({2, 2, 2}, {{0, 0, 0}, {1, 0, 0}, {0, 1, 0}, {0, 0, 1}}, 4);
   const Shape slab = cells_of({2, 2, 2}, {{0, 0, 0}, {1, 0, 0}, {0, 1, 0}, {1, 1, 0}, {0, 0, 1}}, 4);
@@ -633,6 +649,7 @@ void test_inwards()
         BuildHow how;
         how.inwards = [&](uint32_t f) { return kind == 1 || (kind == 2 && f % 2); };
         Body<double> b(s, how);
+        b.style = style;
         const D3 at{4, 4, 4};
         const D3 to[6] = {{0, 0, 1}, {0, 0, -1}, {0, 1, 0}, {0, -1, 0}, {1, 0, 0}, {-1, 0, 0}};
         std::vector<EdgeRef> edges;
@@ -648,13 +665,19 @@ void test_inwards()
         const auto r = b.run(b.input(edges, 1));
         UT_CHECK(r.refusal == ChamferRefusal::None);
         for (const auto &c : r.corners) {
-          several += c.ways.size() > 1;
+          several += c.ways.size() > 1 || c.closing.size() != 0;
         }
         UT_CHECK(b.valid());
+        const auto front_is_solid = [&](PersistentId id) {
+          return topo::occupancy(b.k, b.k.region(b.face(id), 0)) == topo::Occupancy::Solid;
+        };
+        for (const auto &c : r.corners) {
+          for (const auto &f : c.closing) {
+            UT_CHECK(front_is_solid(f.face) == front_is_solid(f.follows));
+          }
+        }
         for (const auto &[id, f] : picture<double>(b.k).faces) {
-          const bool front_is_solid =
-              topo::occupancy(b.k, b.k.region(b.face(id), 0)) == topo::Occupancy::Solid;
-          volume[kind] += (front_is_solid ? -1 : 1) * dot(f.normal, f.point) / 6;
+          volume[kind] += (front_is_solid(id) ? -1 : 1) * dot(f.normal, f.point) / 6;
         }
       }
       UT_CHECK(near(volume[0], volume[1], 1e-9) && near(volume[0], volume[2], 1e-9));
@@ -683,10 +706,10 @@ template <geom::CoordType C> void test_end_face()
       UT_CHECK(r.refusal == ChamferRefusal::None);
       int ends = 0;
       for (const auto &c : r.corners) {
-        if (!(c.end_face == ident::kNoId)) {
+        if (!(end_face(c).face == ident::kNoId)) {
           ends++;
           Body<C> taken(s, how);
-          taken.take_face_id(c.end_face);
+          taken.take_face_id(end_face(c).face);
           const auto t = taken.run(taken.input({taken.edge(far, {4, 0, 4})}, d));
           UT_CHECK(t.refusal == ChamferRefusal::IdTaken && t.issue.id == c.vertex);
         }
@@ -720,7 +743,9 @@ int main()
   test_same_place();
   test_tilted_pyramids();
   test_opposite_faces<Lattice>();
-  test_inwards();
+  for (const ChamferCornerStyle s : {ChamferCornerStyle::Point, ChamferCornerStyle::Flat, ChamferCornerStyle::Square}) {
+    test_inwards(s);
+  }
   test_exact<double>();
   test_exact<float>();
   test_divided<double>(false);

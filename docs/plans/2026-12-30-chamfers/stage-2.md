@@ -49,7 +49,7 @@ All four refused chamfers for which there is room. They were seen only on the la
   prism.
   - The chamfers and the edge between their other faces meet in one point. The solver had two points there, 0.01 steps apart but in
     different lattice cells. Making the coordinates exact moved both to the same place, so an outline had an edge of no length.
-  - `join_points` in `chamfer_plan.cc` now makes one point of neighbouring points in the same place. If other points are in the same place,
+  - `join_points` (now in `corner_join.cc`) makes one point of neighbouring points in the same place. If other points are in the same place,
     the corner is refused with `BadCorner` (`test_one_point`, `test_same_place`).
   - Since the fix for the tower, the solver itself avoids most of these cases. In a search with 1.3 million calls, 311 still had points to join, and none
     was refused for it. `test_same_place` has six bodies from such a search, among them a square block with sloping sides.

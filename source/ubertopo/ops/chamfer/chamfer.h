@@ -15,7 +15,7 @@
 
 #include "litestl/util/vector.h"
 #include "ubertopo/ident/id.h"
-#include "ubertopo/ops/chamfer/corner.h"
+#include "ubertopo/ops/chamfer/corner_style.h"
 #include "ubertopo/ops/issue.h"
 #include "ubertopo/topo/edit/editor.h"
 
@@ -52,14 +52,33 @@ struct ChamferEdge {
   std::optional<ChamferMaterial> material;
 };
 
-/** Which way to use at a corner, instead of the best one. */
+/** How the chamfers meet at a vertex (plan docs/plans/2026-12-30-chamfers/corner-styles.md). With only one chamfer at the
+ * vertex, all styles are the same, and count as Point. */
+enum class ChamferCornerStyle : uint8_t {
+  /** Flat where both convex and concave edges are chamfered, otherwise Point.
+   *
+   * If the complex takes only exactly flat faces and rounding has bent one, all chamfers are made again, with Flat at every
+   * corner that is Automatic (ChamferResult::flat_for_rounding). */
+  Automatic,
+  /** The planes of the chamfers and faces meet each other. If there are several ways, one can be chosen. */
+  Point,
+  /** A patch through the points where the chamfers' borders meet on the faces. With three edges it is a triangle. */
+  Flat,
+  /** Each chamfer ends square to its edge, and a patch fills what is left. */
+  Square,
+};
+
+/** What to do at one corner, instead of what the rest of the input says. */
 struct ChamferCornerChoice {
   /** An end of a chamfered edge. */
   topo::VertRef vertex;
-  CornerWayName way;
+  /** Instead of ChamferInput::corner_style. */
+  std::optional<ChamferCornerStyle> style;
+  /** The way to use instead of the best one. Only with Point, or without a style, which then means Point. */
+  std::optional<CornerWayName> way;
 };
 
-/** The material of the small face that closes a chamfer's end, if the corner has one. */
+/** The material of the small faces at a corner: the one that closes a chamfer's end, or those of a patch. */
 struct ChamferCornerMaterial {
   /** An end of a chamfered edge. */
   topo::VertRef vertex;
@@ -68,6 +87,8 @@ struct ChamferCornerMaterial {
 
 struct ChamferInput {
   std::span<const ChamferEdge> edges;
+  /** For all corners. If Flat or Square doesn't fit at a corner, that corner uses Point. */
+  ChamferCornerStyle corner_style = ChamferCornerStyle::Automatic;
   std::span<const ChamferCornerChoice> choices;
   /** Part of all new ids. */
   std::string_view seed;
@@ -84,7 +105,9 @@ struct ChamferInput {
    * chamfers follow are counted.
    *
    * With SideA or SideB, the faces on that side of the chamfers are counted. An entry for a corner without an end face does
-   * nothing. */
+   * nothing.
+   *
+   * All of this is true of patches too. All chamfers at the corner count for a patch, and all its faces get the same. */
   std::span<const ChamferCornerMaterial> corner_materials;
 };
 
@@ -97,7 +120,8 @@ enum class ChamferRefusal : uint8_t {
   EdgeTwice,   /* an edge is given twice */
   BadDistance, /* a distance isn't positive and finite */
   NotASide,    /* ChamferEdge::side_a isn't a face of the edge */
-  BadChoice,   /* a choice for a vertex that isn't an end of a chamfered edge, or a second one for the same vertex */
+  BadChoice,   /* a choice for a vertex that isn't an end of a chamfered edge, a second one for the same vertex, or a way
+                * together with a style other than Point */
   NoColumn,    /* faces have no column ChamferInput::material_column */
   ColumnGroup, /* only another kind of element has it */
   BadColumn,   /* it is builtin, holds refs, or is one that UberTopo flags for itself */
@@ -137,20 +161,38 @@ struct ChamferResult {
     /** The face that the chamfer has its front, flags, side hints and values from. */
     ident::PersistentId follows;
   };
+  /** A small face at a corner. */
+  struct Closing {
+    enum class Kind : uint8_t {
+      EndFace, /* closes the end of a chamfer. A corner has at most one, and only with Point */
+      Patch,   /* the patch of Flat or Square, or one of its triangles */
+    };
+    ident::PersistentId face;
+    /** The old face that it follows. */
+    ident::PersistentId follows;
+    Kind kind = Kind::EndFace;
+  };
   struct Corner {
     /** The vertex that is gone, and those in its place. */
     ident::PersistentId vertex;
     litestl::util::Vector<ident::PersistentId> verts;
-    /** The small face that closes the end of a chamfer, and the face that it follows. No ids if there is none. */
-    ident::PersistentId end_face, end_follows;
-    /** All ways that there were, the best first, and which one was used. */
+    /** The style that was used, never Automatic. */
+    ChamferCornerStyle style = ChamferCornerStyle::Point;
+    /** With Flat and Square it is empty if the chamfers' ends meet without a patch. */
+    litestl::util::Vector<Closing> closing;
+    /** All ways that there were, the best first, and which one was used. Empty unless the style is Point. */
     litestl::util::Vector<CornerWayName> ways;
     uint32_t used = 0;
-    /** The chosen way isn't possible, so the best one was used. */
+    /** The chosen way isn't possible, so the best one was used. Or the style that was asked for doesn't fit, so it is
+     * Point. Automatic asks for Flat where convex and concave edges are chamfered. */
     bool fell_back = false;
+    /** Why the style doesn't fit. */
+    CornerMisfit why = CornerMisfit::None;
   };
   /** In the order of the input's edges. */
   litestl::util::Vector<Chamfer> chamfers;
+  /** Automatic means Flat at all corners here, because rounding would have bent a face with Point. */
+  bool flat_for_rounding = false;
   /** All ends of the chamfered edges, sorted by the vertex's id. */
   litestl::util::Vector<Corner> corners;
 
@@ -172,7 +214,8 @@ ident::PersistentId chamfer_root(std::string_view seed);
  * Chamfers straight edges between flat faces.
  *
  * - A chamfer is a plane, fixed by its two distances. The other edges at its ends get shorter or longer along their
- *   own lines. How the planes meet at a vertex is solve_corner()'s to find.
+ *   own lines. How the planes meet at a vertex is solve_corner()'s to find, or solve_corner_style()'s if the corner has a
+ *   style with a patch.
  * - The faces around the ends are made again with their ids, holes, flags, side hints and values, and so are the edges
  *   that end there. The old vertices are replaced by new ones.
  * - A solid stays solid, although all its faces may be new (Editor::set_side_regions).
@@ -183,9 +226,15 @@ ident::PersistentId chamfer_root(std::string_view seed);
  * - A chamfer and an end face get the columns of the face they follow, and of its sides and outer loop. Their corners get
  *   values as if they were unfolded into that face's plane: a chamfer about its contact line, an end face about the edge
  *   that it shares with the chamfer it follows. So a UV layout keeps its lengths, but can overlap itself.
+ * - The faces of a patch get the same from the face they follow. One of them is unfolded like an end face, about its edge
+ *   with the largest chamfer among those that the corner's material comes from. The others are unfolded about the edges
+ *   between them. So in a UV layout the patch is one piece, and continues that chamfer.
+ * - If SideA or SideB is set for the corner, that chamfer may follow its other face. The end face or patch is then where it
+ *   would be if the chamfer followed the same face. So it touches the followed face in the layout, but not the chamfer.
  * - A new edge gets the values of the old edge between the two faces that the faces beside it follow. If they follow the
  *   same face, it gets default values. So seams and sharp edges go on around the chamfer, on one side of it.
- * - New ids come from the seed and the old elements' ids. The result is the same for any order of the edges.
+ * - New ids come from the seed and the old elements' ids, and at a corner with a patch also from its style. The result is
+ *   the same for any order of the edges.
  *
  * It is refused if an edge at one of the ends, or a face there, is of a kind that ChamferRefusal lists.
  */

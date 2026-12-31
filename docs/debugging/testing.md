@@ -311,3 +311,16 @@ Part of [the debugging guide](../debugging.md): flaky, slow or vacuous tests, mu
 - **How to tell:** `float` and `double` gave the same offset. A rounding fault depends on the type.
 - **Fix:** draw the numbers before the call, and set the limit by what the type can round: 1e-9 for
   `double`, 1e-5 for `float`.
+
+## A test of ties passes although rounding decides them
+
+- **Symptom:** `test_ops_chamfer_style` moved the edges' directions by 1e-13 to show that equally short diagonals stay ties. It also passed
+  with a solver that compared the exact lengths.
+- **Cause:** the corner solver places its points by the faces' normals. The edges' directions hardly matter, so the test moved nothing.
+- **Fix / technique:** move the normals. To see that a test of ties works, break the rounding in the solver: the results must then differ.
+
+## A test program that crashed looks as if it had passed
+
+- **Symptom:** a chamfer test run by hand printed nothing for two seconds, which looked like success. It had stopped at an exception that nobody caught.
+- **Cause:** on Windows such a program ends with code `0xC0000409` and prints no message. Behind a pipe (`test.exe | tail`), the shell shows the last program's exit code.
+- **Fix / technique:** run tests with `ctest`, or look at `${PIPESTATUS[0]}`. To find the exception, catch `std::exception` around the call in a scratch copy and print `what()`.

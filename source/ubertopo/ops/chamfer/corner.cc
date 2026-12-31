@@ -2,10 +2,10 @@
 
 #include <algorithm>
 
-#include "ubertopo/ops/chamfer/corner_divide.h"
 #include "ubertopo/ops/chamfer/corner_log.h"
 #include "ubertopo/ops/chamfer/corner_ring.h"
 #include "ubertopo/ops/chamfer/corner_search.h"
+#include "ubertopo/ops/chamfer/corner_way.h"
 
 namespace ubertopo::ops {
 
@@ -16,17 +16,6 @@ namespace {
 /** Lengths and volumes that differ by less than this part count as equal. */
 constexpr double kSame = 1e-6;
 
-CornerPlanePair pair_of(CornerPlane a, CornerPlane b)
-{
-  return a < b ? CornerPlanePair{a, b} : CornerPlanePair{b, a};
-}
-
-template <typename T, int N> void sort_unique(Vector<T, N> &v)
-{
-  std::sort(v.data(), v.data() + v.size());
-  v.resize(size_t(std::unique(v.data(), v.data() + v.size()) - v.data()));
-}
-
 /** The smallest name in a region. */
 CornerPlane region_name(const Ring &ring, const Region &r)
 {
@@ -35,51 +24,6 @@ CornerPlane region_name(const Ring &ring, const Region &r)
     name = std::min(name, ring.planes[m].name);
   }
   return name;
-}
-
-/** A side of a region between two points, once for each face beside it. */
-struct Half {
-  int a, b;
-  int face;
-
-  int low() const
-  {
-    return std::min(a, b);
-  }
-  int high() const
-  {
-    return std::max(a, b);
-  }
-  friend bool operator<(const Half &x, const Half &y)
-  {
-    return x.low() != y.low() ? x.low() < y.low() : x.high() != y.high() ? x.high() < y.high() : x.a < y.a;
-  }
-};
-
-/** The halves of all chains in order, so that the two of an edge follow each other. */
-template <typename Each> Vector<Half> list_halves(const Each &each)
-{
-  Vector<Half> out;
-  each([&](int face, const Chain &c) {
-    for (int i = 0; i < c.sides(); i++) {
-      out.append({c.pts[i], c.after(i), face});
-    }
-  });
-  std::sort(out.data(), out.data() + out.size());
-  return out;
-}
-
-bool pairs_match(const Vector<Half> &halves)
-{
-  if (halves.size() % 2) {
-    return false;
-  }
-  for (int i = 0; i < int(halves.size()); i += 2) {
-    if (halves[i].a != halves[i + 1].b || halves[i].b != halves[i + 1].a) {
-      return false;
-    }
-  }
-  return true;
 }
 
 /** The volume behind the fronts, up to a constant: a third of the sum of each plane's height times its face's area. The
@@ -165,65 +109,7 @@ bool make_way(const ChamferCorner &corner, const Ring &ring, const Search &searc
     return false;
   }
 
-  /* the points, in the order in which the ring comes to them */
-  const int k = int(corner.faces.size());
-  way.faces.resize(k);
-  way.chamfers.resize(k);
-  Vector<int> number;
-  number.resize(points.at.size());
-  std::fill(number.data(), number.data() + number.size(), -1);
-  Vector<CornerPlane> names;
-  for (const Piece &p : pieces) {
-    CornerPlane name = p.name;
-    if (name.kind == CornerPlaneKind::Face) {
-      name.id = corner.faces[p.source].id; /* not that of its group */
-    }
-    names.append(name);
-    Vector<uint32_t> &list = name.is_end()       ? way.end
-                             : name.is_chamfer() ? way.chamfers[p.source]
-                                                 : way.faces[p.source];
-    if (!list.isEmpty()) {
-      return false;
-    }
-    for (const int q : p.chain.pts) {
-      if (number[q] < 0) {
-        number[q] = int(way.points.size());
-        CornerWay::Point at;
-        const V3 x = points.at[q];
-        at.at[0] = x.x * ring.unit;
-        at.at[1] = x.y * ring.unit;
-        at.at[2] = x.z * ring.unit;
-        way.points.append(at);
-      }
-      list.append(uint32_t(number[q]));
-      way.points[number[q]].planes.append(name);
-    }
-  }
-  for (CornerWay::Point &p : way.points) {
-    sort_unique(p.planes);
-  }
-  const Vector<Half> edges = list_halves([&](const auto &fn) {
-    for (int p = 0; p < int(pieces.size()); p++) {
-      Chain c = pieces[p].chain;
-      for (int &q : c.pts) {
-        q = number[q];
-      }
-      fn(p, c);
-    }
-  });
-  if (!pairs_match(edges)) {
-    return false;
-  }
-  for (int i = 0; i < int(edges.size()); i += 2) {
-    const Half &h = edges[i];
-    way.new_edges.append({uint32_t(h.a), uint32_t(h.b), names[h.face], names[edges[i + 1].face]});
-  }
-  for (const Vector<uint32_t> &f : way.faces) {
-    if (f.isEmpty()) {
-      return false;
-    }
-  }
-  return true;
+  return write_pieces(corner, ring, points, pieces, way);
 }
 
 bool same_name(const CornerWayName &a, const CornerWayName &b)

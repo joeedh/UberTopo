@@ -140,12 +140,14 @@ conic cuts at a corner.
   (owner, 2026-12-30), and the user can choose another. The
   [chamfer plan](../plans/2026-12-30-chamfers.md) has the rules.
 - **Rare corners have no way.** They are refused by name and logged (owner, 2026-12-30).
-- **Corner style `point`** (default): nothing more.
-- **Corner style `flat`:** one more plane, through the points where the contact lines meet on each
+- **Corner style `point`** (default if all chamfered edges are convex or all concave): nothing more.
+- **Corner style `flat`:** a flat patch through the points where the contact lines meet on each
   original face. With three edges there are three points. With more, the points may not share a
-  plane, and the corner is then made of triangles. With very unequal distances the other chamfers
-  can cut a defining point away, for example when b > a + c on a box corner. That corner then
-  uses the `point` style, and the operator reports it.
+  plane, and the corner is then made of triangles. The chamfers end at the patch, so they can't cut
+  its points away. If the patch doesn't fit, the corner uses the `point` style, and the operator
+  reports it.
+- **Where convex and concave edges are chamfered,** `flat` is the default (owner, 2026-12-30). The
+  [corner styles](../plans/2026-12-30-chamfers/corner-styles.md) have the rules and a third style, `square`.
 
 ### 5.2 Fillets with closed forms
 
@@ -251,5 +253,6 @@ Closed:
 - **OQ-1:** the `automatic` material rule of §4.2 is accepted (owner, 2026-12-29).
 - **OQ-4:** two fillets of unequal radius support both a sharp mitre (the default) and a smooth
   patch (owner, 2026-12-29).
-- **Flat corners:** if a defining point of a `flat` chamfer corner is cut away, the corner uses
-  the `point` style and the operator reports it (owner, 2026-12-29).
+- **Flat corners:** the flat patch is used wherever it fits. If it doesn't fit, the corner uses the
+  `point` style and the operator reports it (owner, 2026-12-30). This replaces the decision of
+  2026-12-29, by which a corner also used `point` if another chamfer cut away a point of the patch.

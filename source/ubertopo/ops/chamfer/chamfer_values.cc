@@ -2,6 +2,7 @@
 
 #include <limits>
 #include <optional>
+#include <span>
 
 #include "litestl/attr/mix.h"
 #include "ubertopo/topo/edit/propagate.h"
@@ -82,8 +83,16 @@ public:
         out_.push_back(of_chamfer(c, c.follow, v));
       }
     }
-    for (const PlanEnd &e : p_.ends) {
-      of_end(e);
+    for (size_t i = 0, end = 0; i < p_.ends.size(); i = end) { /* a corner has one end face, or the faces of one patch */
+      while (end < p_.ends.size() && p_.ends[end].corner == p_.ends[i].corner) {
+        end++;
+      }
+      if (p_.ends[i].patch) {
+        of_patch({p_.ends.data() + i, end - i});
+      }
+      else {
+        of_end(p_.ends[i]);
+      }
     }
     return std::move(out_);
   }
@@ -370,6 +379,81 @@ private:
         q = plus(hinge, plus(scaled(along, dot(d, along)), scaled(outward, dot(d, inward))));
       }
       out_.push_back(beside(c, e.side, unfolded(c, e.side, q)));
+    }
+  }
+
+  /* The corners of all faces of a patch. In the plane of the face that the patch follows, a chamfer unfolded about its
+   * contact line lies beside that face, and the patch is laid beside the chamfer, face by face: first the one that has an
+   * edge with the chamfer, then each about the edge that it shares with one that is there already. So lengths stay as they
+   * are, however short that first edge is. A patch is a polygon divided by diagonals, so each point has only one place. */
+  void of_patch(std::span<const PlanEnd> faces)
+  {
+    const uint32_t side = faces[0].side;
+    const PlanChamfer &c = p_.chamfers[faces[0].chamfer];
+    const double3 &up = p_.faces[c.face[side]].normal;
+    struct Laid {
+      double3 at;
+      CornerMix mix;
+    };
+    std::map<uint32_t, Laid> laid; /* by the new vertex */
+    /* from the ends of a side to its face and its place in the outline */
+    std::map<std::pair<uint32_t, uint32_t>, std::pair<size_t, size_t>> sides;
+    for (size_t f = 0; f < faces.size(); f++) {
+      const std::vector<PlanVert> &outline = faces[f].outline;
+      for (size_t i = 0; i < outline.size(); i++) {
+        sides[{outline[i].i, outline[(i + 1) % outline.size()].i}] = {f, i};
+      }
+    }
+    const auto on_chamfer = [&](PlanVert v) {
+      return Laid{unfolded(c, side, place_of(k_, p_, v)), of_chamfer(c, side, v)};
+    };
+
+    /* the edge that the patch and the chamfer have, the longest if there are several */
+    std::vector<std::pair<size_t, size_t>> todo;
+    double longest = 0;
+    for (size_t i = 0; i < c.outline.size(); i++) {
+      const PlanVert v = c.outline[i], w = c.outline[(i + 1) % c.outline.size()];
+      for (const auto &key : {std::pair(v.i, w.i), std::pair(w.i, v.i)}) {
+        const auto it = sides.find(key);
+        const double l = length(sub(unfolded(c, side, place_of(k_, p_, v)), unfolded(c, side, place_of(k_, p_, w))));
+        if (it != sides.end() && l > longest) {
+          longest = l;
+          laid.clear();
+          laid[v.i] = on_chamfer(v);
+          laid[w.i] = on_chamfer(w);
+          todo = {it->second};
+        }
+      }
+    }
+    std::vector<bool> done(faces.size());
+    while (!todo.empty()) {
+      const auto [f, first] = todo.back();
+      todo.pop_back();
+      done[f] = true;
+      const std::vector<PlanVert> &outline = faces[f].outline;
+      const PlanVert v = outline[first], w = outline[(first + 1) % outline.size()];
+      const double3 a = place_of(k_, p_, v), from = laid.at(v.i).at, n = unit(normal_of(k_, p_, outline));
+      /* both in the face's plane. A short edge can stand out of it a little, because its ends are rounded */
+      const double3 inward = unit(cross(n, sub(place_of(k_, p_, w), a))), along = cross(inward, n);
+      const double3 laid_along = unit(sub(laid.at(w.i).at, from)), laid_inward = cross(up, laid_along);
+      for (size_t i = 0; i < outline.size(); i++) {
+        if (!laid.count(outline[i].i)) {
+          const double3 d = sub(place_of(k_, p_, outline[i]), a);
+          const double3 q = plus(from, plus(scaled(laid_along, dot(d, along)), scaled(laid_inward, dot(d, inward))));
+          laid[outline[i].i] = {q, beside(c, side, q)};
+        }
+        const auto next = sides.find({outline[(i + 1) % outline.size()].i, outline[i].i});
+        if (next != sides.end() && !done[next->second.first]) {
+          todo.push_back(next->second);
+        }
+      }
+    }
+    for (const PlanEnd &e : faces) {
+      for (const PlanVert v : e.outline) {
+        /* Without an edge to start from, rounding has made a point of the chamfer's end. The patch isn't turned then. */
+        const auto it = laid.find(v.i);
+        out_.push_back(it != laid.end() ? it->second.mix : on_chamfer(v).mix);
+      }
     }
   }
 };
