@@ -240,6 +240,20 @@ All four are in the design. They have no test with language models yet.
 - It recommends `np.arctan2(np.hypot(x, y), z)` over `np.arccos(z/r)`. In a test, the second one kept 60 % more blocks, because its interval is unknown wherever z/r might exceed 1.
 - The design says that `detmath` gets a tangent and a power. They end up elsewhere, so that sentence is corrected.
 
+## Rules settled while making the test data
+
+Real Python, NumPy, the prototype and this plan differ in more places than the review found. The
+[README of the test data](2026-12-31-implicit-reader-data/README.md) lists them. These rules win over the text above:
+
+- **`x += 1`** on numbers and arrays gives only that name a new value, as in the prototype. NumPy would change `p` itself after `x = p[:, 0]`. On lists it changes the shared list.
+- **`&` and `|`** need conditions on both sides. With a number, NumPy works on its bits, which nobody means.
+- **`+` and `*` are "or" and "and"** only if a condition depends on p or comes from an array. Known single truth values add up, as in Python.
+- **All functions turn conditions into 1 and 0 first.** Only comparisons, `& | ~`, and `+ *` of two conditions give conditions.
+- **A chain of comparisons** on known values stops at the first false one.
+- **Arrays hold decimal numbers.** A decimal number that is whole works as an index, in a slice and in `range()`.
+- **Refused:** `for ... else`, a fractional power of a negative number, an argument that is given twice.
+- **`x // q` on p** can differ from NumPy where x is a multiple of q. This is accepted.
+
 ## Differences from the prototype
 
 - **More works:** functions inside functions see the names around them, loops go over arrays of numbers, `2**3` is a whole number, `+=` on a list follows Python, `is None`, `sum()`, and the additions.
