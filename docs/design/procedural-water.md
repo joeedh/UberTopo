@@ -96,7 +96,7 @@ These are the numbers that you will want to change. The root is `d6`, so `d6/23.
 
 ## Water and roads
 
-A road stops at both banks, or it crosses on a dam. There are no ops for the bridge itself and for pipes yet.
+A road stops at both banks, or it crosses on a dam. The bridge itself is in [Bridges](procedural-bridges.md). There are no ops for pipes yet.
 
 ### A road that stops at both banks
 
@@ -242,7 +242,7 @@ Lengths are in metres. A value without a default has to be given.
 - **A river has one width of its bed** from start to end, and one depth.
 - **Two rivers can't join, and no river leaves a lake.** So there is no chain of lakes, and no river that splits.
 - **No waterfalls.** A river falls by at most 25%.
-- **No bridges and no culverts.** A road can stop at both banks.
+- **No culverts.** A road can cross on a [bridge](procedural-bridges.md).
 - **Rough ground:** where the ground goes up and down by several metres within a few samples, most rivers are refused.
 - **Tiles side by side** weren't tried.
 - **Size:** at most 2,097,152 samples, such as 1,448 x 1,448, and 65,000 lakes. Levels are between -8192 and 8192 m.

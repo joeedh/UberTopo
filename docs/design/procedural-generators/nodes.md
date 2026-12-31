@@ -188,6 +188,9 @@ All of these are built. `terrain.level`, `terrain.level_along`, `ground.drape` a
 | `terrain.level_mouth` | Op | terrain, mouth, line of the drive, depth below → terrain | Shapes the ground below the piece between a drive and the road | – | G5 | Yes, in stage 2 of the same plan | S |
 | `corridor.apron` | Op | corridor, mouth, line of the drive, thickness, material → shape | Makes the piece that closes the gap between a drive and the road | (part, row, column) | G5 | Yes, in stage 2 of the same plan | M |
 | `corridor.fit` | Op | terrain, curve, lanes, slopes → corridor, deepest cut, highest fill | Finds where cut and fill meet the ground | (last bend, number) for each station | G3, G5 | Yes, in stage 5 of plan 7 | S |
+| `corridor.deck` | Op | corridor, sizes, material, gap → shape | Makes a slab over each gap of a road | (gap, part, row) | – | Yes, in [stage 3](../../plans/2026-12-31-bridges/stage-3-deck.md) of plan 12 | M |
+| `corridor.supports` | Op | corridor, terrain, span, sizes, gap → Coll | Finds where the piers of a bridge stand | (gap, number) | – | Yes, in the same stage | M |
+| `corridor.edge` | Op | corridor, gap, side, place → curve | A line along one side of a deck | Number of the point | – | Yes, in the same stage | S |
 | `corridor.place` | Op | ground body, corridor → body, Coll of faces | Removes the terrain blocks in the way, adds road and slopes, closes the gap | (station, lane or side) | G3, G5 | Yes, in stage 6 of plan 7 | L |
 | `terrain.level` | Op | terrain, Coll with frames, widths, depths, slope → terrain, deepest cut, highest fill | Makes the ground level under rectangles | – | G5 | Yes, in stage 2 of plan 9 | M |
 | `terrain.level_along` | Op | terrain, curve, width, slope, above, places to keep → terrain, deepest cut, highest fill | Gives a line a bed that is level across | – | G5 | Yes, in stage 2 of plan 9 | M |
