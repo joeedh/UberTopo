@@ -109,6 +109,7 @@ moved there verbatim in W20 (2026-12-08). Add new UV entries there.
 - A test reports "a solid was lost" after the test itself has curved an edge
 - Every deliberate mistake is found, but the test programs never started
 - A lattice check rejects a right chamfer on a small body
+- Two bodies pass every check, but flicker where they end together
 
 ## [Memory, lifetimes and sanitizers](debugging/memory.md)
 

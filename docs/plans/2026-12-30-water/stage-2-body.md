@@ -27,7 +27,7 @@ The name and the inputs are those of the plan. The code is in `source/ubertopo/g
 - **Blocks:** 10 x 10 samples, counted from the south-western corner of the tile. That is the default of `terrain.body`.
 - **Classes:** `water`, `water_bed` and `water_side`. The sides in the bank have the last one too, not only those at the edge of the tile.
 - **Spaces:** each piece of water that hangs together is one solid space.
-- **The edge of the tile:** the body ends there. A lake can be cut into several pieces by it. A piece that has only cells of the ring is left out.
+- **The edge of the tile:** the body ends there, since 2026-12-31 [4 mm inside it](edge-of-the-tile.md). A lake can be cut into several pieces by it. A piece that has only cells of the ring is left out.
 
 ### The bed stays below the surface
 
