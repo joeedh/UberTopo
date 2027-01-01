@@ -443,3 +443,11 @@ Part of [the debugging guide](../debugging.md): predicates, determinism, certifi
   (`Planner::corner_of` in `ops/chamfer/chamfer_plan.cc`).
 - **A trap:** a face that is exactly flat on the lattice can still be turned by rounding. How flat it is says nothing about that. `PlanFace::rounding` is the limit to use when two normals are compared.
 - **How to spot it:** turn one sheet by 200 angles and compare the points with those of `double` (`test_ops_chamfer_rim`).
+
+## A body far from the origin can't be built, or an edit ends in RegionsFailed
+
+- **Symptom:** a valid closed body of size 10 at a distance of about 10^6 has no regions: `build_regions` fails with `DegenerateShell`, or
+  `rebuild_regions` with `RegionsFailed` after an edit that worked (2026-12-31, the tests of `ubertopo.complex.chamfer`).
+- **Cause:** `SignedVolume` (`topo/face_volume.h`) measures the volume from the origin. Its rounding grows with the cube of the distance, until the
+  sign isn't certain any more. That begins at about 10^5 times the body's size.
+- **Fix / technique:** move the body closer to the origin. A test that needs a failing rebuild can try turned boxes at 10^6.

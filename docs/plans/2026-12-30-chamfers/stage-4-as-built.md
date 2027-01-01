@@ -79,3 +79,72 @@ Usually the query takes a tenth to a half of the time of a chamfer. It takes lon
 - **At a corner whose style is `POINT`, no way is still a refusal,** also if `FLAT` would fit there. The query fails then, as the plan says. With `FLAT` or `SQUARE` wanted, such a corner lists only these two.
 - **An option can need longer edges than the chamfer now.** Then choosing it is refused with `TooLong`.
 - **`editor.h` has 40,141 bytes.** There is hardly room for anything else in it.
+
+## Step 2: the command without the seams
+
+Built on 2026-12-31: `ubertopo.complex.chamfer`, with all inputs and outputs of the plan apart from the output `seams`, which step 4 adds.
+
+### What was built
+
+- **`dcc/chamfer_inputs.h`** has what the query will share: the inputs and their descriptions, `ChamferInputs` that reads them, the bytes of a way, the enums, and the texts of refusals.
+- **`dcc/complex_chamfer.h`** has the command. It calls the operator, takes over its transaction, rebuilds the regions and writes the outputs.
+- **`add_element_inputs()`** can describe `keys` and `ids`. Without a description it does what it did before.
+- **`described()`** in the tests also checks the fields of inputs that are lists of structs.
+
+### What differs from the plan
+
+- **The shared reader refuses some things by itself,** before the operator sees them: no edges, wrong distances, a material for an edge that isn't chamfered, and a second entry for the same edge or vertex. The names
+  are those of the operator, and the text says which input is wrong, for example `distances[3]`. So `canRun` finds them too.
+- **The column and the size of a custom value** are only checked by the operator, so `canRun` doesn't find them.
+- **`CUSTOM` without a `materialValue` is refused,** and so is a `materialValue` without `CUSTOM`.
+- **A wrong vertex with a material** is a `BadOverride`, not a `BadChoice`, because the operator checks the materials first.
+- **The command adds nothing to `NoColumn`, `ColumnGroup`, `BadColumn` and `IdTaken`.** The operator's sentences already have the column's name and the advice about the seed.
+- **"Use a smaller distance."** is added if any problem that the validation found is a crossing, not only the first one. That is also how the operator chooses what it names.
+- **All new transactions are adopted,** instead of asserting that there is exactly one. If there is none, the command fails.
+
+### Far from the origin
+
+- **The rebuild of the regions fails earlier than the plan says.** For boxes of 8 by 10 by 12 that are turned and moved, 40 at each distance:
+
+| Distance | Could be built | Of these, the chamfer was refused |
+|---|---|---|
+| 10^2 to 10^5 | 40 of 40 | 0 |
+| 10^6 | 13 | 4 |
+| 10^7 | 2 | 0 |
+| 10^8 | 1 | 1 |
+
+- **The cause isn't the chamfer.** Regions need the sign of each shell's volume, and that is measured from the origin. For the same reason most of these boxes can't even be built at 10^6.
+- **The repair is a task of its own,** which [the plan for mesh bands](../2026-12-27-mesh-bands.md) already names: measure the volume from a point near the solid.
+- After such a refusal the mesh is as before, but what could be redone is lost.
+
+### Tests
+
+Times are for one run in Release with clang-cl.
+
+- **`test_dcc_chamfer`** (0.3 s) and **`test_dcc_chamfer_refuse`** (0.1 s) have what the plan lists, apart from the seams. Neither needs a label.
+- **A transaction that fails after the chamfer** is tested with regions that can't be rebuilt.
+- **Each refusal is tested with its status, text and element,** apart from four. `DeadEdge` and `EdgeTwice` can't be reached, since the reader refuses such edges with its own text. For `NoWay` and `SurfacedFace`
+  there is still no body.
+- **22 dcc tests** and the checks for includes, test groups and the dcc library's symbols passed, in 3 s together. They include the tests of the other commands.
+- **Both new tests also passed with `LITESTL_WRITE_GUARD=ON`.** That matters because this command edits outside `s.txn()`.
+- **40 deliberate mistakes,** one at a time in the two new headers. Each made at least one of the two tests fail.
+
+### What wasn't checked
+
+- Linking and running with gcc, and sanitizers. gcc 14 compiled both tests without errors, and without warnings in the new files.
+- `check_shared_symbols` needs all targets, and only the dcc tests were built. So it failed here for missing object files.
+- The dcc tests that the change doesn't concern, such as the random and the spatial ones.
+- Times on large meshes. The evidence file has those of a prototype.
+
+### What the next steps have to know
+
+- **Step 3, the query:**
+  - Use `add_chamfer_inputs(def)`, which adds everything but `block`, then `ChamferInputs<C>::read(who, bag, block)` and `input()`. The `ChamferInputs` object owns what `input()` points to, so it has to outlive the call.
+  - `read()` also checks `expectVersion` and refuses a frozen complex.
+  - For the outputs there are `way_bytes()`, `style_items()` and `misfit_items()`, and for a refusal `refusal(who, corners.refused)`.
+  - `rounded_down()` is only for the text. The query gives the scale as a number.
+  - `tests/dcc/chamfer_command.h` has a rig with a body and the command, and short ways to write inputs.
+- **Step 4, the seams:**
+  - Note the islands in `ComplexChamfer::edit()` before the operator is called, and mark the seams after `rebuild_regions()`, through `s.txn()`. If that fails, `EditCommand` undoes the chamfer too.
+  - Add the output `seams` in `register_complex_chamfer()` and in `write()`.
+  - `version` has to be read after the seams are marked. It is the last argument of `write()`.

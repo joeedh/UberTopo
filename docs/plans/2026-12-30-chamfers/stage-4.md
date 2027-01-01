@@ -1,6 +1,6 @@
 # Chamfers, stage 4: the command and the query
 
-Status: **draft 2, reviewed (2026-12-31).** [Step 1 is built](stage-4-as-built.md). The findings are under [Review](#review), the numbers in
+Status: **draft 2, reviewed (2026-12-31).** [Steps 1 and 2 are built](stage-4-as-built.md). The findings are under [Review](#review), the numbers in
 [the evidence file](stage-4-evidence.md).
 
 Stage 4 of [the chamfer plan](../2026-12-30-chamfers.md). The operator `ops::chamfer` is finished
@@ -103,8 +103,8 @@ A way is named by pairs of planes that meet in a new edge. Each plane is an id a
 - **Regions and occupancy:** every chamfer leaves the regions dirty, and until the rebuild no region counts as solid. After the rebuild the
   occupancy is as before, because the operator hands the old regions over with `set_side_regions` [run].
   - The rebuild takes longer than the chamfer on large meshes: 13 ms with 20,000 faces, 86 ms with 101,000 [run].
-  - **It can refuse** although the chamfer worked (`RegionsFailed`), if the body is very far from the origin: at a distance of 10^8 with a size of
-    about 10 in a third of the cases, up to 10^7 never [run]. The command then uses the text of `cutBands`.
+  - **It can refuse** although the chamfer worked (`RegionsFailed`), if the body is far from the origin for its size: with a size of about 10
+    sometimes at a distance of 10^6, never up to 10^5 [run in step 2]. The command then uses the text of `cutBands`.
 - **"Changed nothing" can't happen,** as no edges is a refusal and every chamfer changes the mesh.
 - **Planning stays out of `canRun`.** A tool's button calls `canRun` often, and planning would run twice for each chamfer. So
   `exec` refuses a corner that can't be chamfered, before anything is edited [run].
@@ -393,7 +393,7 @@ How to build the dcc tests on this machine is in [the evidence file](stage-4-evi
 ## Risks
 
 - **The operator called without `s.txn()`.** If it ever commits more than one transaction, adopting only `top_id()` would lose the others, and undo would be wrong. The
-  command asserts that the history grew by exactly one.
+  command adopts every transaction that the journal has after the call and didn't have before.
 - **The second attempt of the operator** (`flat_for_rounding`) should also leave one transaction [read]. It never happened with `double`, so no test covers it.
 - **Apertures and virtual faces** weren't in the random tests of the rule for islands.
 - **Ways stored in scripts** are valid only as long as their ids. Otherwise the corner falls back and is reported, as decided in the main plan.

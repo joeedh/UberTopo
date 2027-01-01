@@ -56,6 +56,7 @@ Random bodies as above, distances from 0.3 to 5, all styles. 11,663 chamfers wer
 - **Planned but refused by the edit:** 27 of 7,117.
 - **Names:** the edit refused 310 times, counting the second tries above. 32 refusals named a face that doesn't exist, and 16 a second face that doesn't exist.
 - **Far from the origin,** at 10^3 to 10^9 with sizes of about 10: 1,071 chamfers worked, and `flat_for_rounding` was never set. The rebuild of the regions failed in 19 of 55 cases at 10^8, and never up to 10^7.
+  - Step 2 found failures [from 10^6 on](stage-4-as-built.md#far-from-the-origin).
 
 ## Regions
 

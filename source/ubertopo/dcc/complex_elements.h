@@ -102,15 +102,21 @@ inline coredcc::Status read_ids(const char *who, const coredcc::PropertyBag &in,
 
 } // namespace elements_detail
 
-/** Adds the Optional inputs `keys` and `ids`. */
-inline void add_element_inputs(coredcc::CommandDef &def)
+/** Adds the Optional inputs `keys` and `ids`. @p what says which elements they name, for their descriptions: "The edges to
+ * cut". */
+inline void add_element_inputs(coredcc::CommandDef &def, const char *what = nullptr)
 {
   using coredcc::PropAccess;
   using coredcc::PropertyDef;
+  const auto about = [&](const char *how) { return what ? std::string(what) + how : std::string(); };
   def.input(PropertyDef::listProp("keys", PropertyDef::stringProp("item"))
                 .access(PropAccess::Optional)
-                .access(PropAccess::NotRemembered))
-      .input(PropertyDef::bytesProp("ids").access(PropAccess::Optional).access(PropAccess::NotRemembered));
+                .access(PropAccess::NotRemembered)
+                .description(about(", by their keys. Give either keys or ids")))
+      .input(PropertyDef::bytesProp("ids")
+                 .access(PropAccess::Optional)
+                 .access(PropAccess::NotRemembered)
+                 .description(about(" as bytes, 16 for each: the digits of its key. Give either keys or ids")));
 }
 
 /** Adds the Optional input `expectVersion`. */
