@@ -268,7 +268,7 @@ ut_test(test_ops_chamfer_style_random.cc ops ubertopo_ops)
 ut_test(test_ops_chamfer_style_jumps.cc ops ubertopo_ops)
 # 173 s in Release (2026-12-30). The short run is about a twentieth of it, with the same seeds.
 ut_test_whole(test_ops_chamfer_corner_long test_ops_chamfer_corner --long)
-# Each style took 2 to 5 minutes in one piece in Release (2026-12-31). The parts together are the whole sweep.
+# Each part took 132 to 173 s in Release, with eight at a time (2026-12-31). The parts together are the whole sweep.
 foreach (style point automatic flat square)
   foreach (part 1 2 3 4)
     ut_test_whole(test_ops_chamfer_sweep_${style}_${part}_long test_ops_chamfer_sweep --long --style ${style} --part ${part}/4)
@@ -370,7 +370,7 @@ ut_test(test_may_cross.cc edit ubertopo_topo)
 ut_test(test_may_cross_edit.cc edit ubertopo_topo)
 ut_test(test_may_cross_ops.cc shape ubertopo_ops ubertopo_csg ubertopo_shape)
 ut_test(test_ops_chamfer_csg.cc shape ubertopo_ops ubertopo_csg)
-ut_test_whole(test_ops_chamfer_csg_long test_ops_chamfer_csg --long) # 10 s in Release (2026-12-30)
+ut_test_whole(test_ops_chamfer_csg_long test_ops_chamfer_csg --long) # 13 s in Release (2026-12-31)
 ut_test(test_may_cross_random.cc ops ubertopo_ops)
 ut_test(test_curves_poly.cc curves ubertopo_curves)
 ut_test(test_curves_cesaro.cc curves ubertopo_curves)

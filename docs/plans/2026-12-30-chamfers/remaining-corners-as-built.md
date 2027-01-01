@@ -259,3 +259,14 @@ All 8 results are right, and the checks were too strict. For each, the same cham
 - **Deliberate mistakes:** 15, and all are found ([list](remaining-corners-evidence.md#deliberate-mistakes-with-several-fans)).
 - **Run in Release with clang-cl, all passed:** all 18 short chamfer tests in `ut_tests_ops`, and `test_ops_chamfer_csg --long`. The touching blocks of the long sweep (100 of them, in all styles) and `test_ops_chamfer_fans --long` (2 minutes on the slow machine) passed in separate programs with the same code.
 - **Not run:** the long sweeps as a whole, the long versions of the other chamfer tests, other compilers, and sanitizers.
+
+## Step 5: sweeps and documents
+
+- **Most of it came with steps 2 to 4:** the sweep has divided boxes, open bodies and touching blocks, and all deliberate mistakes that the plan lists for step 5 were tried and found.
+- **`test_ops_chamfer_csg` has a divided box:** all edges of the box, or some of them, are chamfered, with up to five points that divide its edges and faces. The Booleans cut the same wedges from the box without divisions. The volumes must agree, and
+  the chamfered body must have every point of the Booleans' result. 4 boxes, and 60 with `--long`.
+- **One wedge for each whole edge:** with a wedge for each part, rounding tilts the wedges slightly against each other, and one of 60 boxes kept a sliver whose points are 33 steps from the chamfer's corner, though within 0.01 steps of its plane.
+- **Two bodies that touch in a vertex** have the same volume and area as both of them chamfered alone: 29,898 random pairs in all three kinds of coordinates, closed and open. One lattice pair has two faces less than the bodies alone: points that are one step
+  apart became one ([merged points](#limits-2)).
+- **The long sweep** (all 16 parts, seeds as in CTest) passed in Release with clang-cl: about 138,000 chamfered bodies, none refused only because of the lattice's step. Each part took 132 to 173 s with eight at a time.
+- **Not run on the final code:** the long versions of `test_ops_chamfer_corner`, `_style_random`, `_style_jumps`, `_lattice`, `_in_line_random` and `_rim`; other compilers; sanitizers.
