@@ -18,6 +18,9 @@ struct MeshOptions {
   double meters_per_unit = 1;
   int threads = 1; /* at most 256 are used. The result doesn't depend on it */
   int64_t most_triangles = 1'000'000; /* less than 2 counts as 2 */
+  /** A place where the formula gives no number counts as outside, instead of being a fault. For a model with such places
+   * that is to be looked at: see the last parameter of make_mesh(). */
+  bool missing_is_outside = false;
   bool find_small = true; /* fills MeshReport::small_places, which can take 40 % of all the time */
 };
 
@@ -88,9 +91,14 @@ struct MeshFault {
 
 /** The surface of @p model as a mesh on the grid of a body: closed, manifold, without triangles that meet wrongly, and
  * with solids and hollows that alternate from outside to inside. False if there is a fault. Then the mesh is empty, but
- * the report can have small places. */
+ * the report can have small places.
+ *
+ * @p faulty: for showing a model with a fault. It gets a 1 for each triangle to look at and a 0 for each other one, and
+ * the mesh isn't empty if the fault is one of cant_be_repaired, solid_in_solid, hollow_in_hollow and hollow_in_nothing.
+ * The triangles to look at are those of the fault (clean.h), and with MeshOptions::missing_is_outside also those beside
+ * places without a number. */
 bool make_mesh(const Model &model, const MeshOptions &options, TriangleMesh &mesh, Pieces &pieces, MeshReport &report,
-               MeshFault &fault);
+               MeshFault &fault, util::Vector<uint8_t> *faulty = nullptr);
 
 /** Its first part, before the rounding: steps 1 to 4 of the plan. Fills only MeshReport::cut_off_at_box.
  *

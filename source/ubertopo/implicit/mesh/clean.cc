@@ -18,8 +18,53 @@ bool clean_mesh(TriangleMesh &mesh, double cell, Pieces &pieces, CleanReport &re
   return clean_mesh(mesh, cell, pieces, report, fault, budget);
 }
 
+/** Marks the triangles of all faults, and those that share a vertex with one. */
+static void mark_faults(const TriangleMesh &mesh, const util::Vector<uint8_t> &gone, util::Vector<uint8_t> &faulty)
+{
+  topo::TriangleTree tree;
+  MeshFaults faults;
+  find_faults(mesh, gone, tree, faults);
+  util::Vector<uint8_t> at; /* by vertex */
+  at.resize(mesh.vertices.size());
+  std::fill(at.begin(), at.end(), uint8_t(0));
+  const auto mark = [&](uint32_t t) {
+    for (int i = 0; i < 3; i++) {
+      at[mesh.corners[3 * size_t(t) + i]] = 1;
+    }
+  };
+  for (const uint32_t t : faults.collapsed) {
+    mark(t);
+  }
+  for (const BadPair &p : faults.pairs) {
+    mark(p.first);
+    mark(p.second);
+  }
+  for (size_t t = 0; t < size_t(faulty.size()); t++) {
+    const uint32_t *corner = &mesh.corners[3 * t];
+    faulty[t] = at[corner[0]] | at[corner[1]] | at[corner[2]];
+  }
+}
+
+/** Takes the dropped pieces out of a mesh with a fault, after @p mark has set its marks. */
+template <typename Mark>
+static void keep_faulty(TriangleMesh &mesh, Pieces &pieces, const util::Vector<uint8_t> &gone,
+                        util::Vector<uint8_t> &faulty, Mark mark)
+{
+  faulty.resize(mesh.triangle_count());
+  std::fill(faulty.begin(), faulty.end(), uint8_t(0));
+  mark();
+  size_t kept = 0;
+  for (size_t t = 0; t < size_t(faulty.size()); t++) {
+    if (!gone[t]) {
+      faulty[kept++] = faulty[t];
+    }
+  }
+  faulty.resize(kept);
+  remove_gone(gone, mesh, pieces);
+}
+
 bool clean_mesh(TriangleMesh &mesh, double cell, Pieces &pieces, CleanReport &report, CleanFault &fault,
-                RepairBudget &budget)
+                RepairBudget &budget, util::Vector<uint8_t> *faulty)
 {
   util::Vector<uint8_t> gone;
   gone.resize(mesh.triangle_count());
@@ -28,6 +73,9 @@ bool clean_mesh(TriangleMesh &mesh, double cell, Pieces &pieces, CleanReport &re
   FaultPlace place;
   if (!repair_mesh(mesh, cell, pieces, gone, report.repair, place, budget)) {
     fault = meeting(place);
+    if (faulty) {
+      keep_faulty(mesh, pieces, gone, *faulty, [&] { mark_faults(mesh, gone, *faulty); });
+    }
     return false;
   }
   report.widest = report.repair.widest;
@@ -40,6 +88,13 @@ bool clean_mesh(TriangleMesh &mesh, double cell, Pieces &pieces, CleanReport &re
                                                                       CleanFault::Kind::HollowInNothing;
     std::copy(nesting.at, nesting.at + 3, fault.at);
     fault.count = 1;
+    if (faulty) {
+      keep_faulty(mesh, pieces, gone, *faulty, [&] {
+        for (size_t t = 0; t < size_t(faulty->size()); t++) {
+          (*faulty)[t] = pieces.of_triangle[t] == nesting.piece;
+        }
+      });
+    }
     return false;
   }
   remove_gone(gone, mesh, pieces);
@@ -53,6 +108,9 @@ bool clean_mesh(TriangleMesh &mesh, double cell, Pieces &pieces, CleanReport &re
   find_faults(mesh, gone, tree, faults);
   if (!faults.none()) {
     fault = meeting(first_place(mesh, faults, cell));
+    if (faulty) {
+      keep_faulty(mesh, pieces, gone, *faulty, [&] { mark_faults(mesh, gone, *faulty); });
+    }
     return false;
   }
   return true;
@@ -107,7 +165,7 @@ private:
 } // namespace
 
 bool clean_mesh(TriangleMesh &mesh, TriangleMesh &safe, double cell, Pieces &pieces, CleanReport &report,
-                CleanFault &fault)
+                CleanFault &fault, util::Vector<uint8_t> *faulty)
 {
   /* Each round repairs the whole mesh again, so there are only a few, and one budget for all. Without it a surface that
    * can't be repaired anyway took six times as long. The test models need 112 changes at most. */
@@ -135,7 +193,8 @@ bool clean_mesh(TriangleMesh &mesh, TriangleMesh &safe, double cell, Pieces &pie
   }
   mesh.vertices = std::move(safe.vertices);
   mesh.corners = std::move(safe.corners);
-  return clean_mesh(mesh, cell, pieces, report, fault);
+  RepairBudget last;
+  return clean_mesh(mesh, cell, pieces, report, fault, last, faulty);
 }
 
 } // namespace ubertopo::implicit

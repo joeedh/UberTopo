@@ -304,6 +304,7 @@ bool nest_pieces(const TriangleMesh &mesh, double cell, Pieces &pieces, Vector<u
       fault.kind = solid        ? NestingFault::Kind::SolidInSolid :
                    inside < 0   ? NestingFault::Kind::HollowInNothing :
                                   NestingFault::Kind::HollowInHollow;
+      fault.piece = i;
       return false;
     }
     is_dropped[i] = 1;

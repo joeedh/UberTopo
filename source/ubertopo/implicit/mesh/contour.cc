@@ -18,6 +18,9 @@ static constexpr double kRootLength = 1e-9;    /* of the edge */
 static constexpr double kTouch = 1e-6;         /* in cells. A surface this close to the space's border isn't cut off */
 static constexpr double kCutoff = 0.05;
 static constexpr double kMargin = 0.02; /* vertices stay this far inside their cell */
+/* Stands for a value that isn't a number, with MeshInput::missing_is_outside. No formula gives it by chance, and a
+ * search between it and a value inside ends right beside the place without a number. */
+static constexpr double kMissing = std::numeric_limits<double>::max();
 
 /* ---- steps 1 and 2 ---- */
 
@@ -45,6 +48,7 @@ struct CrossedEdge {
   double end[2][3];
   double t; /* the last place that was tried */
   bool cut_off; /* the space and not the model decides there */
+  bool beside_missing;
 };
 
 /** The edges of one block. */
@@ -131,6 +135,18 @@ private:
   bool search(const Graph &graph, bool needs_space);
   void add_normals(const Graph &graph, bool needs_space);
   void check_box(const Graph &graph);
+  /** As ClosedModel::values(). */
+  template <int most> int values(const Graph &graph, bool needs_space, Points<most> &p)
+  {
+    const int bad = divider_.closed.values(graph, needs_space, p.x, p.y, p.z, p.count, p.value);
+    if (bad < 0 || !state_.input.missing_is_outside) {
+      return bad;
+    }
+    for (int i = bad; i < p.count; i++) {
+      p.value[i] = p.value[i] != p.value[i] ? kMissing : p.value[i];
+    }
+    return -1;
+  }
   void set_place(double x, double y, double z)
   {
     result_.at[0] = x;
@@ -168,8 +184,7 @@ bool CrossingFinder::sample(const int32_t (&first)[3], const Graph &graph, bool 
     }
   }
   double *value = corners_.value;
-  const int bad =
-      divider_.closed.values(graph, needs_space, corners_.x, corners_.y, corners_.z, corners_.count, value);
+  const int bad = values(graph, needs_space, corners_);
   if (bad >= 0) {
     result_.bad_corner = true;
     set_place(corners_.x[bad], corners_.y[bad], corners_.z[bad]);
@@ -210,7 +225,7 @@ bool CrossingFinder::sample(const int32_t (&first)[3], const Graph &graph, bool 
       const int corner = c[0] * step[0] + c[1] * step[1] + c[2];
       CrossedEdge &edge = edges_.edge[edges_.count];
       edge.axis = axis;
-      edge.cut_off = false;
+      edge.cut_off = edge.beside_missing = false;
       for (int a = 0; a < 3; a++) {
         edge.end[0][a] = at[a][c[a]];
         edge.end[1][a] = at[a][c[a] + (a == axis)];
@@ -271,8 +286,7 @@ bool CrossingFinder::search(const Graph &graph, bool needs_space)
       edges_.point(active[k], 0, 0, p);
       points_.add(p);
     }
-    const int bad =
-        divider_.closed.values(graph, needs_space, points_.x, points_.y, points_.z, points_.count, points_.value);
+    const int bad = values(graph, needs_space, points_);
     if (bad >= 0) {
       if (!result_.bad_root) {
         result_.bad_root = true;
@@ -292,6 +306,7 @@ bool CrossingFinder::search(const Graph &graph, bool needs_space)
       (lower ? lo : hi)[i] = t;
       (lower ? value_lo : value_hi)[i] = value;
       if (hi[i] - lo[i] <= kRootLength) {
+        edges_.edge[i].beside_missing = value_lo[i] == kMissing || value_hi[i] == kMissing;
         continue;
       }
       if (tolerance[i] < 0) {
@@ -351,7 +366,8 @@ void CrossingFinder::add_normals(const Graph &graph, bool needs_space)
     else {
       g[0] = g[1] = g[2] = 0;
     }
-    found_.crossings.append({edges_.edge[i].t, {g[0], g[1], g[2]}, edges_.edge[i].cut_off});
+    found_.crossings.append({edges_.edge[i].t, {g[0], g[1], g[2]}, edges_.edge[i].cut_off,
+                             edges_.edge[i].beside_missing});
   }
 }
 

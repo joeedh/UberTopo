@@ -110,6 +110,7 @@ static bool make_input(const MeshOptions &options, MeshInput &input, MeshFault &
   std::copy_n(options.lo, 3, input.space.lo);
   std::copy_n(options.hi, 3, input.space.hi);
   input.threads = std::clamp(options.threads, 1, kMostThreads);
+  input.missing_is_outside = options.missing_is_outside;
   return !fault;
 }
 
@@ -164,9 +165,10 @@ static MeshFault::Kind kind_of(CleanFault::Kind kind)
   return MeshFault::Kind::hollow_in_nothing;
 }
 
-/** Steps 1 to 4, 7 and 8. */
+/** Steps 1 to 4, 7 and 8. @p beside_missing gets the keys of the triangles beside places without a number, sorted. */
 static bool make_contour_and_search(const MeshInput &input, const MeshOptions &options, ContourMesh &mesh,
-                                    ContourMesh &safe, MeshReport &report, MeshFault &fault)
+                                    ContourMesh &safe, MeshReport &report, MeshFault &fault,
+                                    util::Vector<uint64_t> &beside_missing)
 {
   Crossings crossings;
   const bool found = find_crossings(input, most_triangles(options), crossings, fault);
@@ -185,16 +187,26 @@ static bool make_contour_and_search(const MeshInput &input, const MeshOptions &o
   }
   report.cut_off_at_box = crossings.cut_off_at_box;
   make_mesh_of(input, crossings, mesh, safe);
+  for (size_t i = 0; i < size_t(crossings.all.size()); i++) {
+    if (crossings.all[i].beside_missing) {
+      beside_missing.append(mesh.face_keys[2 * i]);
+      beside_missing.append(mesh.face_keys[2 * i + 1]);
+    }
+  }
+  std::sort(beside_missing.begin(), beside_missing.end());
   report.unclear_owner = !find_triangle_owners(input, crossings, mesh.owner, report.unclear_at);
   return true;
 }
 
 bool make_mesh(const Model &model, const MeshOptions &options, TriangleMesh &mesh, Pieces &pieces, MeshReport &report,
-               MeshFault &fault)
+               MeshFault &fault, util::Vector<uint8_t> *faulty)
 {
   mesh = {};
   pieces = {};
   report = {};
+  if (faulty) {
+    faulty->clear();
+  }
   MeshInput input{model};
   if (!make_input(options, input, fault)) {
     return false;
@@ -206,14 +218,17 @@ bool make_mesh(const Model &model, const MeshOptions &options, TriangleMesh &mes
       fault.at[a] = at_step[a] / steps;
     }
     fault.count = count;
-    mesh = {};
-    pieces = {};
+    if (!faulty) {
+      mesh = {};
+      pieces = {};
+    }
     return false;
   };
   TriangleMesh safe;
+  util::Vector<uint64_t> beside_missing;
   {
     ContourMesh contour, safe_contour;
-    if (!make_contour_and_search(input, options, contour, safe_contour, report, fault)) {
+    if (!make_contour_and_search(input, options, contour, safe_contour, report, fault, beside_missing)) {
       return false;
     }
     const double(&origin)[3] = input.grid.origin;
@@ -230,7 +245,15 @@ bool make_mesh(const Model &model, const MeshOptions &options, TriangleMesh &mes
   const GridPoint first = mesh.vertices[0];
   CleanReport cleaned;
   CleanFault left;
-  if (!clean_mesh(mesh, safe, cell, pieces, cleaned, left)) {
+  const bool clean = clean_mesh(mesh, safe, cell, pieces, cleaned, left, faulty);
+  if (faulty) {
+    faulty->resize(mesh.triangle_count());
+    for (size_t t = 0; t < mesh.triangle_count(); t++) {
+      const bool missing = std::binary_search(beside_missing.begin(), beside_missing.end(), mesh.face_keys[t]);
+      (*faulty)[t] = missing || (!clean && (*faulty)[t]);
+    }
+  }
+  if (!clean) {
     return fail(kind_of(left.kind), left.at, left.count);
   }
   report.repairs = cleaned.repair.moved + cleaned.repair.joined;

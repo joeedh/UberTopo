@@ -362,6 +362,7 @@ struct Cleaned {
   Pieces pieces;
   CleanReport report;
   CleanFault fault;
+  Vector<uint8_t> faulty;
 };
 
 Cleaned clean(const ContourMesh &contour, const CellGrid &grid)
@@ -369,7 +370,8 @@ Cleaned clean(const ContourMesh &contour, const CellGrid &grid)
   Cleaned c;
   test_assert(round_to_grid(contour, grid, c.mesh));
   find_pieces(contour, c.pieces);
-  c.ok = clean_mesh(c.mesh, grid.cell, c.pieces, c.report, c.fault);
+  RepairBudget budget;
+  c.ok = clean_mesh(c.mesh, grid.cell, c.pieces, c.report, c.fault, budget, &c.faulty);
   return c;
 }
 
@@ -477,8 +479,24 @@ void test_no_repair()
   const uint32_t all = uint32_t(faults_of(mesh).pairs.size());
   CleanReport report;
   CleanFault fault;
-  test_assert(!clean_mesh(mesh, 100, pieces, report, fault));
+  Vector<uint8_t> faulty;
+  const size_t before = mesh.triangle_count();
+  RepairBudget budget;
+  test_assert(!clean_mesh(mesh, 100, pieces, report, fault, budget, &faulty));
   test_assert(fault.kind == CleanFault::Kind::Meeting);
+  /* The balls are still there, without what the tries to repair them have removed. Only what is near one of the two
+   * places where they meet is marked. */
+  const size_t left = mesh.triangle_count();
+  test_assert(size_t(faulty.size()) == left && left <= before && left > before * 3 / 4);
+  size_t marked = 0;
+  for (size_t t = 0; t < left; t++) {
+    const GridPoint &v = mesh.vertices[mesh.corners[3 * t]];
+    const double x = double(v[0].raw) - 1000;
+    test_assert(!faulty[t] || std::fabs(x - 475) < 220 || std::fabs(x - 4075) < 220);
+    marked += faulty[t];
+  }
+  printf("  four balls: %zu of %zu triangles marked\n", marked, left);
+  test_assert(marked > 0 && marked < left * 3 / 4);
   test_assert(report.repair.bad_pairs == all && fault.count > 0 && fault.count <= all / 2);
   /* The balls meet in the plane x = 4.75. */
   test_assert(std::fabs(fault.at[0] - 1475) < 100 && std::fabs(fault.at[1] - 400) < 250 && std::fabs(fault.at[2] + 600) < 250);
@@ -558,6 +576,12 @@ void test_nesting()
         }
         else {
           test_assert(!c.ok && c.fault.kind == w.kind);
+          /* The whole ball in the wrong place is marked and nothing else. It is the last one. */
+          const size_t all = c.mesh.triangle_count(), ball = 8 * 16;
+          test_assert(size_t(c.faulty.size()) == all && all > ball - 1);
+          for (size_t t = 0; t < all; t++) {
+            test_assert(c.faulty[t] == (t >= all - ball));
+          }
           test_assert(std::fabs(c.fault.at[0] - grid.corner[0] - 13 * grid.cell) <= grid.cell / 6 &&
                       std::fabs(c.fault.at[1] - grid.corner[1] - 12 * grid.cell) <= grid.cell / 6 &&
                       std::fabs(c.fault.at[2] - grid.corner[2] - 11 * grid.cell) <= grid.cell / 6);
