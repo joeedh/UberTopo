@@ -7,6 +7,7 @@
  * plan's D17). A TS check here comes when UberTopo has other TS.
  */
 export {idsOf, isKey, isZeroAt, keyAt, keysOf} from './keys.ts'
+export {setPartialResults} from './generated.ts'
 export {keyOfPick, DOMAIN_EDGE, DOMAIN_FACE, DOMAIN_POINT, type PickedElement} from './pick.ts'
 export {
   BYTES_CAP,

@@ -9,6 +9,7 @@
 #include "coredcc/api/context.h"
 #include "coredcc/command/block_commands.h"
 #include "coredcc/command/executor.h"
+#include "coredcc/command/set_property.h"
 #include "coredcc/scene/object.h"
 #include "coredcc/scene/commands.h"
 
@@ -38,6 +39,15 @@ run_sub(coredcc::Context &ctx, const char *command,
     CDCC_TRY(in.set(name, value));
   }
   return ctx.executor()->runSub(ctx, *def, std::move(in));
+}
+
+/** Sets a member of the block that @p block points to, as a sub-command. */
+inline coredcc::Status set_member(coredcc::Context &ctx, const coredcc::PropValue &block, const char *member,
+                                  const coredcc::PropValue &value)
+{
+  const coredcc::StableRef at = block.asPointer();
+  const coredcc::PrefixScope scope(ctx, &at);
+  return coredcc::setValueUndo(ctx, member, value);
 }
 
 inline coredcc::Status needs_scene(coredcc::Context &ctx)

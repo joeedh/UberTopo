@@ -1,5 +1,7 @@
 #include "ubertopo/dcc/proc/generators.h"
 
+#include "ubertopo/shape/draw/partial_faces.h"
+
 #include "coredcc/graph/provider.h"
 
 #include <algorithm>
@@ -199,6 +201,34 @@ void Generators::forget_unused()
   meshes_ = std::move(meshes);
 }
 
+/* What the node of `next.error` had made when it failed. */
+void Generators::show_partial(const proc::PartialMesh &partial, GeneratedOutput &next)
+{
+  ident::Hasher128 h(ident::tag::ProcValue);
+  h.str("partial result").h128(partial.hash);
+  const Hash128 shown = h.finish();
+  if (const std::weak_ptr<const GeneratedPicking> *made = meshes_.lookup_ptr(shown)) {
+    next.picking = made->lock();
+  }
+  if (!next.picking) {
+    auto mesh = std::make_unique<shape::PlacedMesh>();
+    string why;
+    counts_.meshes++;
+    if (!shape::build_partial_mesh(partial, mesh_limits(), *mesh, why)) {
+      next.partial_available = false;
+      return;
+    }
+    next.picking = std::make_shared<GeneratedPicking>(std::move(mesh));
+    meshes_.add_overwrite(shown, next.picking);
+  }
+  next.shown = shown;
+  next.mesh = MeshPtr(next.picking, &next.picking->mesh());
+  next.tables = std::make_shared<GeneratedTables>(std::span<const shape::PlacedBody>(), *next.mesh);
+  ProcPlace says = next.error;
+  says.message = partial.shows;
+  next.warnings.append(std::move(says));
+}
+
 /* The mesh, the copies, the rows' keys and the tables' names of the outputs that the block asks for. False if there can't
  * be a mesh or its copies, with the reason in @p next. That has the failures already. */
 bool Generators::show(const ProcOps &ops, const ProcGraph &graph, const proc::RunResult &results, GeneratedOutput &next,
@@ -248,9 +278,18 @@ bool Generators::show(const ProcOps &ops, const ProcGraph &graph, const proc::Ru
       bodies.append(std::move(b));
     }
   }
-  for (const FailedOutput &f : next.failures) {
+  size_t failure = 0;
+  for (const proc::Error &e : results.errors) {
+    if (e.code == proc::ErrorCode::None) {
+      continue;
+    }
+    const FailedOutput &f = next.failures[failure++]; /* failures_of() has one for each, in the same order */
     if (f.shown_by(next.output)) {
       next.error = f.error;
+      next.partial_available = e.partial_available;
+      if (e.partial && next.partial_results) {
+        show_partial(*e.partial, next);
+      }
       return false;
     }
   }
@@ -331,13 +370,15 @@ std::shared_ptr<const proc::RunResult> Generators::results_of(const ProcOps &ops
   }
   const Hash128 places = places_hash(graph);
   const FailedRun *failed = failed_.lookup_ptr(next.graph);
-  if (failed && failed->texts == texts && failed->places == places) {
+  if (failed && failed->texts == texts && failed->places == places &&
+      (failed->partial_results || !next.partial_results)) {
     return failed->results;
   }
   auto results = std::make_shared<proc::RunResult>();
   proc::RunOptions options;
   options.each_output = true;
   options.copy_row_keys = true;
+  options.partial_results = next.partial_results;
   counts_.runs++;
   /* Feedback starts from its initial state each time, or what is shown would depend on more than the document. */
   const bool ran =
@@ -349,13 +390,14 @@ std::shared_ptr<const proc::RunResult> Generators::results_of(const ProcOps &ops
     failed_.remove(next.graph);
   }
   else {
-    failed_.add_overwrite(next.graph, FailedRun{texts, places, results});
+    failed_.add_overwrite(next.graph, FailedRun{texts, places, next.partial_results, results});
   }
   return results;
 }
 
 /* Translates and runs. @p same: the texts are those of what the block shows, so it keeps that. Of @p next only the
- * failures, the used blocks and the epoch are new then. */
+ * failures, the used blocks and the epoch are new then. Partial results don't matter to that: what is kept has no error
+ * of a run. */
 void Generators::make(const ProcOps &ops, const Generated &block, SharedRuns &runs, GeneratedOutput &next,
                       GeneratedRun &run, bool &same)
 {
@@ -414,6 +456,7 @@ cd::Status Generators::update_block(cd::Context &ctx, const ProcOps &ops, cd::Bl
   next->epoch = lib_.epoch();
   next->graph = block.graph();
   next->output = block.output;
+  next->partial_results = block.partial_results;
   next->list_bodies = list_bodies_;
   next->revision = ops.revision;
   list_used(lib_, next->graph, next->used, next->heights);
@@ -429,6 +472,7 @@ cd::Status Generators::update_block(cd::Context &ctx, const ProcOps &ops, cd::Bl
     kept->failures = std::move(next->failures);
     kept->warnings = std::move(next->warnings);
     kept->epoch = next->epoch;
+    kept->partial_results = next->partial_results;
     block.shown = std::move(kept);
     return cd::Status();
   }
@@ -452,7 +496,7 @@ cd::Status Generators::update_block(cd::Context &ctx, const ProcOps &ops, cd::Bl
   run.error = next->error;
   run.changed = changed;
   block.shown = std::move(next);
-  if (!known) {
+  if (!known || changed) {
     out.append(std::move(run));
   }
   if (!changed) {

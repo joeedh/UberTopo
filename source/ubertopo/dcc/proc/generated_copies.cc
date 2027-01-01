@@ -63,7 +63,9 @@ cd::Status write_faces(const shape::DrawnFaces &m, cd::GeometrySink &sink)
       continue;
     }
     for (size_t p = 0; p < m.parts.size(); p++) {
-      std::fill(out.begin() + m.parts[p].first_vertex, out.begin() + m.vertex_end(p), float(m.parts[p].face));
+      const uint32_t face = m.parts[p].face;
+      std::fill(out.begin() + m.parts[p].first_vertex, out.begin() + m.vertex_end(p),
+                face == shape::PlacedMesh::kNoFace ? -1.0f : float(face));
     }
   }
   return cd::Status();

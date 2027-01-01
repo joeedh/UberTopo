@@ -60,7 +60,8 @@ GeneratedState generated_state(const cd::Library &lib, const Generated &block)
   }
   const GeneratedOutput &s = *block.shown;
   const ProcOps *ops = kit_ops(lib.runtime());
-  bool same = s.graph == block.graph() && s.output == block.output && s.revision == (ops ? ops->revision : 0);
+  bool same = s.graph == block.graph() && s.output == block.output && s.partial_results == block.partial_results &&
+              s.revision == (ops ? ops->revision : 0);
   for (const UsedGraph &u : s.used) {
     same = same && u == used_graph(lib, u.id);
   }
@@ -277,13 +278,27 @@ cd::PropertyDef output_def()
       .description("The output of the graph that is shown. Empty shows all that can be drawn; `outputs` lists them.");
 }
 
+cd::PropertyDef partial_def()
+{
+  return cd::PropertyDef::boolProp("partialResults")
+      .defaultValue(cd::PropValue::ofBool(false))
+      .uiName("Partial Results")
+      .description("If the output that is shown fails, show what the failed node had made until then. The state stays "
+                   "Failed, and no other node gets it. `partialAvailable` says whether there is something to show.");
+}
+
 /* The writer and the reader take the graph from Generated::refs. */
 cd::PropertyBag bag_of(const Generated *g)
 {
   cd::PropertyBag bag;
-  CDCC_CHECK(bag.add(output_def()).ok() && bag.add(graph_def()).ok(), "ubertopo.Generated: the members' defs");
+  CDCC_CHECK(bag.add(output_def()).ok() && bag.add(graph_def()).ok() && bag.add(partial_def()).ok(),
+             "ubertopo.Generated: the members' defs");
   if (g) {
     CDCC_CHECK(bag.set("output", cd::PropValue::ofString(g->output.c_str())).ok(), "ubertopo.Generated: output");
+    /* Only if it is on, so that files without it stay the same to the byte. */
+    if (g->partial_results) {
+      CDCC_CHECK(bag.set("partialResults", cd::PropValue::ofBool(true)).ok(), "ubertopo.Generated: partialResults");
+    }
   }
   return bag;
 }
@@ -293,6 +308,7 @@ void read(cd::BlockReader &in, Generated &out)
   cd::PropertyBag bag = bag_of(nullptr);
   in.bag(bag, out.refs, out.unread);
   out.output = bag.get("output")->asString();
+  out.partial_results = bag.get("partialResults")->asBool();
 }
 
 struct GeneratedProvider {
@@ -343,6 +359,7 @@ struct GeneratedProvider {
     CDCC_TRY(in.finished());
     of(b)->refs = std::move(next.refs);
     of(b)->output = std::move(next.output);
+    of(b)->partial_results = next.partial_results;
     of(b)->unread = std::move(next.unread);
     return cd::Status();
   }
@@ -352,6 +369,7 @@ struct GeneratedProvider {
     Generated *g = litestl::alloc::New<Generated>("ubertopo::dcc::Generated");
     g->refs = of(src)->refs;
     g->output = of(src)->output;
+    g->partial_results = of(src)->partial_results;
     g->unread = of(src)->unread;
     out.setData(g);
     return cd::Status();
@@ -486,6 +504,7 @@ cd::ApiStruct generated_struct()
   graph.cell = [](const cd::PointerRef &self, cd::Context &) { return &block_of(self).refs.cell("graph"); };
   s.addPointer(graph_def(), std::move(graph));
   s.addField(output_def(), &Generated::output);
+  s.addField(partial_def(), &Generated::partial_results);
 
   add_reader(s, cd::PropertyDef::stringProp("state"),
              "NotRun, NoGraph, Failed, Stale (the document or a plugin's nodes changed since the last update) or Ready.",
@@ -497,6 +516,11 @@ cd::ApiStruct generated_struct()
              [](const cd::Library &lib, const Generated &g) {
                const ProcError e = generated_error(lib, g);
                return cd::PropValue::ofString(e.code == ProcError::Code::None ? "" : e.describe().c_str());
+             });
+  add_reader(s, cd::PropertyDef::boolProp("partialAvailable"),
+             "Whether the node that the error is about can show what it had made until then, with `partialResults`.",
+             [](const cd::Library &, const Generated &g) {
+               return cd::PropValue::ofBool(g.shown && g.shown->partial_available);
              });
   add_reader(s, cd::PropertyDef::listProp("warnings", cd::PropertyDef::stringProp("text")),
              "What the graph has and doesn't use, as of the last update: links and values without a place in their node.",

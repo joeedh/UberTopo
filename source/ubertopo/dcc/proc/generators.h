@@ -77,6 +77,8 @@ public:
    * - The results of a run with an error are kept as long as a block names the graph and nothing in the graph changes,
    *   also none of the names and groups that the error's text may mention. So an edit somewhere else in the document
    *   runs nothing. The cache couldn't see to that, because it doesn't keep failures.
+   * - A block with Generated::partial_results shows the partial result of its first error, if the failed node gives one.
+   *   Switching that on runs the failed nodes of its graph again.
    * - It writes nothing that is saved or undone. The scene is told of a block's new mesh (invalidateData).
    * - After a plugin with nodes was loaded, replaced or removed (ProcOps::revision), every graph is translated and run
    *   again. The cache has the results of all ops that didn't change, and a block whose content comes out the same keeps
@@ -129,8 +131,11 @@ private:
   struct SharedRuns;
   /** The last run of a graph, which had an error. */
   struct FailedRun {
-    /** Of both texts, and of what the error says about the place. */
+    /** Hashes of both texts of the graph, and of the names and blocks of its definitions. */
     proc::Hash128 texts, places;
+    /** With RunOptions::partial_results. Such a run serves every block. One without is made again for a block that wants
+     * them, and then replaced. */
+    bool partial_results = false;
     /** With the values of the outputs that worked, which the cache's limit doesn't count. */
     std::shared_ptr<const proc::RunResult> results;
   };
@@ -141,6 +146,7 @@ private:
             bool &same);
   std::shared_ptr<const proc::RunResult> results_of(const ProcOps &ops, const ProcGraph &graph,
                                                     const GeneratedOutput &next, SharedRuns &runs, GeneratedRun &run);
+  void show_partial(const proc::PartialMesh &partial, GeneratedOutput &next);
   bool show(const ProcOps &ops, const ProcGraph &graph, const proc::RunResult &results, GeneratedOutput &next,
             GeneratedRun &run);
   ProcBridge &bridge_of(const ProcOps &ops, coredcc::BlockId root);
