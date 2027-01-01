@@ -165,6 +165,8 @@ op corridor.culvert 1 in corridor:corridor in gaps:coll in roofs:column in wall_
 
 ## Questions for the owner
 
+Answered on 2027-01-01: question 1 with a; question 2 with c, and with a if a prototype shows that c fails; question 3 by putting the repair into stage 2.
+
 1. **May a culvert be as wide as the water makes it?**
    - **a. The op refuses one wider than an input `most_width`, by default 12 m, and the error suggests a bridge or a river that is square to the road. Recommended,** as wide ones look like a low bridge, and ground comes through their slopes. In the random roads it would refuse nearly half of the culverts.
    - b. Any width, with a note in the guide.

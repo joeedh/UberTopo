@@ -488,3 +488,6 @@ The three questions are in [the plan](plans/2026-12-31-bridges.md#for-the-owner)
 - **Approved:** a plain beam bridge first. Arches and trusses can come later.
 - **Changed by the owner:** a culvert is a real tunnel through the dam, not a recess.
 - **Approved:** `lake_and_river` keeps its dam. A second, smaller example gets a bridge and a culvert.
+- **Added on 2027-01-01** ("Yes" to both recommendations of the session):
+  - A culvert wider than 12 m is refused by default. An input changes the limit.
+  - Its head wall is level and stands slightly above the slope. This is tried with a prototype first. If it fails, the wall's upper edge follows the slope.
