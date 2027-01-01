@@ -192,6 +192,7 @@ ut_test(test_implicit_owner.cc implicit ubertopo_implicit)
 ut_test(test_implicit_mesh.cc implicit_mesh ubertopo_implicit_mesh)
 ut_test_definition(test_implicit_mesh UT_IMPLICIT_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/implicit")
 ut_test(test_implicit_repair.cc implicit_mesh ubertopo_implicit_mesh ubertopo_topo)
+ut_test(test_implicit_edges.cc implicit_mesh ubertopo_implicit_mesh)
 # implicit/lang: from a text to a graph
 ut_test(test_implicit_lang.cc implicit_lang ubertopo_implicit_lang ubertopo_implicit)
 ut_test_definition(test_implicit_lang UT_IMPLICIT_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/implicit"
@@ -622,6 +623,8 @@ set(ut_san_slow
   test_implicit_mesh
   # 1.6 s in Release (2026-12-31); not yet measured under a sanitizer
   test_implicit_repair
+  # 0.9 s in Release (2026-12-31); not yet measured under a sanitizer
+  test_implicit_edges
   # 2.6 s in Release, 37 to 57 s with gcc under each sanitizer (2026-12-31)
   test_implicit_body
   # 0.7 s in Release (2026-12-31); not yet measured under a sanitizer

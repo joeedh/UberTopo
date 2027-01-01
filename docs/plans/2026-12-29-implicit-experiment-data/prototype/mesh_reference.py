@@ -118,7 +118,7 @@ def mixed(a):
     return a ^ a >> np.uint64(31)
 
 
-def keyed_mesh(m):
+def keyed_mesh(m, margin=mdc.MARGIN):
     """Vertices in cells from the grid's corner, a key for each, and triangles.
 
     A key is the cell, then the cycle: x, y, z with 20 bits each, and 2 bits."""
@@ -133,7 +133,7 @@ def keyed_mesh(m):
     origin, n = m.grid(m.cell)
     info = {}
     X, F, _ = mdc.mesh(m, origin, n, m.cell, m.cells(origin, m.cell, n), info=info,
-                       equally_close=EQUALLY_CLOSE)
+                       equally_close=EQUALLY_CLOSE, margin=margin)
     mdc.label_cycles = label_cycles
     count = seen['count']
     cell = np.repeat(seen['cell'], count, axis=0).astype(np.uint64)
@@ -163,9 +163,14 @@ if __name__ == '__main__':
         text = [f'graph 1 {file}', f'space {space}', f'cell {m.cell.hex()}',
                 f'nodes {len(graph.lines)} root {len(graph.lines) - 1}', *graph.lines, 'points 0', 'cubes 32:0:0']
         (folder / f'{file}.txt').write_text('\n'.join(text) + '\n', newline='\n')
-        X, key, F, corrected = keyed_mesh(m)
-        expected.append(f'{file} {len(X)} {len(F)} {corrected} {checksum(key, F):016x}')
-        for i in np.linspace(0, len(X) - 1, VERTICES).astype(int):
-            expected.append(f'{key[i]:016x} ' + ' '.join(f'{v:.9f}' for v in X[i]))
+        # The C++ mesher makes two meshes: one whose vertices can lie a cell outside their own, and one where they can't
+        X, key, F, corrected = keyed_mesh(m, -1)
+        safe_X, _, safe_F, _ = keyed_mesh(m)
+        expected.append(f'{file} {len(X)} {len(F)} {corrected} {checksum(key, F):016x} {checksum(key, safe_F):016x}')
+        outside = np.flatnonzero((X != safe_X).any(1))  # half of the vertices are such ones, if there are any
+        half = VERTICES // 2
+        some = outside[np.linspace(0, len(outside) - 1, half).astype(int)] if len(outside) else np.zeros(half, int)
+        for i in np.r_[some, np.linspace(0, len(X) - 1, VERTICES - half).astype(int)]:
+            expected.append(f'{key[i]:016x} ' + ' '.join(f'{v:.9f}' for v in (*X[i], *safe_X[i])))
         print(expected[-VERTICES - 1])
     (folder / 'expected.txt').write_text('\n'.join(expected) + '\n', newline='\n')

@@ -94,8 +94,9 @@ bool make_mesh(const Model &model, const MeshOptions &options, TriangleMesh &mes
 
 /** Its first part, before the rounding: steps 1 to 4 of the plan. Fills only MeshReport::cut_off_at_box.
  *
- * The coordinates of the vertices are in cells from grid_origin() (divide.h). No triangle has an owner yet. */
-bool make_contour(const Model &model, const MeshOptions &options, ContourMesh &mesh, MeshReport &report,
-                  MeshFault &fault);
+ * The coordinates of the vertices are in cells from grid_origin() (divide.h). No triangle has an owner yet.
+ * @p safe gets the vertices and corners of the same mesh with each vertex in its cell (contour.h). */
+bool make_contour(const Model &model, const MeshOptions &options, ContourMesh &mesh, ContourMesh &safe,
+                  MeshReport &report, MeshFault &fault);
 
 } // namespace ubertopo::implicit

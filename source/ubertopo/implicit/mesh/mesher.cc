@@ -81,8 +81,8 @@ static MeshFault::Kind check(const MeshOptions &options)
   if (options.cell * steps > kMostCell) {
     return Kind::cell_too_large;
   }
-  /* A vertex can lie outside the space, but not by more than a cell. */
-  if ((furthest + options.cell) * steps > kMostCoordinate) {
+  /* A vertex can lie outside the space, but not by more than two cells: its cell, and one more. */
+  if ((furthest + 2 * options.cell) * steps > kMostCoordinate) {
     return Kind::too_far;
   }
   return Kind::none;
@@ -114,25 +114,28 @@ static bool make_input(const MeshOptions &options, MeshInput &input, MeshFault &
 }
 
 /** Steps 3 and 4. */
-static void make_mesh_of(const MeshInput &input, Crossings &crossings, ContourMesh &mesh)
+static void make_mesh_of(const MeshInput &input, Crossings &crossings, ContourMesh &mesh, ContourMesh &safe)
 {
   const BlockMap map(crossings.blocks);
   join_faces(crossings.blocks, map);
   const size_t vertices = size_t(number_vertices(crossings.blocks)), triangles = 2 * crossings.all.size();
   set_size(mesh.vertices, vertices);
+  set_size(safe.vertices, vertices);
   set_size(mesh.vertex_keys, vertices);
   set_size(mesh.corners, 3 * triangles);
+  set_size(safe.corners, 3 * triangles);
   set_size(mesh.face_keys, triangles);
   set_size(mesh.owner, triangles);
   std::fill_n(mesh.owner.data(), triangles, -1);
-  place_vertices(input, crossings, map, mesh);
-  make_triangles(input, crossings, map, mesh);
+  place_vertices(input, crossings, map, mesh, safe);
+  make_triangles(input, crossings, map, mesh, safe);
 }
 
-bool make_contour(const Model &model, const MeshOptions &options, ContourMesh &mesh, MeshReport &report,
-                  MeshFault &fault)
+bool make_contour(const Model &model, const MeshOptions &options, ContourMesh &mesh, ContourMesh &safe,
+                  MeshReport &report, MeshFault &fault)
 {
   mesh = {};
+  safe = {};
   report = {};
   MeshInput input{model};
   Crossings crossings;
@@ -142,7 +145,7 @@ bool make_contour(const Model &model, const MeshOptions &options, ContourMesh &m
     return false;
   }
   report.cut_off_at_box = crossings.cut_off_at_box;
-  make_mesh_of(input, crossings, mesh);
+  make_mesh_of(input, crossings, mesh, safe);
   return true;
 }
 
@@ -163,7 +166,7 @@ static MeshFault::Kind kind_of(CleanFault::Kind kind)
 
 /** Steps 1 to 4, 7 and 8. */
 static bool make_contour_and_search(const MeshInput &input, const MeshOptions &options, ContourMesh &mesh,
-                                    MeshReport &report, MeshFault &fault)
+                                    ContourMesh &safe, MeshReport &report, MeshFault &fault)
 {
   Crossings crossings;
   const bool found = find_crossings(input, most_triangles(options), crossings, fault);
@@ -181,7 +184,7 @@ static bool make_contour_and_search(const MeshInput &input, const MeshOptions &o
     return false;
   }
   report.cut_off_at_box = crossings.cut_off_at_box;
-  make_mesh_of(input, crossings, mesh);
+  make_mesh_of(input, crossings, mesh, safe);
   report.unclear_owner = !find_triangle_owners(input, crossings, mesh.owner, report.unclear_at);
   return true;
 }
@@ -207,24 +210,27 @@ bool make_mesh(const Model &model, const MeshOptions &options, TriangleMesh &mes
     pieces = {};
     return false;
   };
+  TriangleMesh safe;
   {
-    ContourMesh contour;
-    if (!make_contour_and_search(input, options, contour, report, fault)) {
+    ContourMesh contour, safe_contour;
+    if (!make_contour_and_search(input, options, contour, safe_contour, report, fault)) {
       return false;
     }
-    const Grid &grid = input.grid;
-    if (!round_to_grid(contour, {{grid.origin[0] * steps, grid.origin[1] * steps, grid.origin[2] * steps}, cell}, mesh)) {
+    const double(&origin)[3] = input.grid.origin;
+    const CellGrid grid = {{origin[0] * steps, origin[1] * steps, origin[2] * steps}, cell};
+    if (!round_to_grid(contour, grid, mesh) || !round_to_grid(safe_contour, grid, safe)) {
       fault.kind = MeshFault::Kind::too_far;
       mesh = {};
       return false;
     }
-    /* Which pieces are solid is decided before the rounding, because that can turn a small one inside out. */
-    find_pieces(contour, pieces);
+    /* Which pieces are solid is decided before the rounding, because that can turn a small one inside out. Vertices
+     * outside their cells can do so too. */
+    find_pieces(safe_contour, pieces);
   }
   const GridPoint first = mesh.vertices[0];
   CleanReport cleaned;
   CleanFault left;
-  if (!clean_mesh(mesh, cell, pieces, cleaned, left)) {
+  if (!clean_mesh(mesh, safe, cell, pieces, cleaned, left)) {
     return fail(kind_of(left.kind), left.at, left.count);
   }
   report.repairs = cleaned.repair.moved + cleaned.repair.joined;

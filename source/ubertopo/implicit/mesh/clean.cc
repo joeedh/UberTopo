@@ -3,6 +3,7 @@
 #include "ubertopo/implicit/mesh/clean.h"
 
 #include <algorithm>
+#include <utility>
 
 namespace ubertopo::implicit {
 
@@ -13,12 +14,19 @@ static CleanFault meeting(const FaultPlace &place)
 
 bool clean_mesh(TriangleMesh &mesh, double cell, Pieces &pieces, CleanReport &report, CleanFault &fault)
 {
+  RepairBudget budget;
+  return clean_mesh(mesh, cell, pieces, report, fault, budget);
+}
+
+bool clean_mesh(TriangleMesh &mesh, double cell, Pieces &pieces, CleanReport &report, CleanFault &fault,
+                RepairBudget &budget)
+{
   util::Vector<uint8_t> gone;
   gone.resize(mesh.triangle_count());
   std::fill(gone.begin(), gone.end(), uint8_t(0));
 
   FaultPlace place;
-  if (!repair_mesh(mesh, cell, pieces, gone, report.repair, place)) {
+  if (!repair_mesh(mesh, cell, pieces, gone, report.repair, place, budget)) {
     fault = meeting(place);
     return false;
   }
@@ -48,6 +56,86 @@ bool clean_mesh(TriangleMesh &mesh, double cell, Pieces &pieces, CleanReport &re
     return false;
   }
   return true;
+}
+
+namespace {
+
+/** A mesh before its repair, whose vertices go step by step to their safe places. */
+class Retreat {
+public:
+  Retreat(const TriangleMesh &mesh, const TriangleMesh &safe) : mesh_(mesh), safe_(safe)
+  {
+    steps_.resize(mesh.vertices.size());
+    std::fill(steps_.begin(), steps_.end(), uint8_t(0));
+  }
+
+  const TriangleMesh &mesh() const
+  {
+    return mesh_;
+  }
+
+  /** Moves the vertices that are at most @p reach away from the box, if they aren't in their safe places yet: twice half
+   * of the way, and then all of it. False if there are none. */
+  bool move(const double (&lo)[3], const double (&hi)[3], double reach)
+  {
+    bool moved = false;
+    for (size_t v = 0; v < size_t(mesh_.vertices.size()); v++) {
+      GridPoint &at = mesh_.vertices[v];
+      const GridPoint &to = safe_.vertices[v];
+      bool near = at[0].raw != to[0].raw || at[1].raw != to[1].raw || at[2].raw != to[2].raw;
+      for (int k = 0; k < 3; k++) {
+        near = near && double(at[k].raw) >= lo[k] - reach && double(at[k].raw) <= hi[k] + reach;
+      }
+      if (!near) {
+        continue;
+      }
+      const bool all = steps_[v]++ == 2;
+      for (int k = 0; k < 3; k++) {
+        at[k] = all ? to[k] : geom::Lattice(to[k].raw + (at[k].raw - to[k].raw) / 2);
+      }
+      moved = true;
+    }
+    return moved;
+  }
+
+private:
+  TriangleMesh mesh_;
+  const TriangleMesh &safe_;
+  util::Vector<uint8_t> steps_; /* of each vertex */
+};
+
+} // namespace
+
+bool clean_mesh(TriangleMesh &mesh, TriangleMesh &safe, double cell, Pieces &pieces, CleanReport &report,
+                CleanFault &fault)
+{
+  /* Each round repairs the whole mesh again, so there are only a few, and one budget for all. Without it a surface that
+   * can't be repaired anyway took six times as long. The test models need 112 changes at most. */
+  constexpr int kMostRounds = 5;
+  constexpr double kReach = 2; /* in cells */
+  const Pieces first_pieces = pieces;
+  Retreat retreat(mesh, safe);
+  RepairBudget budget = {300, 100};
+  for (int round = 0;; round++) {
+    const bool clean = clean_mesh(mesh, cell, pieces, report, fault, budget);
+    /* flat_or_inverted has those that the repair dropped too. */
+    if (clean && !report.flat_or_inverted && !report.nested_wrongly) {
+      return true;
+    }
+    const auto &lo = clean ? report.widest.lo : fault.at;
+    const auto &hi = clean ? report.widest.hi : fault.at;
+    const bool moved = round < kMostRounds && !budget.used_up() && retreat.move(lo, hi, kReach * cell);
+    mesh = retreat.mesh();
+    pieces = first_pieces;
+    report = {};
+    fault = {};
+    if (!moved) {
+      break;
+    }
+  }
+  mesh.vertices = std::move(safe.vertices);
+  mesh.corners = std::move(safe.corners);
+  return clean_mesh(mesh, cell, pieces, report, fault);
 }
 
 } // namespace ubertopo::implicit

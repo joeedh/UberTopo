@@ -516,8 +516,11 @@ struct CyclePoints {
   double point[12][3];
   const double *normal[12];
 
-  /** The point nearest to the planes through the points, counted from their mean, and kept in the cell. */
-  void place(double (&vertex)[3]) const
+  /** The point nearest to the planes through the points, counted from their mean. @p inside: the same, kept in the cell.
+   *
+   * At a sharp edge the point can lie outside the cell, if the edge only cuts a corner of the cell's surface. There it
+   * is still the right one. Further away than a cell it says nothing, because the planes are nearly parallel. */
+  void place(double (&vertex)[3], double (&inside)[3]) const
   {
     double mean[3] = {}, m[3][3] = {}, r[3] = {}, y[3];
     for (int i = 0; i < count; i++) {
@@ -541,14 +544,16 @@ struct CyclePoints {
     }
     solve_planes(m, r, y);
     for (int a = 0; a < 3; a++) {
-      vertex[a] = smaller(larger(mean[a] + y[a], kMargin), 1 - kMargin);
+      vertex[a] = smaller(larger(mean[a] + y[a], -1.0), 2.0);
+      inside[a] = smaller(larger(vertex[a], kMargin), 1 - kMargin);
     }
   }
 };
 
 } // namespace
 
-void place_vertices(const MeshInput &input, const Crossings &crossings, const BlockMap &map, ContourMesh &mesh)
+void place_vertices(const MeshInput &input, const Crossings &crossings, const BlockMap &map, ContourMesh &mesh,
+                    ContourMesh &safe)
 {
   const auto place_block = [&](int32_t number) {
     const Block &block = crossings.blocks[number];
@@ -574,9 +579,10 @@ void place_vertices(const MeshInput &input, const Crossings &crossings, const Bl
       const int32_t first = block.first_vertex + block.vertex[c];
       const int32_t x = block.first[0] + cell[0], y = block.first[1] + cell[1], z = block.first[2] + cell[2];
       for (int i = 0; i < cycles.count; i++) {
-        double at[3];
-        points[i].place(at);
+        double at[3], inside[3];
+        points[i].place(at, inside);
         mesh.vertices[first + i] = {{x + at[0], y + at[1], z + at[2]}};
+        safe.vertices[first + i] = {{x + inside[0], y + inside[1], z + inside[2]}};
         mesh.vertex_keys[first + i] = cell_key(x, y, z) << 2 | uint64_t(i);
       }
     }
@@ -589,22 +595,25 @@ void place_vertices(const MeshInput &input, const Crossings &crossings, const Bl
 
 namespace {
 
-/** Quads whose diagonal isn't chosen yet. Each thread has one. */
+/** Quads whose diagonal isn't chosen yet. Each thread has one for each of the two meshes. */
 class QuadSplitter {
 public:
-  QuadSplitter(const MeshInput &input, ContourMesh &mesh)
-      : input_(input), closed_(input.model, input.space), mesh_(mesh)
+  /** @p other: the other mesh, for quads that are the same in both. @p keys: of the vertices, which are the same too. */
+  QuadSplitter(const MeshInput &input, const util::Vector<uint64_t> &keys, ContourMesh &mesh, ContourMesh &other)
+      : input_(input), closed_(input.model, input.space), keys_(keys), mesh_(mesh), other_(other)
   {
   }
 
-  /** @p corner: the vertices, counterclockwise seen from outside. The triangles get the number @p first and the next. */
-  void add(const int32_t (&corner)[4], int32_t first)
+  /** @p corner: the vertices, counterclockwise seen from outside. The triangles get the number @p first and the next.
+   * @p in_both: the other mesh gets them too. */
+  void add(const int32_t (&corner)[4], int32_t first, bool in_both)
   {
     Quad &q = quads_[count_];
     for (int i = 0; i < 4; i++) {
       q.corner[i] = uint32_t(corner[i]);
     }
     q.first = first;
+    q.in_both = in_both;
     const bool fold_ac = folds(q, 0), fold_bd = folds(q, 1);
     if (fold_ac != fold_bd) {
       split(q, fold_ac);
@@ -635,6 +644,7 @@ private:
   struct Quad {
     uint32_t corner[4];
     int32_t first;
+    bool in_both;
   };
 
   const double *point(const Quad &q, int i) const
@@ -708,7 +718,7 @@ private:
     if (std::fabs(ac - bd) >= 1e-6) {
       return bd < ac;
     }
-    const auto key = [&](int i) { return mesh_.vertex_keys[int(q.corner[i])]; };
+    const auto key = [&](int i) { return keys_[int(q.corner[i])]; };
     return std::min(key(1), key(3)) < std::min(key(0), key(2));
   }
 
@@ -726,11 +736,15 @@ private:
     for (int i = 0; i < 6; i++) {
       mesh_.corners[3 * q.first + i] = q.corner[kCorners[along_bd][i]];
     }
+    if (q.in_both) {
+      std::copy_n(&mesh_.corners[3 * q.first], 6, &other_.corners[3 * q.first]);
+    }
   }
 
   const MeshInput &input_;
   ClosedModel closed_;
-  ContourMesh &mesh_;
+  const util::Vector<uint64_t> &keys_;
+  ContourMesh &mesh_, &other_;
   int count_ = 0;
   Quad quads_[kMost];
   Points<2 * kMost> middles_;
@@ -738,9 +752,13 @@ private:
 
 } // namespace
 
-void make_triangles(const MeshInput &input, const Crossings &crossings, const BlockMap &map, ContourMesh &mesh)
+void make_triangles(const MeshInput &input, const Crossings &crossings, const BlockMap &map, ContourMesh &mesh,
+                    ContourMesh &safe)
 {
-  const auto block_quads = [&](QuadSplitter &splitter, int32_t number) {
+  const auto same_place = [&](int32_t v) {
+    return std::equal(mesh.vertices[v].at, mesh.vertices[v].at + 3, safe.vertices[v].at);
+  };
+  const auto block_quads = [&](QuadSplitter &splitter, QuadSplitter &safe_splitter, int32_t number) {
     const Block &block = crossings.blocks[number];
     Surroundings around(map, block.first);
     int32_t crossing = block.first_crossing;
@@ -761,7 +779,11 @@ void make_triangles(const MeshInput &input, const Crossings &crossings, const Bl
           const bool turn = !(block.signs[c] & 1); /* the lower end is outside */
           corner[turn ? 3 - i : i] = its.first_vertex + its.vertex[p.cell] + cycles.cycle[cell_side(axis, u, v)];
         }
-        splitter.add(corner, 2 * crossing);
+        const bool same = std::all_of(corner, corner + 4, same_place);
+        splitter.add(corner, 2 * crossing, same);
+        if (!same) {
+          safe_splitter.add(corner, 2 * crossing, false);
+        }
         const uint64_t key =
             cell_key(block.first[0] + cell[0], block.first[1] + cell[1], block.first[2] + cell[2]) << 3 |
             uint64_t(axis) << 1;
@@ -772,9 +794,10 @@ void make_triangles(const MeshInput &input, const Crossings &crossings, const Bl
   };
   BlockCounter counter(crossings);
   on_threads(input.threads, [&](int) {
-    QuadSplitter splitter(input, mesh);
-    counter.run([&](int32_t number) { block_quads(splitter, number); });
+    QuadSplitter splitter(input, mesh.vertex_keys, mesh, safe), safe_splitter(input, mesh.vertex_keys, safe, mesh);
+    counter.run([&](int32_t number) { block_quads(splitter, safe_splitter, number); });
     splitter.flush();
+    safe_splitter.flush();
   });
 }
 

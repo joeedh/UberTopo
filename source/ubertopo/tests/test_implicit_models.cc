@@ -74,10 +74,10 @@ int main(int argc, char **argv)
     options.threads = 4;
     {
       implicit::Model built;
-      ContourMesh contour;
+      ContourMesh contour, safe;
       implicit::MeshReport report;
       implicit::MeshFault fault;
-      test_assert(!built.build(model.formula) && make_contour(built, options, contour, report, fault));
+      test_assert(!built.build(model.formula) && make_contour(built, options, contour, safe, report, fault));
       const Topology t = topology(contour);
       const bool same = int64_t(contour.vertices.size()) == vertices && int64_t(contour.triangle_count()) == triangles &&
                         t.manifold() && t.pieces == pieces;
