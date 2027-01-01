@@ -300,6 +300,29 @@ template <geom::CoordType C> void test_ids()
   UT_CHECK(b.run(b.input({b.edge({0, 0, 0}, {4, 0, 0})}, 1), "another").refusal == ChamferRefusal::None);
 }
 
+struct Named {
+  ElemKind kind;
+  PersistentId id; /* or none, for any */
+};
+
+/* Whether a refusal is about these two, in any order, because they would cross. Body::run() checks that they exist. */
+template <geom::CoordType C>
+bool crossing(const Body<C> &b, const ops::ChamferResult &r, const Named &x, const Named &y)
+{
+  const auto is = [](const Named &want, ElemKind kind, PersistentId id) {
+    return want.kind == kind && id != ident::kNoId && (want.id == ident::kNoId || want.id == id);
+  };
+  const bool good = r.refusal == ChamferRefusal::Edit && r.issue.code == EditCode::Invalid &&
+                    r.message == "a chamfer would make two faces cross or touch" && r.other != r.issue.id &&
+                    ((is(x, r.issue.kind, r.issue.id) && is(y, r.other_kind, r.other)) ||
+                     (is(y, r.issue.kind, r.issue.id) && is(x, r.other_kind, r.other)));
+  if (!good) {
+    fprintf(stderr, "  %s, kinds %d and %d: %s\n", ops::chamfer_refusal_name(r.refusal), int(r.issue.kind), int(r.other_kind),
+            r.message.c_str());
+  }
+  return good;
+}
+
 /* What only the editor and the validation find. */
 template <geom::CoordType C> void test_edit()
 {
@@ -315,10 +338,50 @@ template <geom::CoordType C> void test_edit()
     }
     const auto r = b.run(b.input({b.edge({0, 0, 0}, {0, 0, 12})}, 9));
     g_seen.insert(int(r.refusal));
-    UT_CHECK(r.refusal == ChamferRefusal::Edit && r.issue.code == EditCode::Invalid && r.issue.kind == ElemKind::Face);
-    UT_CHECK(!(r.issue.id == ident::kNoId) && !(r.other == ident::kNoId) && !(r.other == r.issue.id));
-    /* one of the two is a wall of the room, and the other isn't a face yet */
-    UT_CHECK((bool(b.face(r.issue.id)) != bool(b.face(r.other))));
+    /* one of the two is a wall of the room, and the other the chamfer */
+    UT_CHECK(crossing<C>(b, r, {ElemKind::Edge, b.k.edge_id(b.edge({0, 0, 0}, {0, 0, 12}))}, {ElemKind::Face, ident::kNoId}));
+
+    /* the patch at a corner reaches the room before the chamfers do */
+    b.style = ops::ChamferCornerStyle::Flat;
+    const VertRef corner = b.vert({0, 0, 0});
+    const auto p = b.run(b.input(b.edges_at(corner), 7));
+    UT_CHECK(crossing<C>(b, p, {ElemKind::Vertex, b.k.vert_id(corner)}, {ElemKind::Face, ident::kNoId}));
+    b.style = ops::ChamferCornerStyle::Point; /* the point (3.5, 3.5, 3.5) is in front of the room's corner */
+    UT_CHECK(b.run(b.input(b.edges_at(corner), 7)).refusal == ChamferRefusal::None);
+  }
+  {
+    /* Two angles that face each other, along y. The chamfers cross, but don't reach the other angle's faces. */
+    Shape s;
+    for (const double y : {0., 4.}) {
+      for (const auto &[x, z] : {std::array{0., 8.}, {0., 0.}, {8., 0.}, {5., 1.375}, {5., 5.}, {1.375, 5.}}) {
+        s.verts.push_back({x, y, z});
+      }
+    }
+    for (const uint32_t i : {0u, 1u, 3u, 4u}) {
+      s.faces.push_back({{i, i + 1, i + 7, i + 6}});
+    }
+    Body<C> b(s, {}, false);
+    UT_CHECK(b.built);
+    const EdgeRef low = b.edge({0, 0, 0}, {0, 4, 0}), high = b.edge({5, 0, 5}, {5, 4, 5});
+    auto in = b.input({low, high}, 3.5);
+    in[0].side_a = b.face(face_name(1));
+    in[0].distance[0] = 7 * unit_of<C>();
+    in[0].distance[1] = 6 * unit_of<C>();
+    UT_CHECK(crossing<C>(b, b.run(in), {ElemKind::Edge, b.k.edge_id(low)}, {ElemKind::Edge, b.k.edge_id(high)}));
+    UT_CHECK(b.run({in[1]}).refusal == ChamferRefusal::None);
+  }
+  {
+    /* a wire in front of a concave edge, which the chamfer fills */
+    Body<C> b(prism({{0, 0}, {8, 0}, {8, 4}, {4, 4}, {4, 8}, {0, 8}}, 4));
+    VertRef v[2];
+    EdgeRef wire;
+    UT_CHECK(b.ed->make_vertex(to_point<C>({4.25, 4.25, 1}), vert_name(50), &v[0]) == EditCode::Ok);
+    UT_CHECK(b.ed->make_vertex(to_point<C>({6, 6, 3}), vert_name(51), &v[1]) == EditCode::Ok);
+    UT_CHECK(b.ed->make_edge(v[0], v[1], ident::kNoId, &wire) == EditCode::Ok);
+    const EdgeRef e = b.edge({4, 4, 0}, {4, 4, 4});
+    const auto r = refused<C>(b, b.input({e}, 1), ChamferRefusal::Edit, ElemKind::Edge, b.k.edge_id(wire));
+    UT_CHECK(r.other == b.k.edge_id(e) && r.other_kind == ElemKind::Edge);
+    UT_CHECK(r.message == "a chamfer would make a wire cross or touch a face");
   }
   {
     /* a contact line through a hole: the top of a frame is 4 wide */
@@ -334,7 +397,8 @@ template <geom::CoordType C> void test_edit()
     }());
     e.side_a = top;
     e.distance[0] = 5 * unit_of<C>();
-    refused<C>(b, {e}, ChamferRefusal::Edit, ElemKind::Face, b.k.face_id(top));
+    const auto r = refused<C>(b, {e}, ChamferRefusal::Edit, ElemKind::Face, b.k.face_id(top));
+    UT_CHECK(r.message == "a chamfer doesn't fit on this face" && r.other == ident::kNoId);
     e.distance[0] = 3 * unit_of<C>();
     UT_CHECK(b.run({e}).refusal == ChamferRefusal::None && b.valid());
   }
@@ -364,7 +428,8 @@ void test_flatness()
                                          {b.edge({4, 0, 0}, {4, 5, 0}), {1001, 501}, {}}};
     const auto r = b.run(in);
     UT_CHECK(r.refusal == (allowed ? ChamferRefusal::None : ChamferRefusal::Edit));
-    UT_CHECK(allowed || (r.issue.code == EditCode::NonPlanarFace && r.issue.off > 0));
+    UT_CHECK(allowed || (r.issue.code == EditCode::NonPlanarFace && r.issue.off > 0 && r.issue.kind == ElemKind::Edge &&
+                         r.message == "the chamfer of this edge wouldn't be flat after rounding"));
   }
   /* a face that is already bent */
   Shape s = box(4, 5, 6);

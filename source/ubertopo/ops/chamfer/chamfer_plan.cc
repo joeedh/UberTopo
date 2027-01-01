@@ -256,7 +256,7 @@ template <geom::CoordType C> EditCode Planner<C>::make_outlines()
     }
     for (uint32_t s = 0; s < 2; s++) {
       /* on the side that the chamfer follows, both faces beside the edge follow the same face */
-      p_.new_edges.push_back({{first[0][s], first[1][s]}, s == c.follow ? EdgeRef() : c.edge});
+      p_.new_edges.push_back({{first[0][s], first[1][s]}, s == c.follow ? EdgeRef() : c.edge, ElemKind::Edge, c.edge_id});
     }
   }
   for (PlanEdge &e : p_.edges) {
@@ -298,7 +298,7 @@ template <geom::CoordType C> EditCode Planner<C>::make_outlines()
   for (const PlanCornerRing &r : p_.corners) {
     for (const CornerWay::Edge &e : r.way().new_edges) {
       p_.new_edges.push_back({{{true, r.first_vert + e.a}, {true, r.first_vert + e.b}},
-                              between(r, followed(r, e.left), followed(r, e.right))});
+                              between(r, followed(r, e.left), followed(r, e.right)), ElemKind::Vertex, r.id});
     }
   }
   return EditCode::Ok;

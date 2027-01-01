@@ -108,7 +108,28 @@ template <geom::CoordType C> struct Body {
     const EditCode c = ops::chamfer<C>(*ed, in, r);
     UT_CHECK((c == EditCode::Ok) == (r.refusal == ChamferRefusal::None) && c == r.issue.code);
     UT_CHECK(c == EditCode::Ok ? r.message.empty() : (!r.message.empty() && r.chamfers.size() == 0));
+    UT_CHECK(names_what_exists(r));
     return r;
+  }
+
+  bool exists(ident::ElemKind kind, PersistentId id) const
+  {
+    const topo::Grp g = kind == ident::ElemKind::Vertex ? topo::Grp::Verts :
+                        kind == ident::ElemKind::Edge   ? topo::Grp::Edges :
+                                                          topo::Grp::Faces;
+    return std::as_const(*ed).find_id(g, id).count == 1;
+  }
+  /* Whether a refusal names only elements that the body has, and says something that isn't just a code. */
+  bool names_what_exists(const ops::ChamferResult &r) const
+  {
+    const bool good = (r.issue.id == ident::kNoId || exists(r.issue.kind, r.issue.id)) &&
+                      (r.other == ident::kNoId || exists(r.other_kind, r.other)) &&
+                      (r.message.empty() || r.message.find(' ') != std::string::npos);
+    if (!good) {
+      fprintf(stderr, "  %s: an element that isn't there, or no sentence: %s\n", ops::chamfer_refusal_name(r.refusal),
+              r.message.c_str());
+    }
+    return good;
   }
 
   /* Makes a triangle with this id, far from the body. */

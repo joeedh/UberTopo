@@ -187,6 +187,9 @@ struct PlanNewEdge {
   PlanVert ends[2];
   /** The old edge whose values it gets, if any. */
   EdgeRef like;
+  /** What a refusal names instead of it: the chamfered edge for a contact line, otherwise the old vertex. */
+  ident::ElemKind old_kind;
+  PersistentId old_id;
 };
 
 template <geom::CoordType C> struct Plan {
