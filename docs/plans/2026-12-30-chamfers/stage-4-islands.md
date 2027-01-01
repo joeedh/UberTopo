@@ -1,6 +1,6 @@
 # Chamfers, stage 4, step 4a: keeping UV islands apart, as built
 
-Built on 2026-12-31 from the section "UV seams" of [stage-4.md](stage-4.md#uv-seams), option C with its exception. The command doesn't use it yet; that is step 4b.
+Built on 2026-12-31 from the section "UV seams" of [stage-4.md](stage-4.md#uv-seams), option C with its exception. The chamfer command uses it since [step 4b](stage-4-as-built.md#step-4b-the-command-marks-uv-seams).
 
 ## What was built
 
@@ -72,10 +72,10 @@ Release, on a mesh of 101,120 triangles with 1,146 islands, while another build 
 - Unwraps with `include_apertures`. `keep_islands()` always leaves apertures out, so the islands of such an unwrap can differ from those that it keeps.
 - The rest of the full test tier. No existing function was changed.
 
-## What step 4b has to know
+## How to use it after a chamfer
 
 - **Before the chamfer:** collect both ends of every selected edge, then `islands_of(k, faces_around(k, ends))`. Without layouts it returns an empty list at once.
-- **After it, in the same transaction:** make a `NewFace` from `face` and `follows` of each of `ChamferResult::chamfers` and of each `corners[].closing`, and pass all `corners[].verts`. `chamfer_and_check()` in
+- **After it:** make a `NewFace` from `face` and `follows` of each of `ChamferResult::chamfers` and of each `corners[].closing`, and pass all `corners[].verts`. `chamfer_and_check()` in
   `tests/support/uv_keep_islands.h` does this, except that it uses two transactions.
 - **A refusal** other than `Ok` leaves the seams as they were. `DeadElement` means that a vertex in the list doesn't exist.
 - **`KeptIslands`** has the number of edges marked and cleared in all layouts together, if the command wants to report it. `missing` was 0 after every random chamfer.

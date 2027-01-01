@@ -11,10 +11,13 @@
  * - Running the command again with CommandExecutor::rerunHead() is how a distance is dragged. `expectVersion` has to be left
  *   out for that.
  * - Regions: every chamfer leaves them dirty, so the command rebuilds them. What is solid stays so.
+ * - UV layouts: islands that were apart stay apart. New edges become seams where that is needed (uv/keep_islands.h), in a
+ *   transaction of its own. Without layouts nothing is read and nothing is added. The command never adds a column.
  */
 
 #include "ubertopo/dcc/chamfer_inputs.h"
 #include "ubertopo/dcc/edit_command.h"
+#include "ubertopo/uv/keep_islands.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -49,9 +52,11 @@ template <geom::CoordType C> struct ComplexChamfer : EditCommand<C, ComplexChamf
     /* Not inside s.txn(): the operator validates when its own transaction commits, and tries again with other corners if that
      * fails. In an outer transaction only the outer commit would validate. */
     ops::ChamferResult r;
+    const ops::ChamferInput input = in.input();
+    const litestl::util::Vector<uv::Islands> islands = islands_around(s.complex(), input.edges);
     const topo::Journal<C> &journal = complex_block<C>(*ctx.library(), *target(ctx))->journal_cell().journal;
     const uint32_t before = journal.undo_count();
-    if (const topo::EditCode c = ops::chamfer<C>(s.editor(), in.input(), r); c != topo::EditCode::Ok) {
+    if (const topo::EditCode c = ops::chamfer<C>(s.editor(), input, r); c != topo::EditCode::Ok) {
       const bool edited = r.refusal == ops::ChamferRefusal::Edit;
       return chamfer_detail::refusal(kLabel, r, edited && crosses(c, s.editor().report()));
     }
@@ -71,7 +76,11 @@ template <geom::CoordType C> struct ComplexChamfer : EditCommand<C, ComplexChamf
       }
       CDCC_TRY(st);
     }
-    return write(*ctx.outputs(), r, s.complex().version());
+    uv::KeptIslands kept;
+    if (islands.size() > 0) {
+      CDCC_TRY(keep_islands(s, {islands.data(), islands.size()}, r, kept));
+    }
+    return write(*ctx.outputs(), r, kept, s.complex().version());
   }
 
   static coredcc::lbt::Struct<ComplexChamfer> *defineBindings()
@@ -96,6 +105,41 @@ private:
   coredcc::Status read(coredcc::Context &ctx, ChamferInputs<C> &in) const
   {
     return in.read(kLabel, *ctx.inputs(), *complex_block<C>(*ctx.library(), *target(ctx)));
+  }
+
+  /** For each UV layout, which islands the faces at the ends of the edges are in. */
+  static litestl::util::Vector<uv::Islands> islands_around(const topo::Complex<C> &k,
+                                                           std::span<const ops::ChamferEdge> edges)
+  {
+    std::vector<topo::VertRef> ends;
+    for (const ops::ChamferEdge &e : edges) {
+      for (const topo::VertRef v : k.edge_verts(e.edge)) {
+        ends.push_back(v);
+      }
+    }
+    const litestl::util::Vector<topo::FaceRef> faces = uv::faces_around<C>(k, ends);
+    return uv::islands_of(k, {faces.data(), faces.size()});
+  }
+
+  /** Marks the seams that keep the islands of @p before apart. */
+  static coredcc::Status keep_islands(EditSession<C> &s,
+                                      std::span<const uv::Islands> before,
+                                      const ops::ChamferResult &r,
+                                      uv::KeptIslands &kept)
+  {
+    std::vector<uv::NewFace> faces;
+    Ids verts;
+    for (const ops::ChamferResult::Chamfer &c : r.chamfers) {
+      faces.push_back({c.face, c.follows});
+    }
+    for (const ops::ChamferResult::Corner &c : r.corners) {
+      verts.insert(verts.end(), c.verts.begin(), c.verts.end());
+      for (const ops::ChamferResult::Closing &f : c.closing) {
+        faces.push_back({f.face, f.follows});
+      }
+    }
+    return s.txn("keep islands",
+                 [&](topo::Editor<C> &ed) { return uv::keep_islands<C>(ed, before, faces, verts, kept); });
   }
 
   static coredcc::Status set_ids(coredcc::PropertyBag &out, const char *name, const Ids &ids)
@@ -138,7 +182,10 @@ private:
     return PropValue::ofStruct(std::move(out));
   }
 
-  static coredcc::Status write(coredcc::PropertyBag &out, const ops::ChamferResult &r, uint64_t version)
+  static coredcc::Status write(coredcc::PropertyBag &out,
+                               const ops::ChamferResult &r,
+                               const uv::KeptIslands &kept,
+                               uint64_t version)
   {
     Ids faces, edges, follows, closing;
     for (const ops::ChamferResult::Chamfer &c : r.chamfers) {
@@ -163,6 +210,8 @@ private:
     CDCC_TRY(set_ids(out, "closingIds", closing));
     CDCC_TRY(out.set("corners", PropValue::ofList(std::move(corners))));
     CDCC_TRY(out.set("fellBack", PropValue::ofInt(fell_back)));
+    CDCC_TRY(out.set("seams", PropValue::ofInt(kept.marked)));
+    CDCC_TRY(out.set("seamsMissing", PropValue::ofInt(kept.missing)));
     return out.set("version", PropValue::ofInt(int64_t(version)));
   }
 };
@@ -180,7 +229,7 @@ template <geom::CoordType C> coredcc::Status register_complex_chamfer(coredcc::R
       .description("Cuts off straight edges between flat faces: each edge is replaced by a flat face, the chamfer. Give the "
                    "edges, and either distance or distances. Where chamfers meet, style says how, and corners can change that "
                    "for single vertices. It changes all edges or none. The chamfered edges are gone afterwards, and the "
-                   "vertices at their ends usually too. To try other values, undo and run it again, or run the last command "
+                   "vertices at their ends usually too. Islands of UV layouts stay apart. To try other values, undo and run it again, or run the last command "
                    "again with new inputs. Leave out expectVersion for that")
       .input(PropertyDef::pointerProp("block", coredcc::StructId())
                  .access(PropAccess::NotRemembered)
@@ -213,6 +262,11 @@ template <geom::CoordType C> coredcc::Status register_complex_chamfer(coredcc::R
           .description("The ends of the chamfered edges. A vertex is listed once for each group of faces there that only touch "
                        "each other at the vertex"));
   def.output(PropertyDef::intProp("fellBack").description("How many corners aren't what was asked for"))
+      .output(PropertyDef::intProp("seams").description(
+          "How many new edges became UV seams to keep two islands apart, in all layouts together"))
+      .output(PropertyDef::intProp("seamsMissing")
+                  .description("How many more edges would have to become seams, in layouts that have no marks for seams yet. The "
+                               "islands beside them are joined by the next unwrap by seams"))
       .output(PropertyDef::intProp("version").description("The complex's version after it"));
   return coredcc::addNativeCommand<ComplexChamfer<C>>(rt, std::move(def)).status();
 }

@@ -82,7 +82,7 @@ Usually the query takes a tenth to a half of the time of a chamfer. It takes lon
 
 ## Step 2: the command without the seams
 
-Built on 2026-12-31: `ubertopo.complex.chamfer`, with all inputs and outputs of the plan apart from the output `seams`, which step 4 adds.
+Built on 2026-12-31: `ubertopo.complex.chamfer`, with all inputs and outputs of the plan. The output `seams` came with [step 4b](#step-4b-the-command-marks-uv-seams).
 
 ### What was built
 
@@ -121,7 +121,7 @@ Built on 2026-12-31: `ubertopo.complex.chamfer`, with all inputs and outputs of 
 
 Times are for one run in Release with clang-cl.
 
-- **`test_dcc_chamfer`** (0.3 s) and **`test_dcc_chamfer_refuse`** (0.1 s) have what the plan lists, apart from the seams. Neither needs a label.
+- **`test_dcc_chamfer`** (0.3 s) and **`test_dcc_chamfer_refuse`** (0.1 s) have what the plan lists. The seams have a test of their own (step 4b). Neither needs a label.
 - **A transaction that fails after the chamfer** is tested with regions that can't be rebuilt.
 - **Each refusal is tested with its status, text and element,** apart from four. `DeadEdge` and `EdgeTwice` can't be reached, since the reader refuses such edges with its own text. For `NoWay` and `SurfacedFace`
   there is still no body.
@@ -136,15 +136,49 @@ Times are for one run in Release with clang-cl.
 - The dcc tests that the change doesn't concern, such as the random and the spatial ones.
 - Times on large meshes. The evidence file has those of a prototype.
 
-### What the next steps have to know
+### What the query has to know
 
-- **Step 3, the query:**
-  - Use `add_chamfer_inputs(def)`, which adds everything but `block`, then `ChamferInputs<C>::read(who, bag, block)` and `input()`. The `ChamferInputs` object owns what `input()` points to, so it has to outlive the call.
-  - `read()` also checks `expectVersion` and refuses a frozen complex.
-  - For the outputs there are `way_bytes()`, `style_items()` and `misfit_items()`, and for a refusal `refusal(who, corners.refused)`.
-  - `rounded_down()` is only for the text. The query gives the scale as a number.
-  - `tests/dcc/chamfer_command.h` has a rig with a body and the command, and short ways to write inputs.
-- **Step 4, the seams:**
-  - Note the islands in `ComplexChamfer::edit()` before the operator is called, and mark the seams after `rebuild_regions()`, through `s.txn()`. If that fails, `EditCommand` undoes the chamfer too.
-  - Add the output `seams` in `register_complex_chamfer()` and in `write()`.
-  - `version` has to be read after the seams are marked. It is the last argument of `write()`.
+- Use `add_chamfer_inputs(def)`, which adds everything but `block`, then `ChamferInputs<C>::read(who, bag, block)` and `input()`. The `ChamferInputs` object owns what `input()` points to, so it has to outlive the call.
+- `read()` also checks `expectVersion` and refuses a frozen complex.
+- For the outputs there are `way_bytes()`, `style_items()` and `misfit_items()`, and for a refusal `refusal(who, corners.refused)`.
+- `rounded_down()` is only for the text. The query gives the scale as a number.
+- `tests/dcc/chamfer_command.h` has a rig with a body and the command, and short ways to write inputs.
+
+## Step 4a: islands stay apart
+
+This is the function `uv::keep_islands()`, in [a file of its own](stage-4-islands.md).
+
+## Step 4b: the command marks UV seams
+
+Built on 2026-12-31, in `dcc/complex_chamfer.h`.
+
+### What was built
+
+- **Before the chamfer** the command notes the islands of the faces at the ends of the edges, in every layout. After it has rebuilt the regions, it calls `uv::keep_islands()` in a transaction of its own.
+- **The output `seams`** is the number of new edges that became seams, in all layouts together. Marks that were cleared aren't counted.
+- **Nothing extra without layouts,** and no extra transaction if no edge needs a change. The command never adds a column.
+- **All of it is one undo step,** also when the distance is dragged by running the command again.
+
+### A layout without a seam column
+
+- **The output `seamsMissing`** is new, the plan doesn't have it. It is the number of edges that would need a mark in such layouts. The command works as usual and doesn't fail. `unwrap` reports
+  what it couldn't do in the same way, with the counts `failed` and `unplaced`.
+- **It should always be 0.** Without marks, islands are divided only by apertures and virtual faces, edges with more than two faces, and curved edges. The operator refuses to chamfer at a vertex with any of these.
+  None of the 22,296 random layouts of step 4a had such a case. The output is there in case that changes.
+
+### Good to know
+
+- **Marks aren't rare once a layout has seams.** A single chamfered edge can need one: its chamfer now touches faces at its ends that the old edge only met at a vertex.
+- **After an undo or a redo** coredcc has no last command to run again, and `rerunHead()` refuses. A tool then has to run the command anew.
+- **A seam column with the flag `Topo`** can't be written by commands. Then the chamfer is refused with `BadArgument` and all of it is taken back. No code in UberTopo makes such a column, but it gives the test of a failure
+  after the chamfer that the plan asks for.
+
+### Tests
+
+- **`test_dcc_chamfer_seams`** (0.7 s in Release with clang-cl):
+  - a pyramid with three islands that meet at its apex, with two layouts and a third one without a seam column. Islands, undo, redo, and running again with another distance
+  - the number of transactions without layouts, and where no mark is needed
+  - a seam column that can't be written
+  - 80 random chamfers in two layouts, compared by hash with the same calls in `chamfer_and_check()`, which `test_uv_keep_islands` uses. 36 of them needed new seams, and 22 cleared a mark
+- **11 deliberate mistakes,** one at a time, 9 of them found at once. Counting the cleared marks as `seams` was found only after the random corners could follow either side.
+- **One mistake isn't found:** leaving out the new vertices of only the first corner. The other corners' vertices usually reach the same edges. Leaving out all vertices is found.
