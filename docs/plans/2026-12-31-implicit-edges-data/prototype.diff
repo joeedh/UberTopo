@@ -1,0 +1,201 @@
+diff --git a/source/ubertopo/implicit/mesh/contour.cc b/source/ubertopo/implicit/mesh/contour.cc
+index 4475d86c..0c884b46 100644
+--- a/source/ubertopo/implicit/mesh/contour.cc
++++ b/source/ubertopo/implicit/mesh/contour.cc
+@@ -9,6 +9,8 @@
+ #include "ubertopo/implicit/eval/owner.h"
+ #include "ubertopo/implicit/mesh/cycles.h"
+ 
++#include <cstdlib>
++
+ namespace ubertopo::implicit {
+ 
+ static constexpr double kSlopeStep = 1e-4;     /* in cells */
+@@ -496,7 +498,8 @@ void solve_planes(const double (&m)[3][3], const double (&r)[3], double (&y)[3])
+       }
+     }
+   }
+-  const double least = kCutoff * larger(larger(a[0][0], a[1][1]), a[2][2]);
++  static const double cut = getenv("UT_CUT") ? atof(getenv("UT_CUT")) : kCutoff;
++  const double least = cut * larger(larger(a[0][0], a[1][1]), a[2][2]);
+   y[0] = y[1] = y[2] = 0;
+   for (int i = 0; i < 3; i++) {
+     if (a[i][i] > least) {
+@@ -508,6 +511,13 @@ void solve_planes(const double (&m)[3][3], const double (&r)[3], double (&y)[3])
+   }
+ }
+ 
++/* CLAUDENOTE: experiment, never commit */
++static double leave_limit()
++{
++  static const double l = getenv("UT_LEAVE") ? atof(getenv("UT_LEAVE")) : -kMargin;
++  return l;
++}
++
+ namespace {
+ 
+ /** The crossing points of one cycle, in the coordinates of its cell. */
+@@ -517,7 +527,7 @@ struct CyclePoints {
+   const double *normal[12];
+ 
+   /** The point nearest to the planes through the points, counted from their mean, and kept in the cell. */
+-  void place(double (&vertex)[3]) const
++  void place(double (&vertex)[3], double (&kept)[3]) const
+   {
+     double mean[3] = {}, m[3][3] = {}, r[3] = {}, y[3];
+     for (int i = 0; i < count; i++) {
+@@ -541,15 +551,18 @@ struct CyclePoints {
+     }
+     solve_planes(m, r, y);
+     for (int a = 0; a < 3; a++) {
+-      vertex[a] = smaller(larger(mean[a] + y[a], kMargin), 1 - kMargin);
++      kept[a] = smaller(larger(mean[a] + y[a], kMargin), 1 - kMargin);
++      vertex[a] = smaller(larger(mean[a] + y[a], -leave_limit()), 1 + leave_limit());
+     }
+   }
+ };
+ 
+ } // namespace
+ 
++util::Vector<CellPoint> g_kept;
+ void place_vertices(const MeshInput &input, const Crossings &crossings, const BlockMap &map, ContourMesh &mesh)
+ {
++  g_kept.resize(mesh.vertices.size());
+   const auto place_block = [&](int32_t number) {
+     const Block &block = crossings.blocks[number];
+     Surroundings around(map, block.first);
+@@ -574,8 +587,9 @@ void place_vertices(const MeshInput &input, const Crossings &crossings, const Bl
+       const int32_t first = block.first_vertex + block.vertex[c];
+       const int32_t x = block.first[0] + cell[0], y = block.first[1] + cell[1], z = block.first[2] + cell[2];
+       for (int i = 0; i < cycles.count; i++) {
+-        double at[3];
+-        points[i].place(at);
++        double at[3], kept[3];
++        points[i].place(at, kept);
++        g_kept[first + i] = {{x + kept[0], y + kept[1], z + kept[2]}};
+         mesh.vertices[first + i] = {{x + at[0], y + at[1], z + at[2]}};
+         mesh.vertex_keys[first + i] = cell_key(x, y, z) << 2 | uint64_t(i);
+       }
+diff --git a/source/ubertopo/implicit/mesh/mesher.cc b/source/ubertopo/implicit/mesh/mesher.cc
+index 7cc3a5b4..2f4d27bb 100644
+--- a/source/ubertopo/implicit/mesh/mesher.cc
++++ b/source/ubertopo/implicit/mesh/mesher.cc
+@@ -1,7 +1,10 @@
+ #include "ubertopo/implicit/mesh/mesher.h"
+ 
+ #include <algorithm>
++#include <chrono>
+ #include <cmath>
++#include <cstdio>
++#include <cstdlib>
+ 
+ #include "ubertopo/implicit/mesh/clean.h"
+ #include "ubertopo/implicit/mesh/contour.h"
+@@ -146,6 +149,12 @@ bool make_contour(const Model &model, const MeshOptions &options, ContourMesh &m
+   return true;
+ }
+ 
++/* CLAUDENOTE: experiment, never commit */
++static bool distance(const GridPoint &a, const GridPoint &b)
++{
++  return a[0].raw != b[0].raw || a[1].raw != b[1].raw || a[2].raw != b[2].raw;
++}
++
+ static MeshFault::Kind kind_of(CleanFault::Kind kind)
+ {
+   switch (kind) {
+@@ -186,6 +195,86 @@ static bool make_contour_and_search(const MeshInput &input, const MeshOptions &o
+   return true;
+ }
+ 
++/* CLAUDENOTE: experiment, never commit */
++extern util::Vector<CellPoint> g_kept;
++static void experiment(ContourMesh &contour, const CellGrid &grid, TriangleMesh &mesh, const Pieces &pieces)
++{
++  const auto t0 = std::chrono::steady_clock::now();
++  TriangleMesh kept;
++  contour.vertices = g_kept;
++  round_to_grid(contour, grid, kept);
++  util::Vector<uint8_t> gone;
++  gone.resize(mesh.triangle_count());
++  std::fill(gone.begin(), gone.end(), uint8_t(0));
++  const auto differs = [&](size_t v) {
++    return distance(mesh.vertices[v], kept.vertices[v]);
++  };
++  size_t out = 0, back = 0, first = 0, last = 0;
++  for (size_t v = 0; v < size_t(mesh.vertices.size()); v++) {
++    out += differs(v);
++  }
++  const int mode = getenv("UT_BACK") ? atoi(getenv("UT_BACK")) : 0;
++  util::Vector<int> touched, times;
++  touched.resize(mesh.vertices.size());
++  times.resize(mesh.vertices.size());
++  std::fill(touched.begin(), touched.end(), 0);
++  std::fill(times.begin(), times.end(), 0);
++  if (mode == 3) { /* the repair first, and only if it fails, half the way back */
++    TriangleMesh copy = mesh;
++    RepairReport report;
++    FaultPlace place;
++    if (repair_mesh(copy, grid.cell, pieces, gone, report, place)) {
++      printf("leave out %zu of %zu back 0 rounds 0 faults 0 then 0 ms 0\n", out, size_t(mesh.vertices.size()));
++      return;
++    }
++    std::fill(gone.begin(), gone.end(), uint8_t(0));
++  }
++  int rounds = 0;
++  for (; rounds < 50; rounds++) {
++    topo::TriangleTree tree;
++    MeshFaults faults;
++    find_faults(mesh, gone, tree, faults);
++    last = faults.pairs.size() + faults.collapsed.size();
++    first = rounds ? first : last;
++    if (!getenv("UT_BACK")) {
++      break;
++    }
++    size_t changed = 0;
++    const auto put_back = [&](uint32_t t) {
++      for (int i = 0; i < 3; i++) {
++        const uint32_t v = mesh.corners[3 * t + i];
++        if (differs(v) && touched[v] != rounds + 1) {
++          touched[v] = rounds + 1;
++          if (mode == 1 || times[v]++ >= 2) {
++            mesh.vertices[v] = kept.vertices[v];
++          }
++          else {
++            for (int k = 0; k < 3; k++) {
++              const int64_t a = mesh.vertices[v][k].raw, b = kept.vertices[v][k].raw;
++              mesh.vertices[v][k] = geom::Lattice(b + (a - b) / 2);
++            }
++          }
++          changed++;
++        }
++      }
++    };
++    for (const uint32_t t : faults.collapsed) {
++      put_back(t);
++    }
++    for (const BadPair &p : faults.pairs) {
++      put_back(p.first);
++      put_back(p.second);
++    }
++    back += changed;
++    if (!changed) {
++      break;
++    }
++  }
++  printf("leave out %zu of %zu back %zu rounds %d faults %zu then %zu ms %.1f\n", out, size_t(mesh.vertices.size()),
++         back, rounds, first, last,
++         std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
++}
++
+ bool make_mesh(const Model &model, const MeshOptions &options, TriangleMesh &mesh, Pieces &pieces, MeshReport &report,
+                MeshFault &fault)
+ {
+@@ -220,6 +309,7 @@ bool make_mesh(const Model &model, const MeshOptions &options, TriangleMesh &mes
+     }
+     /* Which pieces are solid is decided before the rounding, because that can turn a small one inside out. */
+     find_pieces(contour, pieces);
++    experiment(contour, {{grid.origin[0] * steps, grid.origin[1] * steps, grid.origin[2] * steps}, cell}, mesh, pieces);
+   }
+   const GridPoint first = mesh.vertices[0];
+   CleanReport cleaned;
