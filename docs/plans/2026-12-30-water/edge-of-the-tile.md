@@ -44,7 +44,7 @@ Each was run on the same 238 random tiles, 231 of them with water at the edge.
 
 - `water.body` is still version 1. A version goes up only when the inputs, outputs or parameters of an op change ([rules](../../design/procedural-migrations.md)).
 - A saved graph may give another result ([PD-052](../../procedural-decisions.md#pd-052-old-graphs-may-give-another-result-and-are-migrated-2026-12-30)). So the kept texts stay as they are, and only their expected results changed.
-- **Changed:** the second output in the expected files of `lake_and_river` and `bridge_and_culvert`, and the results of `lake-and-river-1` and `bridge-and-culvert-1` in `test_proc_kept_texts`. No kept document has water.
+- **Changed:** the second output in the expected files of `lake_and_river` and `bridge_and_culvert`, and the results of `lake-and-river-1` and `bridge-and-culvert-1` in `test_proc_kept_texts`. The two kept documents with water were made after the repair.
 
 ## What was measured
 
