@@ -68,6 +68,132 @@ bool np_stack(Context &context, const Arguments &a, Value &out)
   return stack(context, a[0], axis == 1 || axis == -1 ? 1 : 0, out);
 }
 
+/** The known numbers of `xp` or `fp`, the points between which `np.interp` draws straight lines. */
+bool points_between(Context &context, const Value &value, std::string_view name, const Array *&out)
+{
+  bool points = value.is(Value::Kind::points) || value.is(Value::Kind::rows);
+  if (!points && value.is_sequence() && !has_points(context, value, points)) {
+    return false;
+  }
+  if (points) {
+    return context.fail(
+        {Piece::quoted(name), " of `np.interp` has to be a list of known numbers, which can't depend on p"});
+  }
+  if (!value.is_sequence() && !value.is(Value::Kind::array)) {
+    const util::string what = describe(value);
+    return context.fail({Piece::quoted(name), " of `np.interp` has to be a list, not ", std::string_view(what)});
+  }
+  return to_array(context, value, out) &&
+         (out->dimensions == 1 ||
+          context.fail({Piece::quoted(name), " of `np.interp` has to be a list of numbers, not of lists"}));
+}
+
+double slope_after(const Array &at, const Array &value, int32_t i)
+{
+  return (value.data[i + 1] - value.data[i]) / (at.data[i + 1] - at.data[i]);
+}
+
+double interpolate(const Array &at, const Array &value, double x)
+{
+  const int32_t last = at.count() - 1;
+  if (x >= at.data[last]) {
+    return value.data[last];
+  }
+  if (x < at.data[0]) {
+    return value.data[0];
+  }
+  const int32_t i = int32_t(std::upper_bound(at.data, at.data + last, x) - at.data) - 1;
+  return slope_after(at, value, i) * (x - at.data[i]) + value.data[i];
+}
+
+/** The same with nodes, for the lines from point @p first to point @p last. Halving them keeps the graph flat, and lets
+ * the evaluator drop all lines but one in a small box. */
+int32_t lines_between(Builder &b, const Array &at, const Array &value, int32_t x, int32_t first, int32_t last)
+{
+  if (last - first == 1) {
+    const int32_t from = b.make(Op::sub, x, b.constant(at.data[first]));
+    const int32_t rise = b.make(Op::mul, b.constant(slope_after(at, value, first)), from);
+    return b.make(Op::add, rise, b.constant(value.data[first]));
+  }
+  const int32_t middle = (first + last) / 2;
+  const int32_t before = b.make(Op::less, x, b.constant(at.data[middle]));
+  const int32_t left = lines_between(b, at, value, x, first, middle);
+  const int32_t right = lines_between(b, at, value, x, middle, last);
+  return b.make(Op::where, before, left, right);
+}
+
+int32_t interpolate(Builder &b, const Array &at, const Array &value, int32_t x)
+{
+  const int32_t last = at.count() - 1;
+  const int32_t before = b.make(Op::less, x, b.constant(at.data[0]));
+  const int32_t beyond = b.make(Op::less_equal, b.constant(at.data[last]), x);
+  /* A value that isn't a number fails both comparisons and reaches the lines, so it isn't hidden. */
+  const int32_t inner = b.make(Op::where, before, b.constant(value.data[0]), lines_between(b, at, value, x, 0, last));
+  return b.make(Op::where, beyond, b.constant(value.data[last]), inner);
+}
+
+bool np_interp(Context &context, const Arguments &a, Value &out)
+{
+  const Array *at, *value;
+  Value x;
+  if (!points_between(context, a[1], "xp", at) || !points_between(context, a[2], "fp", value) ||
+      !to_numbers(context, a[0], x))
+  {
+    return false;
+  }
+  if (at->count() != value->count()) {
+    return context.fail({"`np.interp` needs one value in `fp` for each number in `xp`, but got ",
+                         int64_t(value->count()),
+                         " for ",
+                         int64_t(at->count())});
+  }
+  if (at->count() < 2) {
+    return context.fail({"`np.interp` needs at least 2 numbers in `xp`"});
+  }
+  for (int32_t i = 0; i + 1 < at->count(); i++) {
+    if (!(at->data[i] < at->data[i + 1])) {
+      return context.fail({"the numbers in `xp` of `np.interp` have to rise, but ",
+                           at->data[i + 1],
+                           " follows after ",
+                           at->data[i]});
+    }
+    if (!std::isfinite(slope_after(*at, *value, i))) {
+      return context.fail({"the values in `fp` of `np.interp` rise too fast"});
+    }
+  }
+  if (x.is_scalar()) {
+    out = Value::of_number(interpolate(*at, *value, x.as_number()));
+    return true;
+  }
+  if (x.is(Value::Kind::points)) {
+    const Points &from = *x.points;
+    Points *made;
+    if (!make_points(context, from.columns ? from.columns : kOneNumber, false, made)) {
+      return false;
+    }
+    for (int32_t i = 0; i < from.node_count(); i++) {
+      if (!context.step(at->count())) {
+        return false;
+      }
+      made->node[i] = interpolate(context.builder, *at, *value, from.node[i]);
+    }
+    out = Value::of_points(made);
+    return context.built();
+  }
+  const Array *from;
+  Array *made;
+  if (!to_array(context, x, from) ||
+      !make_array(context, from->dimensions, from->size[0], from->columns(), NumberType::number, made))
+  {
+    return false;
+  }
+  for (int32_t i = 0; i < from->count(); i++) {
+    made->data[i] = interpolate(*at, *value, from->data[i]);
+  }
+  out = Value::of_array(made);
+  return true;
+}
+
 bool np_dot(Context &context, const Arguments &a, Value &out)
 {
   return a[0].is_scalar() || a[1].is_scalar() ? apply(context, Fn::multiply, a[0], a[1], out) :
@@ -113,6 +239,7 @@ constexpr LibraryFunction kNp[] = {
     {"exp", "x", each<Fn::exp>},
     {"floor", "x", each<Fn::floor>},
     {"hypot", "x y", each<Fn::hypot>},
+    {"interp", "x xp fp", np_interp},
     {"log", "x", each<Fn::log>},
     {"max", "values axis?", combined<Combine::maximum>},
     {"maximum", "a b", each<Fn::maximum>},

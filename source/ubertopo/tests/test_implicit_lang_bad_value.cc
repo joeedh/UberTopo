@@ -75,6 +75,8 @@ constexpr Case kCases[] = {
     /* A minimum hides an infinity. It hides NaN too if that is its first argument. */
     {"    a = 1/x\n    return np.minimum(a, y)\n", {0, 0, 0}, 0},
     {"    a = np.sqrt(x)\n    return np.minimum(y, a)\n", {-1, 0, 0}, 3},
+    /* but np.interp doesn't hide it */
+    {"    a = np.sqrt(x)\n    return np.interp(a, [0, 1, 2], [3, 1, 5])\n", {-1, 0, 0}, 3},
     /* shapes */
     {"    q = np.stack([np.sqrt(x), y, z], axis=1)\n    return sphere(q, 1)\n", {-1, 0, 0}, 3},
 };

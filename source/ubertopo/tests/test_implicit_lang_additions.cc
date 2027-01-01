@@ -14,6 +14,7 @@
 #include "litestl/tests/test_harness.h"
 #include "litestl/util/alloc.h"
 #include "ubertopo/implicit/eval/evaluator.h"
+#include "ubertopo/implicit/eval/owner.h"
 #include "ubertopo/implicit/lang/read.h"
 #include "ubertopo/implicit/lang/run.h"
 
@@ -669,6 +670,45 @@ void test_parts()
   test_assert(log.finish());
 }
 
+/* ---- names of the library that a program defines itself ---- */
+
+/** Names can be added to the library later. A program that already has a function with such a name keeps its meaning. */
+void test_own_names()
+{
+  FailureLog log("own functions with names of the library");
+  std::vector<double> v;
+  log.count_case();
+  if (values_of(log,
+                "def smooth_intersect(a, b):\n    return a + b\n"
+                "def sdf(p):\n    return smooth_intersect(p[:, 0], 5)\n",
+                {{2, 0, 0}}, v))
+  {
+    log.check(v[0] == 7, [&] { fprintf(stderr, "%g instead of 7", v[0]); });
+  }
+  test_assert(log.finish());
+}
+
+/* ---- the owner of a rounded edge ---- */
+
+void test_owner_of_rounded_edge()
+{
+  FailureLog log("smooth_intersect keeps the parts");
+  ModelText text;
+  ReadFault fault;
+  test_assert(read_model("def sdf(p):\n"
+                         "    return smooth_intersect(part(p[:, 0], 'a', 'steel'), part(p[:, 1], 'b', 'wood'), 0.5)\n",
+                         {}, text, fault));
+  Model model;
+  test_assert(!model.build(text.formula));
+  /* The larger distance decides, as with `intersect`. */
+  const double x[2] = {1, -1}, y[2] = {-1, 1}, z[2] = {0, 0};
+  int32_t owners[2] = {-1, -1};
+  find_owners(model, x, y, z, 2, owners);
+  log.count_case();
+  log.check(owners[0] == 0 && owners[1] == 1, [&] { fprintf(stderr, "owners %d and %d", owners[0], owners[1]); });
+  test_assert(log.finish());
+}
+
 /* ---- errors ---- */
 
 struct Wrong {
@@ -847,6 +887,8 @@ void test_all()
   test_curves_in_shapes();
   lap("up to curve");
   test_parts();
+  test_own_names();
+  test_owner_of_rounded_edge();
   test_errors();
   test_heavy_work();
   lap("all");

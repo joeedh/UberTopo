@@ -450,6 +450,15 @@ bool smooth_union_of(Context &context, const Arguments &a, Value &out)
          blend(context, a[0], a[1], a[2], out);
 }
 
+bool smooth_intersect(Context &context, const Arguments &a, Value &out)
+{
+  constexpr std::string_view name = "smooth_intersect";
+  Value first, second, blended;
+  return distance(context, a[0], name) && distance(context, a[1], name) && distance(context, a[2], name) &&
+         apply(context, Fn::negate, a[0], first) && apply(context, Fn::negate, a[1], second) &&
+         blend(context, first, second, a[2], blended) && apply(context, Fn::negate, blended, out);
+}
+
 bool smooth_cut(Context &context, const Arguments &a, Value &out)
 {
   constexpr std::string_view name = "smooth_cut";
@@ -500,6 +509,7 @@ constexpr LibraryFunction kShapes[] = {
     {"intersect", "*", join<Fn::maximum>},
     {"cut", "d tool", cut},
     {"smooth_union", "a b k", smooth_union_of},
+    {"smooth_intersect", "a b k", smooth_intersect},
     {"smooth_cut", "d tool k", smooth_cut},
     {"fade", "p point k radius", fade},
     {"part", "d name material i?", part},

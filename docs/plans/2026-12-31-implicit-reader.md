@@ -329,7 +329,17 @@ Real Python, NumPy, the prototype and this plan differ in more places than the r
 - **Points of `curve` aren't kept between their neighbors,** only plain numbers are. An outline can therefore swing to a negative r. The manual shows how to smooth r and z as two lists.
 - **`line_of_bad_value` names the first line** if several have the same calculation, since equal nodes are shared.
 - **`np.minimum` and `np.maximum` hide a value that isn't a number** if it is their first operand, as the evaluator does. NumPy never hides it.
+  - So everything that is made from them hides it too: `np.min`, `np.max`, `np.clip`, `%`, `np.sign`, `fade`, and all joints.
+  - `box`, `cylinder`, `ellipsoid`, `extrude` and `revolve` hide it if a coordinate isn't a number. `sphere`, `cone` and `np.interp` don't.
 - **A wrong result of `sdf`** is reported at its `return`.
+
+**Added after the [trial](2026-12-31-implicit-language-trial.md):**
+
+- **`smooth_intersect(a, b, k)`** is −smooth_union(−a, −b, k).
+- **`np.interp(x, xp, fp)`** takes known numbers for `xp` and `fp`. `left`, `right` and `period` aren't available.
+  - **In the graph** it is a tree of comparisons that halves the lines, so the evaluator drops all lines but one in a small box. Each line costs about 8 nodes.
+  - **`xp` has to rise from number to number.** NumPy doesn't check that, and gives meaningless values otherwise. Two equal numbers, which make a jump in NumPy, are refused too.
+- **Programs that define a function with one of these names** keep their meaning.
 
 ### Review of the finished code
 

@@ -77,7 +77,7 @@ TEXT_FORMAT = """\
 # ---------------------------------------------------------------- values that real Python calculates
 
 NP_NAMES = ('sin cos tan arctan2 arcsin arccos sqrt abs exp log floor ceil sign hypot minimum maximum where radians degrees mod '
-            'clip array stack dot cross sum min max mean pi').split()
+            'clip interp array stack dot cross sum min max mean pi').split()
 
 
 def limited_np(decimal=False):
