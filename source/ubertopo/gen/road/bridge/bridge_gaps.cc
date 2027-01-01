@@ -27,6 +27,12 @@ bool find_bridge_gaps(OpCall &call, int name, const Corridor &corridor, Vector<B
   if (wanted.empty() || out.size() > 0) {
     return true;
   }
+  fail_no_gap(call, name, gaps, wanted);
+  return false;
+}
+
+void fail_no_gap(OpCall &call, int input, const Vector<Gap> &gaps, std::string_view wanted)
+{
   constexpr int kMostNames = 8;
   string message = op_says(call) + "the corridor has no gap ";
   append_excerpt(message, wanted);
@@ -40,26 +46,25 @@ bool find_bridge_gaps(OpCall &call, int name, const Corridor &corridor, Vector<B
     append_int(message, int(gaps.size()) - kMostNames);
     append(message, " more");
   }
-  call.fail(std::move(message), name);
-  return false;
+  call.fail(std::move(message), input);
 }
 
-/* ---- Where a deck is cut ---- */
+/* ---- Where a deck or a culvert is cut ---- */
 
-/* How far straight pieces may be from the lanes, and how short they may get for it. In steps. */
+/* How far straight pieces may be from the surface, and how short they may get for it. In steps. */
 constexpr double kMostOff = 0.005 * terrain::kSteps, kLeastPiece = 0.25 * terrain::kSteps;
 /* The longest piece of a straight and even road. */
 constexpr double kMostPiece = 20 * terrain::kSteps;
 
-/* How far the lanes are from straight pieces between two cuts, at some places between them. */
-static double off_between(const Corridor &corridor, const RoadFrame &frame, double from, double to)
+/* How far the surface is from straight pieces between two cuts, at some places between them. */
+static double off_between(const SectionAt &section, double from, double to, double most_apart)
 {
-  const Vector<SectionPoint> a = cross_section(corridor, frame, from), b = cross_section(corridor, frame, to);
-  const int right = corridor.edge(kRight), left = corridor.edge(kLeft);
+  const Vector<SectionPoint> a = section(from), b = section(to);
+  const int count = int(a.size()), parts = std::max(4, int(std::ceil(std::min((to - from) / most_apart, 1e4))));
   double most = 0;
-  for (const double part : {0.25, 0.5, 0.75}) {
-    const Vector<SectionPoint> between = cross_section(corridor, frame, from + (to - from) * part);
-    for (int i = right; i <= left; i++) {
+  for (int k = 1; k < parts; k++) {
+    const Vector<SectionPoint> between = section(from + (to - from) * (double(k) / parts));
+    for (int i = 0; i < count; i++) {
       const double dx = b[i].x - a[i].x, dy = b[i].y - a[i].y, square = dx * dx + dy * dy;
       if (!(square > 0)) {
         return HUGE_VAL;
@@ -70,15 +75,16 @@ static double off_between(const Corridor &corridor, const RoadFrame &frame, doub
       most = std::max({most, std::fabs(beside), std::fabs(up)});
     }
   }
-  /* The four corners of a lane's piece needn't be in a plane. In its middle, its two diagonals are that far apart. */
-  for (int i = right; i < left; i++) {
+  /* The four corners of a piece between two points needn't be in a plane. In its middle, its two diagonals are that far
+   * apart. */
+  for (int i = 0; i + 1 < count; i++) {
     const double apart = ((a[i + 1].z + b[i].z) - (a[i].z + b[i + 1].z)) / 2;
     most = std::max(most, std::fabs(apart) / 2);
   }
   return most;
 }
 
-Vector<double> deck_cuts(const Corridor &corridor, const RoadFrame &frame, const Gap &gap)
+Vector<double> straight_cuts(const Gap &gap, const SectionAt &section, double most_apart)
 {
   const double length = gap.to - gap.from;
   const int most_pieces = std::max(1, int(std::ceil(length / kLeastPiece)));
@@ -87,7 +93,7 @@ Vector<double> deck_cuts(const Corridor &corridor, const RoadFrame &frame, const
   while (pieces < most_pieces) {
     double off = 0;
     for (int i = 0; i < pieces; i++) {
-      off = std::max(off, off_between(corridor, frame, cut(i), cut(i + 1)));
+      off = std::max(off, off_between(section, cut(i), cut(i + 1), most_apart));
     }
     if (off <= kMostOff) {
       break;
@@ -101,6 +107,19 @@ Vector<double> deck_cuts(const Corridor &corridor, const RoadFrame &frame, const
     out.append(cut(i));
   }
   return out;
+}
+
+Vector<double> deck_cuts(const Corridor &corridor, const RoadFrame &frame, const Gap &gap)
+{
+  const auto lanes = [&](double s) {
+    const Vector<SectionPoint> section = cross_section(corridor, frame, s);
+    Vector<SectionPoint> out;
+    for (int i = corridor.edge(kRight); i <= corridor.edge(kLeft); i++) {
+      out.append(section[i]);
+    }
+    return out;
+  };
+  return straight_cuts(gap, lanes, HUGE_VAL);
 }
 
 /* ---- Bends ---- */
