@@ -103,3 +103,12 @@ Problems in `implicit/eval/` (values, intervals and shortened graphs of distance
 - **Cause:** the interpreter calculated a `return` straight into the member that holds the result of the function that ended last. The list was put there first, and then each call of `f` replaced it.
 - **Fix / technique:** `return` calculates into a local value and stores it at the end (`implicit/lang/run.cc`).
 - **How to spot it:** assign the value to a name and return the name. If that works, something writes to the result too early.
+
+## Sharp edges at an angle to the grid are jagged
+
+- **Symptom:** the edges of a turned box or the ridge of a turned profile look like a saw, while a box along the axes is clean. Up to 0.45 cells of a 90° edge and 0.75 cells of a 62° ridge are missing, and
+  smaller cells don't change that. Single vertices can also lie up to 0.3 cells beyond a flat face.
+- **Likely cause:** the mesher keeps each vertex 2 % inside its cell, also if the edge runs just outside. Not tested on these edges yet; the
+  [comparison of the meshers](../plans/2026-12-30-implicit-mesher-comparison.md) found that most of the method's error comes from this.
+- **Fix / technique:** none yet. Without that limit, ten times as many places of the mesh cross.
+- **How to spot it:** measure the distance from points on the true edge to the mesh, in cells. Checking only the vertices hides it, because they lie near the surface on both sides of the edge.

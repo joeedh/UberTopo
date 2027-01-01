@@ -283,3 +283,4 @@ moved there verbatim in W20 (2026-12-08). Add new UV entries there.
 - A test reads garbage on Linux, but not on Windows
 - The names of two flush parts are speckled
 - A function of a program returns the value of another function
+- Sharp edges at an angle to the grid are jagged
