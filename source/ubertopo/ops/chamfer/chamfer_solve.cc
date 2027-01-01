@@ -359,15 +359,6 @@ template <geom::CoordType C> EditCode Planner<C>::refuse_corner(const PlanCorner
   return c;
 }
 
-/* The edge that is the shortest compared with what the corners at its ends take away from it. */
-template <geom::CoordType C> struct Planner<C>::Shortest {
-  double scale = std::numeric_limits<double>::infinity(); /* the edge is just long enough for distances times this */
-  PersistentId id;
-  EdgeRef edge;
-  VertRef ends[2];
-  bool chamfered = false;
-};
-
 template <geom::CoordType C> typename Planner<C>::Shortest Planner<C>::shortest() const
 {
   Shortest out;
@@ -409,8 +400,24 @@ template <geom::CoordType C> typename Planner<C>::Shortest Planner<C>::shortest(
   return out;
 }
 
-/* Whether all edges are long enough. In the middle of a straight edge, the edge across can end farther along a short part than
- * the part is long, because it goes to an edge that divides a face. Then it becomes square at the vertex. */
+/* In the middle of a straight edge, the edge across can end farther along a short part than the part is long, because it goes to
+ * an edge that divides a face. This makes it square at the ends of the part. */
+template <geom::CoordType C> EditCode Planner<C>::square_ends(const Shortest &s, bool &changed)
+{
+  changed = false;
+  for (int end = 0; end < 2; end++) {
+    PlanCornerRing *r = ring_at(s.ends[end], s.edge);
+    if (s.chamfered && r && r->straight && !r->square) {
+      r->square = changed = true;
+      if (const EditCode c = solve_point(uint32_t(r - p_.corners.data())); c != EditCode::Ok) {
+        return c;
+      }
+    }
+  }
+  return EditCode::Ok;
+}
+
+/* Whether all edges are long enough. */
 template <geom::CoordType C> EditCode Planner<C>::check_lengths()
 {
   double most = 0;
@@ -420,26 +427,20 @@ template <geom::CoordType C> EditCode Planner<C>::check_lengths()
       return EditCode::Ok;
     }
     most = std::max(most, s.scale);
-    bool changed = false, patch = false;
-    for (int end = 0; end < 2; end++) {
-      PlanCornerRing *ring = ring_at(s.ends[end], s.edge);
-      if (!ring) {
-        continue;
-      }
-      PlanCornerRing &r = *ring;
-      patch = patch || r.style != ChamferCornerStyle::Point;
-      if (s.chamfered && r.straight && !r.square) {
-        r.square = changed = true;
-        if (const EditCode c = solve_point(uint32_t(&r - p_.corners.data())); c != EditCode::Ok) {
-          return c;
-        }
-      }
+    bool changed = false;
+    if (const EditCode c = square_ends(s, changed); c != EditCode::Ok) {
+      return c;
     }
     if (!changed) {
+      const auto has_patch = [&](VertRef v) {
+        const PlanCornerRing *r = ring_at(v, s.edge);
+        return r && r->style != ChamferCornerStyle::Point;
+      };
       out_.scale = most;
       return no(ChamferRefusal::TooLong, ElemKind::Edge, s.id,
-                patch ? "an edge isn't long enough for the chamfers at its ends; the corner style Point may fit" :
-                        "an edge isn't long enough for the chamfers at its ends");
+                has_patch(s.ends[0]) || has_patch(s.ends[1]) ?
+                    "an edge isn't long enough for the chamfers at its ends; the corner style Point may fit" :
+                    "an edge isn't long enough for the chamfers at its ends");
     }
   }
 }
@@ -472,6 +473,12 @@ template EditCode Planner<geom::Lattice>::solve();
 template EditCode Planner<double>::check_lengths();
 template EditCode Planner<float>::check_lengths();
 template EditCode Planner<geom::Lattice>::check_lengths();
+template typename Planner<double>::Shortest Planner<double>::shortest() const;
+template typename Planner<float>::Shortest Planner<float>::shortest() const;
+template typename Planner<geom::Lattice>::Shortest Planner<geom::Lattice>::shortest() const;
+template EditCode Planner<double>::square_ends(const Shortest &, bool &);
+template EditCode Planner<float>::square_ends(const Shortest &, bool &);
+template EditCode Planner<geom::Lattice>::square_ends(const Shortest &, bool &);
 template EditCode Planner<double>::settle_choices();
 template EditCode Planner<float>::settle_choices();
 template EditCode Planner<geom::Lattice>::settle_choices();

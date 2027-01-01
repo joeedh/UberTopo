@@ -102,7 +102,8 @@ target_link_libraries(ubertopo_topo PUBLIC ubertopo_spatial ubertopo_curves uber
 # docs/plans/2026-12-22-script-geometry.md §3.7). A run part: no coredcc.
 add_library(ubertopo_ops STATIC ops/mesh_arrays.cc ops/primitives.cc ops/extrude.cc ops/hole.cc ops/add_face.cc
   ops/triangulate.cc ops/bands.cc
-  ops/chamfer/chamfer.cc ops/chamfer/chamfer_plan.cc ops/chamfer/chamfer_read.cc ops/chamfer/chamfer_follow.cc
+  ops/chamfer/chamfer.cc ops/chamfer/chamfer_corners.cc ops/chamfer/chamfer_plan.cc ops/chamfer/chamfer_read.cc
+  ops/chamfer/chamfer_follow.cc
   ops/chamfer/chamfer_line.cc ops/chamfer/chamfer_solve.cc ops/chamfer/chamfer_values.cc
   ops/chamfer/corner.cc ops/chamfer/corner_divide.cc ops/chamfer/corner_fill.cc ops/chamfer/corner_log.cc
   ops/chamfer/corner_join.cc ops/chamfer/corner_meet.cc ops/chamfer/corner_region.cc

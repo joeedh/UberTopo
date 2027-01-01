@@ -158,24 +158,31 @@ bool Planner<C>::patch_is_flat(const CornerWay &way, const std::vector<geom::Poi
   return true;
 }
 
+/* place_points(), and if rounding has bent a face of the patch, the same with triangles. Those can't be bent. If no triangles
+ * fit, the editor refuses the face. */
+template <geom::CoordType C>
+EditCode Planner<C>::place_corner(PlanCornerRing &r, std::vector<geom::Point<C>> &places)
+{
+  if (const EditCode c = place_points(r, places); c != EditCode::Ok) {
+    return c;
+  }
+  if (!k_.allows_projectable() && !patch_is_flat(r.way(), places)) {
+    CornerStyleSolution s = solve_corner_style(corner_of(r), patch_style(r.style), true);
+    if (s.fits()) {
+      r.solution.ways[0] = std::move(s.way);
+      return place_points(r, places);
+    }
+  }
+  return EditCode::Ok;
+}
+
 template <geom::CoordType C> EditCode Planner<C>::make_verts()
 {
   for (uint32_t ri = 0; ri < p_.corners.size(); ri++) {
     PlanCornerRing &r = p_.corners[ri];
     std::vector<geom::Point<C>> places;
-    if (const EditCode c = place_points(r, places); c != EditCode::Ok) {
+    if (const EditCode c = place_corner(r, places); c != EditCode::Ok) {
       return c;
-    }
-    if (!k_.allows_projectable() && !patch_is_flat(r.way(), places)) {
-      /* Rounding has bent a face of the patch, and only a triangle can't be bent. If there are no triangles that fit, the
-       * editor refuses the face. */
-      CornerStyleSolution s = solve_corner_style(corner_of(r), patch_style(r.style), true);
-      if (s.fits()) {
-        r.solution.ways[0] = std::move(s.way);
-        if (const EditCode c = place_points(r, places); c != EditCode::Ok) {
-          return c;
-        }
-      }
     }
     const CornerWay &way = r.way();
     r.first_vert = uint32_t(p_.verts.size());
@@ -400,17 +407,28 @@ EditCode refuse(ChamferResult &out, ChamferRefusal r, EditCode code, ElemKind ki
 }
 
 template <geom::CoordType C>
-EditCode make_plan(topo::Editor<C> &ed, const ChamferInput &input, Plan<C> &plan, ChamferResult &out, bool flat,
+EditCode make_plan(const topo::Editor<C> &ed, const ChamferInput &input, Plan<C> &plan, ChamferResult &out, bool flat,
                    double merge, const Plan<C> *first)
 {
   return Planner<C>(ed, input, plan, out, flat, merge, first).run();
 }
 
-template EditCode make_plan<double>(topo::Editor<double> &, const ChamferInput &, Plan<double> &, ChamferResult &, bool,
+template EditCode make_plan<double>(const topo::Editor<double> &, const ChamferInput &, Plan<double> &, ChamferResult &, bool,
                                     double, const Plan<double> *);
-template EditCode make_plan<float>(topo::Editor<float> &, const ChamferInput &, Plan<float> &, ChamferResult &, bool,
+template EditCode make_plan<float>(const topo::Editor<float> &, const ChamferInput &, Plan<float> &, ChamferResult &, bool,
                                    double, const Plan<float> *);
-template EditCode make_plan<geom::Lattice>(topo::Editor<geom::Lattice> &, const ChamferInput &, Plan<geom::Lattice> &,
+template EditCode make_plan<geom::Lattice>(const topo::Editor<geom::Lattice> &, const ChamferInput &, Plan<geom::Lattice> &,
                                            ChamferResult &, bool, double, const Plan<geom::Lattice> *);
+
+/* chamfer_corners.cc calls these. */
+template EditCode Planner<double>::place_corner(PlanCornerRing &, std::vector<geom::Point<double>> &);
+template EditCode Planner<float>::place_corner(PlanCornerRing &, std::vector<geom::Point<float>> &);
+template EditCode Planner<geom::Lattice>::place_corner(PlanCornerRing &, std::vector<geom::Point<geom::Lattice>> &);
+template EditCode Planner<double>::make_verts();
+template EditCode Planner<float>::make_verts();
+template EditCode Planner<geom::Lattice>::make_verts();
+template EditCode Planner<double>::make_outlines();
+template EditCode Planner<float>::make_outlines();
+template EditCode Planner<geom::Lattice>::make_outlines();
 
 } // namespace ubertopo::ops::chamfer_detail

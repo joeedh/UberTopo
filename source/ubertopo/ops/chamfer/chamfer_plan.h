@@ -3,7 +3,8 @@
 /** \file
  * What a chamfer operation will do, worked out before anything changes. Used only inside ops/chamfer/: chamfer_read.cc,
  * chamfer_line.cc, chamfer_solve.cc and chamfer_plan.cc make the plan, chamfer_follow.cc says which faces the new ones follow,
- * chamfer_values.cc finds the values of what is new, and chamfer.cc makes the edit. */
+ * chamfer_values.cc finds the values of what is new, and chamfer.cc makes the edit. chamfer_corners.cc lists what the corners
+ * can be, without an edit. */
 
 #include <algorithm>
 #include <cmath>
@@ -240,7 +241,7 @@ topo::EditCode refuse(ChamferResult &out,
  *
  * @param flat makes Automatic use Flat at all corners. */
 template <geom::CoordType C>
-topo::EditCode make_plan(topo::Editor<C> &ed,
+topo::EditCode make_plan(const topo::Editor<C> &ed,
                          const ChamferInput &input,
                          Plan<C> &plan,
                          ChamferResult &out,
