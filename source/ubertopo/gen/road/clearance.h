@@ -22,6 +22,8 @@ bool follow_foot(const Corridor &corridor, int side, double lo, double hi, Vecto
  * across to the left one, back along that, and straight across again. A side is within shape::kBendTolerance of the
  * foot.
  *
+ * A gap counts as road, with the width that its slopes have there.
+ *
  * It goes on beyond the edge of the tile, for at least 8 m along the road: as far as the corridor has borders. So a road
  * that leaves the tile at a flat angle is still beside the points at that edge. Where the terrain has no samples, a slope
  * is only as wide as the verge.

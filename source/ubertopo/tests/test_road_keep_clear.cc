@@ -5,9 +5,9 @@
  *   test_road_keep_clear --times    measures the op, also on 2 km with 100 places */
 
 #include "support/clear_road.h"
+#include "support/gap_roads.h"
 #include "support/random_roads.h"
 #include "support/second_road.h"
-#include "support/small_roads.h"
 
 #include "ubertopo/gen/road/keep_clear.h"
 
@@ -173,6 +173,23 @@ void test_move()
         UT_CHECK(false);
       }
     }
+  }
+}
+
+/* A place in a gap is refused like one on the road, with the same message. */
+void test_gaps()
+{
+  Beside with(straight_with_gaps()), without(straight(13));
+  /* The gaps go from x -50 to -26 and from x 30 to 40. The last two places are beside the road. */
+  const LevelPlaces places = {{"hut", -38, 20, 4, 4, 10, 0}, {"hut", -38, 33, 6, 6, 10, 0},
+                              {"hut", 35, 5, 8, 8, 10, 0},   {"hut", -50, 20, 5, 5, 10, 0},
+                              {"hut", -38, 40, 6, 6, 10, 30}, {"hut", 35, 0, 8, 8, 10, 0}};
+  /* without the end, which says where the corridor is from */
+  const auto start_of = [](const std::string &message) { return message.substr(0, message.find("; input corridor")); };
+  for (size_t i = 0; i < places.size(); i++) {
+    const std::string got = with.look({places[i]});
+    UT_CHECK(is_text(start_of(got), start_of(without.look({places[i]})).c_str()));
+    UT_CHECK(got.empty() == (i >= 4));
   }
 }
 
@@ -607,6 +624,7 @@ int main(int argc, char **argv)
   }
   test_known();
   test_move();
+  test_gaps();
   test_several();
   test_edge();
   test_corner(true);

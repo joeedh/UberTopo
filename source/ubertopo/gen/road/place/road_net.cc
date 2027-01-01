@@ -44,6 +44,13 @@ string RoadNet::border_key(int border, std::string_view &what) const
   return c_.lanes[border < c_.middle ? border - 1 : border - 2].key;
 }
 
+string RoadNet::border_name(int border) const
+{
+  std::string_view what;
+  const string key = border_key(border, what);
+  return proc::make_string(what) + " " + key;
+}
+
 bool RoadNet::add_vertex(const PlaceName &name, double x, double y, double z, uint32_t &out)
 {
   Point p;
@@ -88,9 +95,7 @@ bool RoadNet::add_cuts(string &why)
           string key;
           int64_t number = 0;
           if (i == 0 || i == last) {
-            std::string_view kind;
-            key = border_key(strip + (i > 0 ? 1 : 0), kind);
-            key = proc::make_string(kind) + " " + key;
+            key = border_name(strip + (i > 0 ? 1 : 0));
           }
           else {
             what = end == 0 ? "cut_enter" : "cut_leave";
@@ -186,9 +191,7 @@ bool RoadNet::add_corners(string &why)
 {
   const int count = int(c_.borders.size());
   for (int border = 0; border < count; border++) {
-    std::string_view what;
-    const string key = border_key(border, what);
-    const string name = proc::make_string(what) + " " + key;
+    const string name = border_name(border);
     const auto add = [&](const char *kind, int piece, Split at, uint32_t &corner) {
       curves::Vec<3> p;
       const double s =
@@ -230,6 +233,9 @@ void RoadNet::add_edges()
     const int side = border == c_.foot(kLeft) ? kLeft : kRight;
     const bool is_foot = border == c_.foot(side);
     for (int piece = 0; piece < pieces(); piece++) {
+      if (c_.is_open(piece)) {
+        continue;
+      }
       const Vector<uint32_t> &corners = corners_[border][piece];
       double from = begin_at(border, piece);
       for (int i = 0; i + 1 < int(corners.size()); i++) {
@@ -273,7 +279,9 @@ bool RoadNet::build(string &why)
   }
   for (int piece = 0; piece < pieces(); piece++) {
     Vector<Split> splits;
-    split(piece, 0, 0, splits);
+    if (!c_.is_open(piece)) {
+      split(piece, 0, 0, splits);
+    }
     splits_.append(std::move(splits));
   }
   if (!add_corners(why)) {

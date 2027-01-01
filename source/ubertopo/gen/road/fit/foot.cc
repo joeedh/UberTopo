@@ -163,8 +163,84 @@ static Vector<double> smooth(const Vector<double> &wanted, const Vector<double> 
   return out;
 }
 
+/* ---- In gaps ---- */
+
+/* The samples strictly between the last one before a gap and the first one behind it. */
+struct GapSamples {
+  int before = 0, behind = 0;
+};
+
+static GapSamples samples_in(const Gap &gap, const LineSamples &line)
+{
+  const int last = line.size() - 1;
+  const auto place = [&](double at) { return int(std::clamp(at, 0.0, double(last))); };
+  return {place(std::floor((gap.from - line.from) / LineSamples::kGap)),
+          place(std::ceil((gap.to - line.from) / LineSamples::kGap))};
+}
+
+/* What a slope in a gap leaves of 1 - curvature * offset at its foot, so that it doesn't fold. It is the same for the
+ * whole gap: as much as the slopes at its ends leave, but not more than needed. Then the width has no step there. */
+static double room_in(const GapSamples &gap, const LineSamples &line, const EdgeSamples &edge, double sign,
+                      const Vector<double> &wanted)
+{
+  constexpr double kEnoughRoom = 0.15;
+  double out = kEnoughRoom;
+  for (const int i : {gap.before, gap.behind}) {
+    out = std::min(out, 1 - line.line[i].curvature * (edge.offset[i] + sign * wanted[i]));
+  }
+  return std::max(out, kNearFold);
+}
+
+/* How wide a slope can be if it leaves that much. If the road's edge itself leaves little, they share it. */
+static double widest_flat(const LineSample &at, double edge, double sign, double room)
+{
+  if (!(at.curvature * sign > 0)) {
+    return HUGE_VAL;
+  }
+  const double at_edge = 1 - at.curvature * edge;
+  return std::max(at_edge - std::min(room, (at_edge + kNearFold) / 2), 0.0) / std::fabs(at.curvature);
+}
+
+/* How wide the slope can be at each sample strictly inside of a gap. */
+static Vector<double> widest_in(const GapSamples &gap, const LineSamples &line, const EdgeSamples &edge, double sign,
+                                const Vector<double> &wanted)
+{
+  const double room = room_in(gap, line, edge, sign, wanted);
+  const int count = std::max(gap.behind - gap.before - 1, 0);
+  Vector<double> out;
+  for (int i = 0; i < count; i++) {
+    /* a bend can begin between two samples, and the line between them has to be flat too */
+    double widest = HUGE_VAL;
+    for (int j = gap.before + i; j <= gap.before + i + 2; j++) {
+      widest = std::min(widest, widest_flat(line.line[j], edge.offset[j], sign, room));
+    }
+    out.append(widest);
+  }
+  /* without a step before or behind a bend */
+  constexpr double kStep = kMostChange * LineSamples::kGap;
+  for (int i = 1; i < count; i++) {
+    out[i] = std::min(out[i], out[i - 1] + kStep);
+  }
+  for (int i = count - 2; i >= 0; i--) {
+    out[i] = std::min(out[i], out[i + 1] + kStep);
+  }
+  return out;
+}
+
+static void cross_gap(const GapSamples &gap, const Vector<double> &widest, FootSamples &out)
+{
+  const double from = out.wanted[gap.before], to = out.wanted[gap.behind];
+  for (int i = 0; i < int(widest.size()); i++) {
+    const int at = gap.before + 1 + i;
+    const double u = double(i + 1) / (gap.behind - gap.before);
+    out.wanted[at] = std::min(from + (to - from) * (u * u * (3 - 2 * u)), widest[i]);
+    out.state[at] = FootState::Found;
+    out.height_left[at] = 0;
+  }
+}
+
 FootSamples find_foot(const LineSamples &line, const EdgeSamples &edge, int side, const SlopeRule &rule,
-                      const HeightfieldView &ground, const TileEdge &tile)
+                      const HeightfieldView &ground, const TileEdge &tile, const Vector<Gap> &gaps)
 {
   FootSamples out;
   out.from = line.from;
@@ -185,7 +261,20 @@ FootSamples find_foot(const LineSamples &line, const EdgeSamples &edge, int side
       out.height_left[i] = foot.height_left;
     }
   });
+  Vector<Vector<double>> widest;
+  for (const Gap &gap : gaps) {
+    const GapSamples in = samples_in(gap, line);
+    widest.append(widest_in(in, line, edge, sign, out.wanted));
+    cross_gap(in, widest.last(), out);
+  }
   out.width = smooth(out.wanted, changes_allowed(line, edge, out.wanted, sign, ground, tile));
+  /* a wide slope beside a gap also makes the width in it larger */
+  for (int i = 0; i < int(gaps.size()); i++) {
+    double *const width = &out.width[samples_in(gaps[i], line).before + 1];
+    for (int j = 0; j < int(widest[i].size()); j++) {
+      width[j] = std::min(width[j], widest[i][j]);
+    }
+  }
   return out;
 }
 

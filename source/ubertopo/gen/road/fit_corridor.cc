@@ -1,5 +1,6 @@
 #include "ubertopo/gen/road/fit_corridor.h"
 
+#include "ubertopo/gen/road/fit/abutments.h"
 #include "ubertopo/gen/road/fit/crossings.h"
 #include "ubertopo/gen/road/fit/cuts.h"
 #include "ubertopo/gen/road/fit/lane_lines.h"
@@ -24,8 +25,6 @@ constexpr int kMostRounds = 10;
 constexpr double kPiece = 4 * kSteps;
 /* The borders go on for so long behind the places where they are last needed. */
 constexpr double kBehind = 8 * kSteps;
-/* If 1 - curvature * offset is less, lines beside the road have a radius of nearly 0. */
-constexpr double kNearFold = 0.02;
 constexpr double kMostLength = 100000;
 
 /* The work of fit_corridor(). First the line gets samples for a good way beyond the tile, which says where everything
@@ -43,12 +42,15 @@ public:
 
 private:
   bool make_line(const terrain::Terrain &terrain, const shape::Path &path);
+  bool place_gaps();
+  bool check_gap(const Gap &gap, double first, double last);
   bool take_samples();
   bool find_part();
   bool find_corners(const double (&enter)[2], const double (&leave)[2]);
   bool fit_slopes();
   bool fit_slope(int side, SlopeFit &fit);
   bool split_marked(int side, SlopeFit &fit);
+  bool check_walls();
   bool make_surfaces();
   bool check_near_itself();
   void measure_heights();
@@ -66,6 +68,12 @@ private:
     return false;
   }
   string border_name(int border) const;
+  static string gap_name(const Gap &gap)
+  {
+    string text = "the gap ";
+    append_excerpt(text, view(gap.key));
+    return text;
+  }
   static string slope_name(int side)
   {
     return string("the ") + kSideNames[side] + " slope";
@@ -102,6 +110,7 @@ private:
   std::unique_ptr<RoadFrame> frame_;
   /* where the curve itself crosses */
   double enter_ = 0, leave_ = 0;
+  Vector<Gap> gaps_;
   /* a good way beyond the tile */
   LineSamples samples_;
   RoadBorders wide_;
@@ -173,6 +182,65 @@ bool Fitter::make_line(const terrain::Terrain &terrain, const shape::Path &path)
   return true;
 }
 
+/* ---- The gaps ---- */
+
+/* Whether there is enough road between a gap and both edges of the tile. */
+bool Fitter::check_gap(const Gap &gap, double first, double last)
+{
+  const bool begins = is_long_enough(gap.from - first, kLeastRoadBesideGap);
+  if (begins && is_long_enough(last - gap.to, kLeastRoadBesideGap)) {
+    return true;
+  }
+  string text = gap_name(gap);
+  append(text, begins ? " ends" : " begins");
+  append_place(text, begins ? gap.to : gap.from);
+  append(text, ", and the edge of the tile cuts the road ");
+  append(text, begins ? "from " : "up to ");
+  append_metres(text, out_.distance(begins ? last : first));
+  append(text, " on. There has to be at least 1 m of road between them");
+  return refuse(std::move(text), FitFault::About::Gaps);
+}
+
+bool Fitter::place_gaps()
+{
+  for (const GapRow &row : settings_.gaps) {
+    const Gap gap{row.key, line_.begin + row.from * kSteps, line_.begin + row.to * kSteps};
+    if (!is_long_enough(gap.to - gap.from, kLeastGapLength)) {
+      string text = gap_name(gap);
+      append(text, " goes from ");
+      append_metres(text, row.from);
+      append(text, " to ");
+      append_metres(text, row.to);
+      append(text, ", but has to be at least 0.5 m long");
+      return refuse(std::move(text), FitFault::About::Gaps);
+    }
+    if (gaps_.size() > 0 && !is_long_enough(gap.from - gaps_.last().to, kLeastRoadBesideGap)) {
+      string text = gap_name(gaps_.last());
+      append(text, " ends");
+      append_place(text, gaps_.last().to);
+      append(text, ", and ");
+      append(text, view(gap_name(gap)));
+      append(text, " begins");
+      append_place(text, gap.from);
+      append(text, ". There has to be at least 1 m of road between them");
+      return refuse(std::move(text), FitFault::About::Gaps);
+    }
+    if (!check_gap(gap, enter_, leave_)) {
+      return false;
+    }
+    gaps_.append(gap);
+  }
+  return true;
+}
+
+bool Fitter::check_walls()
+{
+  string why;
+  return check_abutments(out_, *frame_, ground_, why) || refuse(std::move(why), FitFault::About::Gaps);
+}
+
+/* ---- The feet ---- */
+
 bool Fitter::take_samples()
 {
   SlopeRule rule;
@@ -188,7 +256,7 @@ bool Fitter::take_samples()
       edge.height.append(height.eval(samples_.s(i)));
     }
     FootSamples &feet = feet_[side];
-    feet = find_foot(samples_, edge, side, rule, ground_, tile_);
+    feet = find_foot(samples_, edge, side, rule, ground_, tile_, gaps_);
     for (int i = 0; i < samples_.size(); i++) {
       if (feet.state[i] == FootState::Found ||
           !tile_.holds(samples_.line[i].beside(edge.offset[i] + sign_of(side) * feet.width[i])))
@@ -366,18 +434,31 @@ bool Fitter::cross(int border, double &enter, double &leave)
 /* The ends of the pieces that anything along the road is made of, and more so that none is longer than kPiece. */
 void Fitter::first_knots(const RoadBorders &borders, Vector<double> &knots) const
 {
+  constexpr double kLeast = 0.01 * kSteps;
   Vector<double> ends;
+  /* the ends of a gap have to be knots, so others don't come close to them */
+  const auto add = [&](double s) {
+    const auto is_near = [&](const Gap &gap) {
+      return std::fabs(s - gap.from) < kLeast || std::fabs(s - gap.to) < kLeast;
+    };
+    if (std::none_of(gaps_.begin(), gaps_.end(), is_near)) {
+      ends.append(s);
+    }
+  };
   for (const double s : line_.plan.seg_start) {
-    ends.append(s);
+    add(s);
   }
   for (const Fn1D &height : borders.heights) {
     for (const double s : height.breaks) {
-      ends.append(s);
+      add(s);
     }
+  }
+  for (const Gap &gap : gaps_) {
+    ends.append(gap.from);
+    ends.append(gap.to);
   }
   std::sort(ends.begin(), ends.end());
   ends.append(hi_);
-  constexpr double kLeast = 0.01 * kSteps;
   double from = lo_;
   for (const double end : ends) {
     if (end != hi_ && (end - from < kLeast || hi_ - end < kLeast)) {
@@ -449,8 +530,8 @@ bool Fitter::fit_slopes()
   curves::attr::PoolStore store;
   curves::register_pools(store);
   const curves::attr::PoolRef line = curves::store_interner(store)(curves::cesaro2_kind(), line_.plan);
-  SlopeFit fits[kSides] = {SlopeFit(*frame_, ground_, feet_[kLeft], out_.borders[edge_of(kLeft)].offset, kLeft),
-                           SlopeFit(*frame_, ground_, feet_[kRight], out_.borders[edge_of(kRight)].offset, kRight)};
+  SlopeFit fits[kSides] = {SlopeFit(*frame_, ground_, feet_[kLeft], out_.borders[edge_of(kLeft)], gaps_, kLeft),
+                           SlopeFit(*frame_, ground_, feet_[kRight], out_.borders[edge_of(kRight)], gaps_, kRight)};
   for (SlopeFit &fit : fits) {
     first_knots(borders_, fit.knots);
   }
@@ -472,7 +553,11 @@ bool Fitter::fit_slopes()
     if (!(last - first >= kSteps)) {
       return refuse("the road is in the tile for less than 1 m, as its slopes cut a corner off");
     }
+    if (gaps_.size() > 0 && (!check_gap(gaps_[0], first, last) || !check_gap(gaps_.last(), first, last))) {
+      return false;
+    }
     out_.stations = make_stations(line_.bends, first, last, settings_.step * kSteps);
+    add_gap_stations(gaps_, out_.stations);
     for (const int side : {kRight, kLeft}) {
       const Border &foot = out_.borders[foot_of(side)];
       Vector<double> places;
@@ -535,6 +620,9 @@ void Fitter::measure_heights()
   for (const int side : {kRight, kLeft}) {
     const Border &foot = out_.borders[foot_of(side)], &edge = out_.borders[edge_of(side)];
     for (double s = foot.enter; s <= foot.leave; s += LineSamples::kGap) {
+      if (std::any_of(gaps_.begin(), gaps_.end(), [&](const Gap &gap) { return gap.holds(s, s); })) {
+        continue;
+      }
       const double up = edge.height.eval(s) - foot.height.eval(s);
       highest = std::max(highest, up);
       deepest = std::max(deepest, -up);
@@ -558,8 +646,9 @@ bool Fitter::run(const terrain::Terrain &terrain, const shape::Path &path, const
     add_lane(lane);
   }
   out_.slope_material = settings_.material;
-  if (!make_line(terrain, path) || !take_samples() || !check_folds(samples_, true) || !find_part() || !fit_slopes() ||
-      !make_surfaces())
+  out_.wall_material = settings_.gaps.size() > 0 ? settings_.wall_material : string();
+  if (!make_line(terrain, path) || !place_gaps() || !take_samples() || !check_folds(samples_, true) || !find_part() ||
+      !fit_slopes() || !check_walls() || !make_surfaces())
   {
     return false;
   }

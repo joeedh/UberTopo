@@ -13,4 +13,8 @@ namespace ubertopo::road {
  * Everything is in steps. */
 Vector<Station> make_stations(const Vector<shape::RoadLine::Bend> &bends, double first, double last, double step);
 
+/** Adds the two stations of each gap. Those that are in a gap, or closer than 2 m to it, go away. So the piece before a
+ * gap can be up to 2 m longer than the others. */
+void add_gap_stations(const Vector<Gap> &gaps, Vector<Station> &stations);
+
 } // namespace ubertopo::road

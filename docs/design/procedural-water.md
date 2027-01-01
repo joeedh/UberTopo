@@ -96,7 +96,7 @@ These are the numbers that you will want to change. The root is `d6`, so `d6/23.
 
 ## Water and roads
 
-There are no bridges and no pipes yet. A road crosses on a dam.
+There are no bridges and no pipes yet. A road crosses on a dam, or stops at both banks if it has a [gap](procedural-road-gaps.md) there.
 
 - **`water.cover`** gives the ground with the water as its highest surface. `ground.follow` on it keeps the road above both.
 - **`above` and `spacing` of `ground.follow`** decide how good the road is. In the example, a height every 10 m and 1 m above gave a road with a grade of up to 8.6% that is 0.9 m above the water. With a height every 5 m the road was 13.7% steep at the dam.

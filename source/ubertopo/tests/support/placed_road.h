@@ -80,14 +80,18 @@ inline bool is_on_top(std::string_view face_class)
 
 /** What check_placed() counted. */
 struct PlacedFacts {
-  int blocks = 0, removed = 0, pieces = 0;
+  int blocks = 0, removed = 0, pieces = 0, walls = 0;
 };
 
 /** Compares a placed road with the ground that it went into. Every face on top has a positive area seen from above,
  * and together they have the tile's. An edge that only one of them has lies on the edge of the tile, and those edges
  * together are as long as it. The tile's corners are corners of the faces. The blocks that stay are those of the
- * ground with their ids, at least 10 m from the feet, and there are two faces of ground beside the road. Returns what
- * is wrong, or nothing. */
+ * ground with their ids, at least 10 m from the feet, and there are two faces of ground beside the road.
+ *
+ * With gaps there is one face of ground beside the road, with a hole for each part of the road between two gaps. The
+ * walls at the ends of the gaps have no area seen from above, and close the steps between the road and that ground.
+ *
+ * Returns what is wrong, or nothing. */
 inline std::string check_placed(const Body &ground, const Corridor &c, const Body &placed, PlacedFacts &facts)
 {
   using Spot3 = std::array<int64_t, 3>;
@@ -124,13 +128,21 @@ inline std::string check_placed(const Body &ground, const Corridor &c, const Bod
   std::set<std::pair<int64_t, int64_t>> tops;
   std::set<PersistentId> faces;
   int64_t area = 0;
-  int corner = 0, beside = 0;
+  const int gaps = int(c.gaps().size());
+  std::vector<int> first_corner = {0}; /* by loop */
+  for (int l = 0; l < int(now.loop_sizes.size()); l++) {
+    first_corner.push_back(first_corner.back() + int(now.loop_sizes[l]));
+  }
+  int next_loop = 0, beside = 0;
   for (int f = 0; f < int(now.faces.size()); f++) {
-    if (now.faces[f].loops != 1) {
-      return "a face doesn't have one loop";
+    const int first_loop = next_loop;
+    next_loop += int(now.faces[f].loops);
+    const std::string_view name = class_of(now, f);
+    const bool is_wall = name == road::kWallClass, is_new = !blocks.count(now.faces[f].id);
+    const bool is_beside = is_new && name == terrain::kBlockClass;
+    if (int(now.faces[f].loops) != (is_beside ? std::max(gaps, 1) : 1)) {
+      return "a face has a wrong number of loops";
     }
-    const int size = int(now.loop_sizes[f]), first = corner;
-    corner += size;
     faces.insert(now.faces[f].id);
     const auto old = blocks.find(now.faces[f].id);
     if (!is_on_top(class_of(now, f))) {
@@ -141,27 +153,36 @@ inline std::string check_placed(const Body &ground, const Corridor &c, const Bod
     }
     int64_t own = 0;
     double low_x = 1e30, high_x = -1e30, low_y = 1e30, high_y = -1e30;
-    for (int i = 0; i < size; i++) {
-      const uint32_t v = now.corners[first + i], w = now.corners[first + (i + 1) % size];
-      const Spot3 a = at(now, v), b = at(now, w);
-      own += a[0] * b[1] - a[1] * b[0];
-      tops.insert({a[0], a[1]});
-      if (!edges.emplace(std::pair(v, w), 1).second) {
-        return "two faces on top have an edge in the same direction";
+    for (int l = 0; l < int(now.faces[f].loops); l++) {
+      const int first = first_corner[size_t(first_loop + l)], size = int(now.loop_sizes[first_loop + l]);
+      for (int i = 0; i < size; i++) {
+        const uint32_t v = now.corners[first + i], w = now.corners[first + (i + 1) % size];
+        const Spot3 a = at(now, v), b = at(now, w);
+        own += a[0] * b[1] - a[1] * b[0];
+        tops.insert({a[0], a[1]});
+        if (!edges.emplace(std::pair(v, w), 1).second) {
+          return "two faces on top have an edge in the same direction";
+        }
+        low_x = std::min(low_x, a[0] * kStepSize);
+        high_x = std::max(high_x, a[0] * kStepSize);
+        low_y = std::min(low_y, a[1] * kStepSize);
+        high_y = std::max(high_y, a[1] * kStepSize);
       }
-      low_x = std::min(low_x, a[0] * kStepSize);
-      high_x = std::max(high_x, a[0] * kStepSize);
-      low_y = std::min(low_y, a[1] * kStepSize);
-      high_y = std::max(high_y, a[1] * kStepSize);
+    }
+    if (is_wall) {
+      if (own != 0) {
+        return "a wall isn't upright";
+      }
+      facts.walls++;
+      continue;
     }
     if (own <= 0) {
       return "a face on top has no area seen from above";
     }
     area += own;
-    if (old == blocks.end()) {
-      const std::string_view name = class_of(now, f);
-      beside += name == terrain::kBlockClass;
-      facts.pieces += name != terrain::kBlockClass;
+    if (is_new) {
+      beside += is_beside;
+      facts.pieces += !is_beside;
       continue;
     }
     facts.blocks++;
@@ -179,7 +200,9 @@ inline std::string check_placed(const Body &ground, const Corridor &c, const Bod
   if (area != 8 * hx * hy) {
     return "the faces on top don't have the area of the tile";
   }
-  if (beside != 2 || facts.pieces != c.strips() * (int(c.stations.size()) + 1)) {
+  if (beside != (gaps > 0 ? 1 : 2) || facts.pieces != c.strips() * (int(c.stations.size()) + 1 - gaps) ||
+      facts.walls != 2 * c.strips() * gaps)
+  {
     return "a wrong number of new faces";
   }
   int64_t around = 0;

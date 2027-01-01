@@ -11,7 +11,7 @@
 
 namespace ubertopo::dcc {
 
-/* No op has changed yet, and an array can't be empty. The first row replaces this one. */
+/* The ops that have changed so far need no step, and an array can't be empty. The first row replaces this one. */
 static constexpr std::span<const MigrationStep> kSteps;
 
 std::span<const MigrationStep> proc_migrations()

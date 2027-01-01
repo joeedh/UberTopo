@@ -6,6 +6,12 @@
 
 namespace ubertopo::test {
 
+/** The version of @p op in the table of ops. Only the ops that aren't at version 1 are named here. */
+inline const char *op_version(const std::string &op)
+{
+  return op == "corridor.fit" ? "2" : "1";
+}
+
 /** A graph text from its definitions: adds the first lines, an `op` line for each op that a node
  * names or @p more does, and the end. */
 inline std::string graph_text(const std::string &defs, std::set<std::string> ops = {})
@@ -20,7 +26,7 @@ inline std::string graph_text(const std::string &defs, std::set<std::string> ops
   }
   std::string text = "ubertopo-proc 1\n";
   for (const std::string &op : ops) {
-    text += "op " + op + " 1\n";
+    text += "op " + op + " " + op_version(op) + "\n";
   }
   return text + defs + "end\n";
 }

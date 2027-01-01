@@ -36,7 +36,30 @@ static int outer_border(const Corridor &corridor, int side, const string &lane)
   return -1;
 }
 
-/* Whether the lane's edge is where the mouth has it. */
+/* Whether the road isn't left out anywhere between two places along it, in steps, where a drive meets it. */
+static bool check_beside_gaps(OpCall &call, int input, const Corridor &corridor, double from, double to)
+{
+  for (const Gap &gap : corridor.gaps()) {
+    if (gap.from >= to || gap.to <= from) {
+      continue;
+    }
+    string message = op_says(call) + "the drive meets the road from ";
+    append_metres(message, corridor.distance(from));
+    append(message, " to ");
+    append_metres(message, corridor.distance(to));
+    append(message, " along its line, but the gap ");
+    append_excerpt(message, view(gap.key));
+    append(message, " leaves the road out from ");
+    append_metres(message, corridor.distance(gap.from));
+    append(message, " to ");
+    append_metres(message, corridor.distance(gap.to));
+    call.fail(std::move(message), input);
+    return false;
+  }
+  return true;
+}
+
+/* Whether the lane's edge is where the mouth has it, and isn't left out there. */
 static bool check_edge(OpCall &call, int input, const Corridor &corridor, const Mouth &mouth)
 {
   /* In metres. Both were calculated from the same line and widths, so more than a rounding error is a mistake. */
@@ -68,18 +91,20 @@ static bool check_edge(OpCall &call, int input, const Corridor &corridor, const 
       start = line.s(i);
     }
   }
-  double most = 0, most_up = 0;
+  double most = 0, most_up = 0, from = HUGE_VAL, to = -HUGE_VAL;
   for (const MouthPoint &p : mouth.edge) {
     double s = start, t = 0;
     if (!frame.locate(in_steps(p), s, t) || !(s >= offset.lo() && s <= offset.hi())) {
       return refuse("the mouth isn't beside the corridor");
     }
+    from = std::min(from, s);
+    to = std::max(to, s);
     const double up = height.eval(s) / terrain::kSteps - p.z;
     most = std::max(most, std::fabs(offset.eval(s) - t) / terrain::kSteps);
     most_up = std::fabs(up) > std::fabs(most_up) ? up : most_up;
   }
   if (most <= kMostOff && std::fabs(most_up) <= kMostOff) {
-    return true;
+    return check_beside_gaps(call, input, corridor, from, to);
   }
   string message = "the edge of the lane ";
   append_excerpt(message, mouth.lane);

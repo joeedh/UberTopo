@@ -16,7 +16,7 @@ public:
   {
     static const Station kNone;
     const Station &station = name.station ? *name.station : kNone;
-    return call_.make_id(name.what, int(station.after_bend), view(station.bend), station.number, name.key, name.number,
+    return call_.make_id(name.what, int(station.kind), view(station.key), station.number, name.key, name.number,
                          name.of);
   }
 

@@ -21,7 +21,8 @@ public:
   /** False, with a reason, if a curve can't be made. */
   bool build(string &why);
 
-  /** From the edge of the tile to the first station, and so on. */
+  /** From the edge of the tile to the first station, and so on. A gap is one of them, but there is nothing between its
+   * corners. */
   int pieces() const
   {
     return int(c_.stations.size()) + 1;
@@ -40,6 +41,13 @@ public:
   {
     return ends_[end][border];
   }
+  /** The corner of a border where a piece begins. */
+  uint32_t corner_at(int border, int piece) const
+  {
+    return corners_[border][piece][0];
+  }
+  /** What ids and messages call a border, such as `lane walk` or `foot left`. */
+  string border_name(int border) const;
   /** Goes round a piece of a strip counterclockwise. */
   void round_piece(int piece, int strip, Vector<Step> &out) const;
   /** Along a border, without the last corner. The lines are those of the surfaces beside it. */

@@ -6,7 +6,7 @@
 
 namespace ubertopo::road {
 
-/* A station that is closer than this to the one before or to the end is left out. */
+/* A station that is closer than this to the one before, to the end or to a gap is left out. */
 constexpr double kLeastPiece = 2 * terrain::kSteps;
 
 Vector<Station> make_stations(const Vector<shape::RoadLine::Bend> &bends, double first, double last, double step)
@@ -39,14 +39,35 @@ Vector<Station> make_stations(const Vector<shape::RoadLine::Bend> &bends, double
       section(bend.middle);
       from.at = bend.middle;
     }
-    from.after_bend = true;
-    from.bend = bend.key;
+    from.kind = Station::Kind::Bend;
+    from.key = bend.key;
     if (bend.middle > first) {
       add(from);
     }
   }
   section(last);
   return out;
+}
+
+void add_gap_stations(const Vector<Gap> &gaps, Vector<Station> &stations)
+{
+  Vector<Station> out;
+  int next = 0;
+  const auto keep_until = [&](double end) {
+    while (next < int(stations.size()) && stations[next].at <= end) {
+      out.append(std::move(stations[next++]));
+    }
+  };
+  for (const Gap &gap : gaps) {
+    keep_until(gap.from - kLeastPiece);
+    out.append(Station{Station::Kind::Gap, gap.key, 0, gap.from});
+    out.append(Station{Station::Kind::Gap, gap.key, 1, gap.to});
+    while (next < int(stations.size()) && stations[next].at < gap.to + kLeastPiece) {
+      next++;
+    }
+  }
+  keep_until(HUGE_VAL);
+  stations = std::move(out);
 }
 
 } // namespace ubertopo::road

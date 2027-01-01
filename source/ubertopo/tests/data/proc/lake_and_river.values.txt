@@ -1,5 +1,5 @@
 ubertopo-run 1
-graph 732803bd524d75c9e1a61ecfd99bbdd5
+graph eb091f2e404298fb0f58fb89e02ad9f9
 value d1/101.width 14
 value d1/101.spacing 20
 value d1/101.below 0.5
@@ -109,6 +109,7 @@ value d6/41.verge 1
 value d6/41.limit 40
 value d6/41.step 20
 value d6/41.material "grass"
+value d6/41.wall_material "concrete"
 value d6/42.check quick
 list d6/43.connectors connector 0 name kind at x z
 value d6/45.mirrored false

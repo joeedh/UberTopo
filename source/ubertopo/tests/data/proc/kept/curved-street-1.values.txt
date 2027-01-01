@@ -1,5 +1,5 @@
 ubertopo-run 1
-graph 5cba70368f53a2d6a7e1ef65651543d8
+graph db3fab3b36ed62cfaf0b996396882db2
 list d1/1.corners corner 4 key x y ring
   row "a" -7 -6 0
   row "b" 7 -6 0
@@ -194,6 +194,7 @@ value d4/13.verge 1
 value d4/13.limit 40
 value d4/13.step 50
 value d4/13.material "grass"
+value d4/13.wall_material "concrete"
 value d4/14.block 10
 value d4/14.material "grass"
 value d4/14.depth 20

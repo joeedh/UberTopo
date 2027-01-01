@@ -7,12 +7,14 @@
 
 namespace ubertopo::test {
 
-/** The id of each face by a name: `lane left at start 1`, `slope right at after b 0`, `ground left`. A face of the
- * ground, whose id terrain.body gave it, has the name `old` with its class and its box in x and y. */
+/** The id of each face by a name: `lane left at start 1`, `slope right at after b 0`, `ground left`. The walls at the
+ * ends of a gap are numbered from the right to the left: `wall 2 right at gap river 0`. A face of the ground, whose id
+ * terrain.body gave it, has the name `old` with its class and its box in x and y. */
 struct PlacedNames {
   std::map<std::string, PersistentId> faces;
   std::set<std::string> stations;
-  /** What the names begin with in the first and in the last section that the tile has: `start ` or `after b `. */
+  /** What the names begin with in the first and in the last section that the tile has: `start `, `after b ` or
+   * `gap river `. */
   std::string first_section = "start ", last_section = "start ";
 
   explicit PlacedNames(const PlacedBench &b)
@@ -34,9 +36,14 @@ struct PlacedNames {
     for (const BodyParts::Face &face : parts.faces) {
       now.insert(face.id);
     }
+    int walls = 0;
     for (int row = 0; row < made.size(); row++) {
       const int64_t number = made.find("number")->whole(row);
-      const std::string kind = number < 0 ? "ground" : text("class", row) == road::kSlopeClass ? "slope" : "lane";
+      const std::string made_class = text("class", row);
+      const std::string kind = number < 0                       ? "ground" :
+                               made_class == road::kWallClass   ? "wall " + std::to_string(walls++ % c.strips()) :
+                               made_class == road::kSlopeClass  ? "slope" :
+                                                                  "lane";
       const std::string at = number < 0 ? "" : " at " + begins[size_t(number)];
       const PersistentId id = (*made.ids())[row];
       UT_CHECK(faces.emplace(kind + " " + text("key", row) + at, id).second && now.count(id));
@@ -145,9 +152,13 @@ inline std::string check_change(const PlaceCase &c, const PlacedNames &before, c
       return name + " has another id";
     }
   }
-  for (const char *name : {"ground left", "ground right"}) {
+  std::vector<std::string> ground = {"ground left", "ground right"};
+  if (b.corridor().has_gaps()) {
+    ground = {"ground beside"};
+  }
+  for (const std::string &name : ground) {
     if (!after.faces.count(name)) {
-      return std::string(name) + " is gone";
+      return name + " is gone";
     }
   }
   std::vector<std::string> changed;

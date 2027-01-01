@@ -18,7 +18,7 @@ op column.vec3 1
 op connector.add 1
 op corridor.apron 1
 op corridor.clearance 1
-op corridor.fit 1
+op corridor.fit 2
 op corridor.keep_clear 1
 op corridor.place 1
 op curve.alignment 1
@@ -1602,6 +1602,8 @@ def d13 root
     limit = value
     step = value
     material = value
+    gaps = none
+    wall_material = value
   node 42 corridor.place
     ground = 17 body
     corridor = 46 corridor

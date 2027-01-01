@@ -37,6 +37,8 @@ struct ApronCase {
   std::optional<CurveOf> other_line;
   std::optional<LanesOf> other_lanes;
   double other_height = 0;
+  /** Of corridor.fit, if it gets any. */
+  std::optional<GapsOf> gaps;
 };
 
 inline Value enum_of(const char *type, int item)
@@ -117,7 +119,9 @@ struct ApronBench : RoadBench {
     }
     const std::string fit_road = c.other_height == 0 ? road : follow(c.road_above + c.other_height);
     const std::string fit_lanes = c.other_lanes ? add_lanes(d, *c.other_lanes) : lanes;
-    const std::string corridor = add_fit(d, ground, fit_road, fit_lanes, FitOptions());
+    FitOptions fit;
+    fit.gaps = c.gaps;
+    const std::string corridor = add_fit(d, ground, fit_road, fit_lanes, fit);
     GroundOptions tile;
     tile.block = 5;
     const std::string body = add_ground(d, ground, tile);

@@ -7,6 +7,10 @@
 #include "terrain_ground.h"
 
 #include "ubertopo/gen/road/fit_corridor.h"
+#include "ubertopo/proc/nodes/columns/text_ops.h"
+#include "ubertopo/proc/nodes/place/points.h"
+
+#include <optional>
 
 namespace ubertopo::test {
 
@@ -69,10 +73,43 @@ inline std::string add_lanes(DefMaker &d, const LanesOf &lanes)
   return last;
 }
 
-/** The numbers of corridor.fit. */
+/** A stretch that corridor.fit leaves out, by distances along the curve. */
+struct GapOf {
+  std::string key;
+  double from, to;
+};
+using GapsOf = std::vector<GapOf>;
+
+/** The numbers of corridor.fit, and its gaps. Without a value nothing is linked to its input `gaps`. */
 struct FitOptions {
   double cut = 1.5, fill = 2, verge = 1, limit = 40, step = 50;
+  std::optional<GapsOf> gaps = {};
+  std::string wall_material = "concrete";
 };
+
+/** Nodes that make a table with the columns `key`, `from` and `to`. */
+inline std::string add_gaps(DefMaker &d, const GapsOf &gaps)
+{
+  const OpTable &table = line_table();
+  const TypeId point = table.find_type(kPlacePointType), pair = table.find_type(kTextNumberType);
+  ListBuilder points(table.type(point)->list);
+  for (const GapOf &gap : gaps) {
+    const Value v[4] = {text_value(gap.key.c_str()), number(0), number(0), number(0)};
+    points.append(v);
+  }
+  const std::string rows = d.add("place.points", {{"points", list_value(point, points.finish())}});
+  const std::string keys = get_column(d, rows, "key");
+  const auto column = [&](double GapOf::*member) {
+    ListBuilder b(table.type(pair)->list);
+    for (const GapOf &gap : gaps) {
+      const Value v[2] = {text_value(gap.key.c_str()), number(gap.*member)};
+      b.append(v);
+    }
+    return d.add("column.by_text", {{"keys", keys}, {"numbers", list_value(pair, b.finish())}});
+  };
+  const std::string with_from = set_column(d, rows, "from", column(&GapOf::from));
+  return set_column(d, with_from, "to", column(&GapOf::to));
+}
 
 /** What a road is made from. */
 struct RoadCase {
@@ -88,18 +125,26 @@ struct RoadCase {
   FitOptions fit;
 };
 
-/** Of corridor.fit. */
+/** Of corridor.fit. @p gaps is a table that the graph has already. Without one the nodes for `o.gaps` are added. */
 inline std::string add_fit(DefMaker &d, const std::string &terrain, const std::string &curve, const std::string &lanes,
-                           const FitOptions &o)
+                           const FitOptions &o, std::string gaps = "")
 {
-  return d.add("corridor.fit", {{"terrain", terrain},
-                                {"curve", curve},
-                                {"lanes", lanes},
-                                {"cut", number(o.cut)},
-                                {"fill", number(o.fill)},
-                                {"verge", number(o.verge)},
-                                {"limit", number(o.limit)},
-                                {"step", number(o.step)}});
+  if (gaps.empty() && o.gaps) {
+    gaps = add_gaps(d, *o.gaps);
+  }
+  std::map<std::string, From> given = {{"terrain", terrain},
+                                       {"curve", curve},
+                                       {"lanes", lanes},
+                                       {"cut", number(o.cut)},
+                                       {"fill", number(o.fill)},
+                                       {"verge", number(o.verge)},
+                                       {"limit", number(o.limit)},
+                                       {"step", number(o.step)}};
+  if (!gaps.empty()) {
+    given.emplace("gaps", gaps);
+    given.emplace("wall_material", text_value(o.wall_material.c_str()));
+  }
+  return d.add("corridor.fit", given);
 }
 
 /** The first output of each node that later ones need. */
@@ -149,11 +194,12 @@ struct CorridorBench : RoadBench {
   }
 };
 
-/** `start 1`, `b 0`: the name of a station. */
+/** The name of a station: `start 1`, `after b 0`, or `gap river 0` where the gap with the key river begins. */
 inline std::string station_name(const road::Station &station)
 {
-  return (station.after_bend ? std::string("after ") + station.bend.c_str() : std::string("start")) + " " +
-         std::to_string(station.number);
+  using Kind = road::Station::Kind;
+  const char *kind = station.kind == Kind::Start ? "start" : station.kind == Kind::Bend ? "after " : "gap ";
+  return kind + std::string(station.key.c_str()) + " " + std::to_string(station.number);
 }
 
 /* ---- Against the samples ---- */
@@ -181,10 +227,10 @@ struct CorridorFacts {
   int cut_points = 0, corners = 0;
 };
 
-/** Compares a corridor with a plain search in the surface through the samples, which is calculated in a second way. Every
- * place of a foot has to be within its tolerance of the ground, and at least where the rule puts it: the first place,
- * from the road's edge outwards, whose distance w from that edge has w^2 >= verge^2 + (run * height)^2. Returns what
- * is wrong, or nothing. */
+/** Compares a corridor with a plain search in the surface through the samples, which is calculated in a second way.
+ * Every place of a foot has to be within its tolerance of the ground, and at least where the rule puts it: the first
+ * place, from the road's edge outwards, whose distance w from that edge has w^2 >= verge^2 + (run * height)^2. In a gap
+ * there is no foot on the ground, and its tolerance is 0. Returns what is wrong, or nothing. */
 inline std::string check_corridor(const Corridor &c, const RoadCase &road, double gap, CorridorFacts &facts)
 {
   const RoadPlaces places(c);
@@ -207,6 +253,12 @@ inline std::string check_corridor(const Corridor &c, const RoadCase &road, doubl
       int piece = 0;
       while (piece < int(c.stations.size()) && c.stations[piece].at < s) {
         piece++;
+      }
+      if (c.is_open(piece)) {
+        if (c.foot_tolerances[side][piece] != 0) {
+          return "a foot in a gap has a tolerance";
+        }
+        continue;
       }
       const double t = edge.offset.eval(s), height = edge.height.eval(s) * kStepSize;
       const double width = (foot.offset.eval(s) - t) * sign * kStepSize;

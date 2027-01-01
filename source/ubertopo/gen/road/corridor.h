@@ -12,6 +12,7 @@
 #include "ubertopo/curves/cesaro.h"
 #include "ubertopo/gen/road/road_build.h"
 #include "ubertopo/gen/road/lanes.h"
+#include "ubertopo/gen/terrain/terrain.h"
 
 namespace ubertopo::road {
 
@@ -34,16 +35,51 @@ struct StripLane {
 
 /** A place where all strips are cut, straight across the road. */
 struct Station {
-  /** The name: the key of the last bend whose middle is before it, and a number. A station before the first middle has
-   * `after_bend` false and no key, so a bend may have any key. The middle of a bend has the number 0.
+  /** What its key belongs to. The numbers are part of saved corridors and of ids. */
+  enum class Kind : uint8_t {
+    /** It is before the middle of the first bend, and has no key. */
+    Start = 0,
+    /** The key is that of the last bend whose middle is before it. The middle itself has the number 0. */
+    Bend = 1,
+    /** It is an end of the gap with this key: number 0 where the gap begins, and 1 where the road goes on. */
+    Gap = 2,
+  };
+  /** The name is the kind, the key and the number, so a bend may have any key.
    *
    * The first piece of the road begins at the edge of the tile and not at a station. Its name is that of a station with
-   * `after_bend` false and the number 0, which never exists. */
-  bool after_bend = false;
-  string bend;
+   * the kind Start and the number 0, which never exists. */
+  Kind kind = Kind::Start;
+  string key;
   int number = 0;
   double at = 0;
+
+  bool begins_gap() const
+  {
+    return kind == Kind::Gap && number == 0;
+  }
 };
+
+/** A stretch of the road that is left out, such as for a bridge. Its ends are stations. */
+struct Gap {
+  string key;
+  /** Along the line, in steps. */
+  double from = 0, to = 0;
+
+  /** Whether the stretch from @p a to @p b is in it. */
+  bool holds(double a, double b) const
+  {
+    return a >= from && b <= to;
+  }
+};
+/** The least length of a gap, and the least length of the road beside it: up to the next gap, or to where the edge of
+ * the tile first cuts the road. In metres. */
+inline constexpr double kLeastGapLength = 0.5, kLeastRoadBesideGap = 1;
+/** Whether a length in steps is at least that many metres. Metres as an input can't always be exact, so a little less
+ * is enough. */
+inline bool is_long_enough(double steps, double metres)
+{
+  return steps >= metres * terrain::kSteps - 0x1p-10;
+}
 
 /** A corner of the road on the edge of the tile. */
 struct CutPoint {
@@ -76,15 +112,18 @@ public:
   /** Of the strips between the slopes, from the right to the left. */
   Vector<StripLane> lanes;
   string slope_material;
-  /** In their order along the road. */
+  /** In their order along the road. The two of a gap follow each other. */
   Vector<Station> stations;
+  /** Of the walls at the ends of the gaps. Empty if there are no gaps. */
+  string wall_material;
   /** By RoadSide. Of the foot between two stations: how far it is from the ground at most. The first piece begins where
-   * the foot enters the tile, and the last one ends where it leaves. */
+   * the foot enters the tile, and the last one ends where it leaves. In a gap there is no foot on the ground, and the
+   * number is 0. The borders of the slopes go on there: their width changes smoothly from one end to the other. */
   Vector<double> foot_tolerances[kSides];
   /** By strip, where the road enters the tile (0) and where it leaves (1). */
   Vector<Cut> cuts[2];
-  /** In metres, between the outer edge of the road and the foot at the same place along the road. 0 if there is
-   * none. */
+  /** In metres, between the outer edge of the road and the foot at the same place along the road, but not in gaps. 0 if
+   * there is none. */
   double deepest_cut = 0, highest_fill = 0;
   /** The hash of the terrain. */
   proc::Hash128 terrain;
@@ -106,6 +145,14 @@ public:
   {
     return side == kLeft ? int(borders.size()) - 2 : 1;
   }
+  /** Whether a piece is a gap. Piece 0 begins at the edge of the tile, and piece i at the station i - 1. */
+  bool is_open(int piece) const
+  {
+    return piece > 0 && stations[piece - 1].begins_gap();
+  }
+  bool has_gaps() const;
+  /** In their order along the road. */
+  Vector<Gap> gaps() const;
   /** The distance along the curve from its first point, in metres. */
   double distance(double s) const
   {

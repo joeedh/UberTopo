@@ -1,20 +1,14 @@
 #include "ubertopo/gen/road/place/place_corridor.h"
 
-#include "ubertopo/curves/drape.h"
-#include "ubertopo/gen/road/place/road_net.h"
+#include "ubertopo/gen/road/place/placing.h"
 
-#include "litestl/util/map.h"
-
-#include <algorithm>
 #include <cmath>
 
 namespace ubertopo::road {
 
 using curves::attr::PoolRef;
-using litestl::util::Map;
 using proc::append;
 using proc::append_float;
-using proc::view;
 using shape::BodyParts;
 
 constexpr const char *kNumberColumn = "number";
@@ -29,11 +23,15 @@ static void append_height(string &out, double steps)
  * road has to stay above the bottom. */
 static bool check_depth(const Corridor &c, double bottom, string &why)
 {
+  const Vector<Gap> gaps = c.gaps();
   double lowest = INFINITY, at = 0;
   for (const Border &border : c.borders) {
     const int count = std::max(int(std::ceil((border.leave - border.enter) / terrain::kSteps)), 1);
     for (int i = 0; i <= count; i++) {
       const double s = border.enter + (border.leave - border.enter) * (double(i) / count);
+      if (std::any_of(gaps.begin(), gaps.end(), [&](const Gap &gap) { return gap.holds(s, s); })) {
+        continue;
+      }
       const double height = border.height.eval(s);
       at = height < lowest ? s : at;
       lowest = std::min(lowest, height);
@@ -53,102 +51,6 @@ static bool check_depth(const Corridor &c, double bottom, string &why)
 }
 
 /* ---- The new body ---- */
-
-/* Names, before they are sorted. */
-class Names {
-public:
-  uint32_t number(std::string_view name)
-  {
-    for (int i = 0; i < int(names_.size()); i++) {
-      if (view(names_[i]) == name) {
-        return uint32_t(i);
-      }
-    }
-    names_.append(proc::make_string(name));
-    return uint32_t(names_.size()) - 1;
-  }
-  /* Gives the sorted list, and the place in it by number. */
-  Vector<uint32_t> sort(Vector<string, 1> &out) const
-  {
-    Vector<uint32_t> order, place;
-    for (uint32_t i = 0; i < names_.size(); i++) {
-      order.append(i);
-      place.append(0);
-    }
-    std::sort(order.begin(), order.end(),
-              [&](uint32_t a, uint32_t b) { return view(names_[int(a)]) < view(names_[int(b)]); });
-    for (int i = 0; i < int(order.size()); i++) {
-      place[int(order[i])] = uint32_t(i);
-      out.append(names_[int(order[i])]);
-    }
-    return place;
-  }
-
-private:
-  Vector<string> names_;
-};
-
-class Placing {
-public:
-  Placing(Ground &ground, const Corridor &corridor, PlaceIds &ids, PlacedRoad &out)
-      : ground_(ground), edge_(ground.edge()), c_(corridor), ids_(ids), out_(out), parts_(out.parts),
-        net_(corridor, ids, out.parts)
-  {
-  }
-  bool run(string &why);
-
-private:
-  static uint64_t key(uint32_t a, uint32_t b)
-  {
-    return uint64_t(a) << 32 | b;
-  }
-  static uint64_t either_key(uint32_t a, uint32_t b)
-  {
-    return key(std::min(a, b), std::max(a, b));
-  }
-  uint32_t keep_vertex(uint32_t old);
-  void keep_edge(uint32_t from, uint32_t to);
-  /* Its corners begin at `first_corner`, and all that were added since are its own. */
-  void add_face(BodyParts::Face face, std::string_view face_class, std::string_view material, int first_corner,
-                int old);
-  void add_corner(uint32_t vertex, PoolRef line = PoolRef())
-  {
-    parts_.corners.append(vertex);
-    parts_.lines.append(line);
-  }
-  void add_made(PlacedFace made, PoolRef surface, int first_corner);
-  void keep_face(uint32_t old, int first_corner);
-  void add_blocks(const OpenGround &open);
-  void add_pieces();
-  bool walk(const OpenGround &open, uint32_t from, uint32_t to, Vector<uint32_t> &out) const;
-  bool lay_edge(uint32_t from, uint32_t to, string &why);
-  bool close_side(const OpenGround &open, int side, string &why);
-  bool add_sides(string &why);
-  bool check_area(string &why) const;
-  bool add_columns(string &why);
-
-  Place place(uint32_t vertex) const
-  {
-    const auto &p = parts_.vertices[int(vertex)].at;
-    return {double(p[0].raw), double(p[1].raw)};
-  }
-
-  Ground &ground_;
-  const TileEdge edge_;
-  const Corridor &c_;
-  PlaceIds &ids_;
-  PlacedRoad &out_;
-  BodyParts &parts_;
-  RoadNet net_;
-  Names classes_, materials_;
-  /* by vertex and by edge of the ground */
-  Vector<uint32_t> new_vertex_;
-  Map<uint64_t, uint32_t> old_edges_;
-  Vector<uint8_t> has_edge_;
-  /* by face: which one of the ground it was, or -1 */
-  Vector<int> old_face_;
-  static constexpr uint32_t kNew = UINT32_MAX;
-};
 
 uint32_t Placing::keep_vertex(uint32_t old)
 {
@@ -174,32 +76,41 @@ void Placing::keep_edge(uint32_t from, uint32_t to)
   parts_.edges.append(edge);
 }
 
-void Placing::add_face(BodyParts::Face face, std::string_view face_class, std::string_view material, int first_corner,
-                       int old)
+void Placing::close_loop()
 {
+  parts_.loop_sizes.append(uint32_t(parts_.corners.size()) - loop_start_);
+  loop_start_ = uint32_t(parts_.corners.size());
+  loops_++;
+}
+
+void Placing::add_face(BodyParts::Face face, std::string_view face_class, std::string_view material, int old)
+{
+  if (loop_start_ < parts_.corners.size()) {
+    close_loop();
+  }
   face.name = classes_.number(face_class);
   face.material = materials_.number(material);
-  face.loops = 1;
-  parts_.loop_sizes.append(uint32_t(parts_.corners.size()) - uint32_t(first_corner));
+  face.loops = loops_;
+  loops_ = 0;
   parts_.faces.append(face);
   old_face_.append(old);
 }
 
-void Placing::keep_face(uint32_t old, int first_corner)
+void Placing::keep_face(uint32_t old)
 {
   const BodyParts &from = ground_.parts;
   const BodyParts::Face &face = from.faces[int(old)];
-  add_face(face, view(from.classes[int(face.name)]), view(from.materials[int(face.material)]), first_corner, int(old));
+  add_face(face, view(from.classes[int(face.name)]), view(from.materials[int(face.material)]), int(old));
 }
 
-void Placing::add_made(PlacedFace made, PoolRef surface, int first_corner)
+void Placing::add_made(PlacedFace made, PoolRef surface)
 {
   BodyParts::Face face;
   face.id = made.id;
   face.side[1] = ground_.faces.space;
   face.draw_key = made.draw_key;
   face.surface = surface;
-  add_face(face, view(made.face_class), view(made.material), first_corner, -1);
+  add_face(face, view(made.face_class), view(made.material), -1);
   out_.faces.append(std::move(made));
 }
 
@@ -210,156 +121,54 @@ void Placing::add_blocks(const OpenGround &open)
       continue;
     }
     const uint32_t face = ground_.faces.blocks[b], first = ground_.first[int(face)];
-    const int first_corner = int(parts_.corners.size());
     for (uint32_t i = 0; i < 4; i++) {
       const uint32_t from = ground_.parts.corners[int(first + i)], to = ground_.parts.corners[int(first + (i + 1) % 4)];
       keep_edge(from, to);
       add_corner(keep_vertex(from));
     }
-    keep_face(face, first_corner);
+    keep_face(face);
   }
 }
 
 /* ---- The road ---- */
 
+PlacedFace Placing::face_of(int strip, const char *slope, const char *lane, const Station &station)
+{
+  const bool is_slope = c_.is_slope(strip);
+  const char *what = is_slope ? slope : lane;
+  PlacedFace out;
+  out.key = is_slope ? string(kSideNames[strip == 0 ? kRight : kLeft]) : c_.lanes[strip - 1].key;
+  out.id = ids_.make({what, &station, view(out.key)});
+  out.draw_key = ident::derive(ident::tag::ProcDraw, what, int(station.kind), view(station.key), station.number,
+                               view(out.key));
+  return out;
+}
+
 void Placing::add_pieces()
 {
-  const auto draw_key = [&](const char *what, const Station &station, std::string_view key) {
-    return ident::derive(ident::tag::ProcDraw, what, int(station.after_bend), view(station.bend), station.number, key);
-  };
   Vector<Step> steps;
   for (int piece = 0; piece < net_.pieces(); piece++) {
+    if (c_.is_open(piece)) {
+      continue;
+    }
     const Station &station = net_.begin_of(piece);
     for (int strip = 0; strip < c_.strips(); strip++) {
-      PlacedFace made;
+      PlacedFace made = face_of(strip, "slope", "lane", station);
       const bool slope = c_.is_slope(strip);
       made.kind = slope ? PlacedFace::Kind::Slope : PlacedFace::Kind::Lane;
-      made.key = slope ? string(kSideNames[strip == 0 ? kRight : kLeft]) : c_.lanes[strip - 1].key;
       made.face_class = slope ? string(kSlopeClass) : c_.lanes[strip - 1].lane_class;
       made.material = slope ? c_.slope_material : c_.lanes[strip - 1].material;
       made.number = piece;
       const double begin = std::min(c_.borders[strip].enter, c_.borders[strip + 1].enter);
       made.distance = c_.distance(piece == 0 ? begin : station.at);
-      const char *what = slope ? "slope" : "lane";
-      made.id = ids_.make({what, &station, view(made.key)});
-      made.draw_key = draw_key(what, station, view(made.key));
       steps.clear();
       net_.round_piece(piece, strip, steps);
-      const int first_corner = int(parts_.corners.size());
       for (const Step &step : steps) {
         add_corner(step.vertex, step.line);
       }
-      add_made(std::move(made), net_.curves().surface(c_, strip), first_corner);
+      add_made(std::move(made), net_.curves().surface(c_, strip));
     }
   }
-}
-
-/* ---- The ground beside it ---- */
-
-/* The corners of the hole strictly between two places on the edge of the tile, counterclockwise from the one to the
- * other. False if there is no way. */
-bool Placing::walk(const OpenGround &open, uint32_t from, uint32_t to, Vector<uint32_t> &out) const
-{
-  const Place a = place(from), b = place(to);
-  const double all = edge_.length();
-  const auto behind = [&](double at, double start) { return at < start ? at - start + all : at - start; };
-  const int count = int(open.ring.size());
-  /* how far a place is behind the start of an edge of the hole, or -1 if it isn't on it */
-  const auto on_edge = [&](int i, Place p) {
-    if (!open.ring[i].at_edge) {
-      return -1.0;
-    }
-    const double start = edge_.along(ground_.place(open.ring[i].vertex));
-    const double end = edge_.along(ground_.place(open.ring[(i + 1) % count].vertex));
-    const double at = behind(edge_.along(p), start);
-    return at < behind(end, start) ? at : -1.0;
-  };
-  int i = 0;
-  while (i < count && on_edge(i, a) < 0) {
-    i++;
-  }
-  if (i == count) {
-    return false;
-  }
-  if (on_edge(i, b) >= on_edge(i, a)) {
-    return true;
-  }
-  for (int steps = 0; steps < count; steps++) {
-    i = (i + 1) % count;
-    const Place p = ground_.place(open.ring[i].vertex);
-    if (!(p.x == a.x && p.y == a.y) && !(p.x == b.x && p.y == b.y)) {
-      out.append(open.ring[i].vertex);
-    }
-    if (on_edge(i, b) >= 0) {
-      return true;
-    }
-  }
-  return false;
-}
-
-/* An edge between two of the new vertices that lies on the ground. */
-bool Placing::lay_edge(uint32_t from, uint32_t to, string &why)
-{
-  const Place a = place(from), b = place(to);
-  curves::Drape3 curve;
-  if (const char *error = curves::Drape3::make(parts_.geometry, ground_.faces.surface, a.x, a.y, b.x, b.y, curve)) {
-    why = error;
-    return false;
-  }
-  BodyParts::Edge edge;
-  edge.from = from;
-  edge.to = to;
-  edge.curve = curves::store_interner(parts_.geometry)(curves::drape3_kind(), curve);
-  edge.t1 = 1;
-  parts_.edges.append(edge);
-  return true;
-}
-
-bool Placing::close_side(const OpenGround &open, int side, string &why)
-{
-  const int foot = c_.foot(side);
-  /* On the right the ground's outline begins where the road enters, and goes back along the foot. */
-  const uint32_t from = net_.end_of(foot, side == kRight ? 0 : 1), to = net_.end_of(foot, side == kRight ? 1 : 0);
-  Vector<uint32_t> between;
-  if (!walk(open, from, to, between)) {
-    why = "the road doesn't meet the edge of the tile where the ground ends";
-    return false;
-  }
-  const int first_corner = int(parts_.corners.size());
-  uint32_t last = from;
-  add_corner(from);
-  for (int i = 0; i <= int(between.size()); i++) {
-    const bool end = i == int(between.size());
-    const uint32_t next = end ? to : keep_vertex(between[i]);
-    if (!end && i > 0 && old_edges_.lookup_ptr(either_key(between[i - 1], between[i]))) {
-      keep_edge(between[i - 1], between[i]);
-    }
-    else if (!lay_edge(last, next, why)) {
-      return false;
-    }
-    if (!end) {
-      add_corner(next);
-    }
-    last = next;
-  }
-  Vector<Step> steps;
-  for (int i = 0; i < net_.pieces(); i++) {
-    net_.along(foot, side == kRight ? net_.pieces() - 1 - i : i, side == kLeft, steps);
-  }
-  for (const Step &step : steps) {
-    add_corner(step.vertex);
-  }
-  PlacedFace made;
-  made.kind = PlacedFace::Kind::Ground;
-  made.key = kSideNames[side];
-  made.id = ids_.make({"ground", nullptr, kSideNames[side]});
-  made.draw_key = ident::derive(ident::tag::ProcDraw, "beside", kSideNames[side]);
-  made.face_class = terrain::kBlockClass;
-  const BodyParts::Face &block = ground_.parts.faces[int(ground_.faces.blocks[0])];
-  made.material = ground_.parts.materials[int(block.material)];
-  made.distance = c_.distance(c_.borders[foot].enter);
-  add_made(std::move(made), ground_.faces.surface, first_corner);
-  return true;
 }
 
 /* ---- Below ---- */
@@ -424,21 +233,19 @@ bool Placing::add_sides(string &why)
     }
     Vector<uint32_t> loop;
     terrain::append_side(side, low, upper, loop);
-    const int first_corner = int(parts_.corners.size());
     for (const uint32_t vertex : loop) {
       add_corner(vertex);
     }
-    keep_face(ground_.faces.sides[side], first_corner);
+    keep_face(ground_.faces.sides[side]);
   }
   if (!good || count != 0) {
     return false;
   }
   const uint32_t bottom = ground_.faces.bottom;
-  const int first_corner = int(parts_.corners.size());
   for (uint32_t c = ground_.first[int(bottom)]; c < ground_.first[int(bottom) + 1]; c++) {
     add_corner(keep_vertex(ground_.parts.corners[int(c)]));
   }
-  keep_face(bottom, first_corner);
+  keep_face(bottom);
   why = string();
   return true;
 }
@@ -536,7 +343,9 @@ bool Placing::run(string &why)
   add_blocks(open);
   out_.first_face = int(parts_.faces.size());
   add_pieces();
-  if (!close_side(open, kRight, why) || !close_side(open, kLeft, why) || !check_area(why) || !add_sides(why)) {
+  const bool closed = c_.has_gaps() ? add_walls(why) && close_around_gaps(open, why) :
+                                      close_side(open, kRight, why) && close_side(open, kLeft, why);
+  if (!closed || !check_area(why) || !add_sides(why)) {
     return false;
   }
   const Vector<uint32_t> classes = classes_.sort(parts_.classes), materials = materials_.sort(parts_.materials);
@@ -555,7 +364,9 @@ int64_t count_ids(const Corridor &c)
       cuts += int64_t(cut.points.size());
     }
   }
-  return cuts + (int64_t(c.stations.size()) + 2) * 2 * (int64_t(c.borders.size()) + 1);
+  /* for the walls at both ends of a gap: their lower corners and their faces */
+  const int64_t walls = 4 * int64_t(c.gaps().size()) * int64_t(c.borders.size());
+  return cuts + walls + (int64_t(c.stations.size()) + 2) * 2 * (int64_t(c.borders.size()) + 1);
 }
 
 bool place_corridor(Ground ground, const Corridor &corridor, PlaceIds &ids, PlacedRoad &out, string &why)

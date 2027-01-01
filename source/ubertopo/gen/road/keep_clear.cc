@@ -22,7 +22,8 @@ using terrain::Rectangle;
 /* From each corner to the next, and from the last one to the first. The road is on the left.
  *
  * This is what corridor.place cuts out of the ground: the right foot from where it enters the tile to where it leaves,
- * along the edge of the tile to the left foot, and back. */
+ * along the edge of the tile to the left foot, and back. The gaps of the road are in it too, so nothing stands below a
+ * bridge. */
 static bool find_footprint(const Corridor &corridor, Vector<FootPoint> &out, string &why)
 {
   const Border &right = corridor.borders[corridor.foot(kRight)], &left = corridor.borders[corridor.foot(kLeft)];

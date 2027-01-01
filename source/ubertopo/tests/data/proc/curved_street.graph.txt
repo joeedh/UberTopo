@@ -14,7 +14,7 @@ op column.math 1
 op column.split_frame 1
 op column.vec3 1
 op column_name.add 1
-op corridor.fit 1
+op corridor.fit 2
 op corridor.place 1
 op curve.alignment 1
 op curve.stations 1
@@ -521,6 +521,8 @@ def d4 root
     limit = value
     step = value
     material = value
+    gaps = none
+    wall_material = value
   node 14 terrain.body
     terrain = 1 terrain
     block = value
