@@ -24,7 +24,8 @@
   1. It lifts the line with the function of `curve.raise`, and finds the slopes with that of `corridor.fit`.
   2. It looks for water from foot to foot, every 25 cm along the road and at both ends of each stretch. Water makes a stretch longer.
   3. If there is no more water, it looks at the ground. Each abutment has to be 30 cm high, and so does the space under the lanes between them. If they aren't, the height grows.
-- **It ends** when a round changes nothing. Stretches only get longer and heights only grow.
+  4. If the ground is right too, it looks for higher water inside the stretches, from foot to foot with the last slopes. If there is some, `level` and `height` grow ([why](#the-level-was-too-low)).
+- **It ends** when a round changes nothing. Stretches only get longer, and levels and heights only grow.
 - **At the edge of the tile** a stretch ends 1.25 m before the place where the edge cuts the road or its slopes. If there is water closer than that, the op refuses and names the water and the place.
 
 ## What differs from the plan
@@ -86,6 +87,36 @@ Both were in `water.crossings`, and are repaired.
 - **Heights ran away,** by up to 20 m. The op asked a slope to be above the ground right beside its foot, where it lies on the ground. About 10% of the roads got too steep.
 - **A slope stood in the water at the end of a gap.** The op only looked at its samples, and an end is between two of them. It happened once in the first 1,050 roads, with a margin of 0.5 m. All numbers above are from after the repair, but for those of `corridor.fit`.
 
+## The level was too low
+
+The pressure test of the culvert (`pressure-test-culvert.md`, on the branch `procedural/bridges-culvert`) found this fault after stage 2 was done. It is repaired on the branch of stage 2.
+
+- **The fault:** a place inside a stretch that was already found wasn't looked at again. When the road went up, its slopes got wider and reached water farther up the river, which is higher. `level` stayed that of the narrow slopes.
+- **The repair:** when nothing else changes any more, the op looks at all places inside the stretches again, with the last slopes. If the water there is more than 1 mm higher, `level` and `height` grow, and the rounds go on.
+- **The case that showed it:** a river with a bed 4 m wide, square under a road 8 m above the ground. The ground falls along the river. `level` was too low by:
+
+  | The ground falls by | 1% | 2% | 4% | After the repair |
+  |---|---|---|---|---|
+  | Margin 0.5 m | 0.16 m | 0.31 m | 0.59 m | Not too low |
+  | Margin 3 m | 0.14 m | 0.28 m | 0.52 m | Not too low |
+
+**1,400 random roads,** 100 each of the 13 kinds above and of one on ground that falls by 1 to 6% along the river. A quarter had a margin of 0.5 m, a quarter that margin and a road up to 9 m higher, a quarter no margin, and the rest were as above. Every body had the full check. The changes below are from two runs of the same roads.
+
+| | Before | After |
+|---|---|---|
+| Roads made | 1,358 | 1,357 |
+| Gaps with a `level` more than 1 mm too low | 430 of 1,600 | 0 of 1,599 |
+| Most that `level` was too low | 0.42 m | 0.9 mm |
+| Time of the op, 60 roads: mean | 32 ms | 38 ms |
+| Time of the op, 60 roads: longest | 42 ms | 54 ms |
+
+- **The other properties hold:** no dam in the water, the room above the water is kept, every body that was made is valid, and the road is at most 7 cm higher than ground and water need.
+- **381 roads changed.** `level` rose in 446 gaps: half of them by less than 5 mm, 166 by more than 1 cm, 21 by more than 10 cm, and at most by 0.43 m. `height` rose with it, but for 7 gaps where the ground asks for more.
+- **Three gaps got longer,** by 0.75 m at most. None got shorter, and no key or number of rows changed.
+- **One road isn't made any more.** Its ramp was just below the limit of 25%, and is now at 25.1%. `curve.raise` refuses it and suggests a longer ramp.
+- **Not made, 43:** 8 because the road or the river itself was refused before the new ops, 16 because the water is too close to the edge of the tile, 13 because the ground is too steep to follow, 3 because a slope doesn't meet the ground, 2 because of the ramp, and 1 by `corridor.place`, as a slope overlaps itself. That last one was refused before the repair too.
+- **Not run:** the permanent tests. The expected level of the river in `test_crossings()` was worked out again: 7.998 m in place of 7.994 m. The others are over lakes, which have one level everywhere, so they stay.
+
 ## Tests
 
 They are in programs that existed. Their roads over water are in `tests/support/roads_over_water.h`.
@@ -93,7 +124,7 @@ They are in programs that existed. Their roads over water are in `tests/support/
 | Program | What it has |
 |---|---|
 | `test_shape_lines` | `curve.raise`: heights, ramps, overlaps, lines that stay, refusals |
-| `test_road_place` | The whole chain with `water.crossings`: heights, keys, two waters, slopes, no margin, no water, the edge of the tile, refusals |
+| `test_road_place` | The whole chain with `water.crossings`: heights, keys, two waters, slopes, a river that falls, no margin, no water, the edge of the tile, refusals |
 | `test_dcc_proc_shapes` | The number of inputs of `curve.raise` |
 
 The lines in `all_ops.txt` were written by hand. A throwaway program compared them with the table of ops.
@@ -110,9 +141,10 @@ The lines in `all_ops.txt` were written by hand. A throwaway program compared th
 
 - **Nothing checks that the slope numbers of `water.crossings` and `corridor.fit` are the same.** If they differ, a slope can stand in the water.
 - **Rivers are named in the order in which they were added.** Another river that is added before the others and crossed by the road changes the names of the later ones.
+- **Water can be closer to the end of a gap than `margin`.** When slopes get wider, they can reach water in the dry part of a stretch, and the stretch doesn't get longer for that. The end itself stays dry. This was so before the repair of `level` too. In the 1,400 roads it was so by more than 30 cm in 187 of 1,590 gaps, and at most by 6.5 m. Gaps beside the edge of the tile aren't counted.
 
 ## What later stages can use
 
 - **Deck:** `height` is that of the road's line, so `room` has to be the thickness of the deck plus the free space below it. The lowest lane has at least `room` above the water.
 - **Piers:** `level` is the highest water in the gap.
-- **Culverts:** a culvert's gap is only as wide as the tunnel, and its slopes go over the water. So `water.crossings` gives a gap that is too long for it. The middle is in `frame`.
+- **Culverts:** `water.crossings` with a margin of 0.5 m gives the right gap. It is the narrowest one that keeps the dam dry. Only the default margin of 3 m is too long. An earlier version of this page said that the gap is too long for a culvert, which was wrong. The middle is in `frame`.
