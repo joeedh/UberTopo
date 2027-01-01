@@ -1,4 +1,4 @@
-/* gen/road/bridge: the op corridor.culvert (docs/design/procedural-bridges.md), without coredcc. */
+/* gen/road/bridge: the op corridor.culvert (docs/design/procedural-culverts.md), without coredcc. */
 
 #include "support/gap_roads.h"
 #include "support/placed_road.h"

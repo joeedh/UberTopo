@@ -1,7 +1,7 @@
 #pragma once
 
-/* The ops for beam bridges and culverts in the gaps of a road (docs/design/procedural-bridges.md; plan
- * 2026-12-31-bridges, stages 3 and 4). */
+/* The ops for beam bridges and culverts in the gaps of a road (docs/design/procedural-bridges.md and
+ * procedural-culverts.md; plan 2026-12-31-bridges, stages 3 and 4). */
 
 #include "ubertopo/proc/graph/op_table.h"
 
