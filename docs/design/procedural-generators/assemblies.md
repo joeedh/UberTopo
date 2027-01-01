@@ -38,14 +38,14 @@ placement record, connectors and fastening are **built** ([plan 4](../../plans/2
   makes the part.** None is inferred from a face.
 - A connector's frame is computed from the part's parameters. If the part changes, the frame follows, and the
   mate names the same connector.
-- A missing name is an error that says which part and which connector. Nothing silently attaches to another
-  one.
+- A missing name is an error that says which part and which connector. The op never falls back to a different
+  connector without reporting it.
 
 ### Minimum version
 **Built:**
 - **One placement record:** a row of a collection with an id, a prototype, a frame, a mirrored flag, any other columns, and the parent if the part is
   attached. Instances, assemblies and joints use it. Scattered objects use the same rows, without a parent.
-- **The frame is never relative to the parent.** A parent that is moved later leaves its parts behind, so a graph moves first and attaches afterwards.
+- A part's frame is always stored independently of the parent's frame. Moving a parent later does not move the attached parts, so a graph moves first and attaches afterwards.
 - **An assembly is several collections that refer to each other,** such as poles, arms and insulators.
 - **Three types of mate.** `place.mate` fastens a part: two connectors meet face to face, with an optional gap between them. `place.joint` also lets it turn (`revolute`) or slide (`slider`) by a value with limits. A value outside its limits is an error.
 - **Loops are reported** by the reader for hosts, with the parts of the loop.

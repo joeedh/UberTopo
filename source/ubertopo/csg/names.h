@@ -36,7 +36,7 @@ struct NameSource {
 };
 
 struct Names {
-  litestl::util::Vector<PersistentId> vertex; /* by point; kNoId if it is not in the result */
+  litestl::util::Vector<PersistentId> vertex; /* by point; kNoId for a point absent from the result */
   litestl::util::Vector<PersistentId> face;   /* by result face */
   litestl::util::Vector<PersistentId> region; /* by region of the complex */
   /* what elements of the result are in an operand; kNone for none */

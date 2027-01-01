@@ -43,7 +43,7 @@ struct PackResult;
 enum class PackStatus : uint8_t {
   Placed,       /* scaled to the density and placed */
   PinnedPlaced, /* pinned: kept at its scale, only translated */
-  PinnedKept,   /* pinned and keep_pinned_in_place: not moved */
+  PinnedKept,   /* Pinned, so keep_pinned_in_place left the chart unmoved. */
   ZeroArea,     /* zero UV or 3-D area, or a UV that isn't finite: not placed (ZeroAreaChart) */
   Shrunk,       /* larger than an empty page at the density: alone on a page, scaled down to fit */
   Overflow,     /* didn't fit within the page limit (or the page cap): not placed */

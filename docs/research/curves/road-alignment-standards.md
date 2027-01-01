@@ -28,8 +28,8 @@ along the plan curve):
 3. **Cross-section functions** — superelevation (road) / cant (rail), lane
    widths, lane offsets, lateral shape, all as functions of $s$.
 
-So the 3D centreline is $\mathbf r(s) = (x(s), y(s), z(s))$ where **$s$ is not the
-3D arc length**: $d\sigma = \sqrt{1 + z'(s)^2}\,ds$. Every library that confuses the
+Combining them gives the 3D centreline $\mathbf r(s) = (x(s), y(s), z(s))$, in which **$s$
+differs from the 3D arc length**: $d\sigma = \sqrt{1 + z'(s)^2}\,ds$. Every library that confuses the
 two will produce station drift of ~0.1–0.5% on graded roads. The kernel must
 carry both, and "station" must always mean the horizontal one unless stated.
 
@@ -72,9 +72,9 @@ $\kappa_1 = 1/R$. Shapes, as curvature laws $\kappa(t)$:
 | Sinusoidal (Klein) | $t - \frac{1}{2\pi}\sin 2\pi t$ | G4 (κ', κ'' = 0 at ends) | high-speed rail |
 | Viennese bend (Wiener Bogen®) | degree-7 polynomial, e.g. $35t^4-84t^5+70t^6-20t^7$, plus terms involving the height of the vehicle's centre of gravity above the track (couples cant rotation into plan curvature) | G4 | Austrian rail (patented) |
 
-Integrate $\theta(t)$ and $\mathbf r(t)$ numerically — all of these are
-**polynomial spirals** except the cosine/sine ones (still entire functions; same
-integrator works). The cubic parabola is *defined in Cartesian form* (offset from
+Integrate $\theta(t)$ and $\mathbf r(t)$ numerically. All of these curvature laws give
+**polynomial spirals** except the cosine and sine laws, which are still entire functions,
+so the same integrator works for them. The cubic parabola is *defined in Cartesian form* (offset from
 the initial tangent as a function of distance $x$ along it, not $s$), so its
 "length" attribute is ambiguous between tools (some store $x$-length, others arc
 length) — a classic interchange trap.
@@ -117,7 +117,7 @@ $$
 z(x) = z_{PVC} + g_1 x + \frac{g_2-g_1}{2L}x^2,\qquad x\in[0,L],
 $$
 
-**$x$ is horizontal station**, not 3D length. Design control: $K = L/|A|$,
+The variable **$x$ measures horizontal station**, not 3D length. Design control: $K = L/|A|$,
 $A = g_2 - g_1$ in percent; crest $K$ from stopping sight distance and eye/object
 heights, sag $K$ from headlight sight distance / comfort. Unsymmetrical vertical
 curves (two parabolas meeting at a point under the PVI) exist (LandXML
@@ -152,7 +152,7 @@ sine, Helmert, Viennese).
 
 Geometric meaning: the road surface at station $s$ and lateral offset $t$ is the
 horizontal normal line rotated about the horizontal tangent by angle
-$\phi(s) = \arctan e(s)$. Note that this is a **gravity-referenced frame**, not a
+$\phi(s) = \arctan e(s)$. Note that gravity defines this frame (a **gravity-referenced frame**), which differs from a
 Frenet or rotation-minimising frame (see
 [space-curves-and-frames.md](space-curves-and-frames.md)). The cross-section plane
 is vertical (contains $\mathbf e_z$) and perpendicular to the *horizontal* tangent.
@@ -220,7 +220,7 @@ Structure per `<road>`:
   * `<line/>`
   * `<arc curvature/>`
   * `<spiral curvStart curvEnd/>` (clothoid, curvature linear in $s$)
-  * `<poly3 a b c d/>` — **deprecated** (local $v = a+bu+cu^2+du^3$)
+  * `<poly3 a b c d/>` describes the local curve $v = a+bu+cu^2+du^3$, and OpenDRIVE has **deprecated** this record
   * `<paramPoly3 aU bU cU dU aV bV cV dV pRange/>` — parametric cubic in local
     $(u,v)$ frame of the record start; `pRange="arcLength"` ($p\in[0,L]$) or
     `"normalized"` ($p\in[0,1]$). **Only the endpoints of $p$ coincide with arc
@@ -252,7 +252,7 @@ CARLA's parser, the `opendrive` Rust crate.
 
 ### 6.3 IFC 4.3 `IfcAlignment` (ISO 16739-1:2024)
 
-IFC 4.3 separates **semantic/business layout** from **geometry**:
+The IFC 4.3 standard stores the **semantic or business layout** of an alignment separately from the alignment's **geometry**:
 
 * Semantic: `IfcAlignment` nests `IfcAlignmentHorizontal`, `IfcAlignmentVertical`,
   `IfcAlignmentCant`, each nesting ordered `IfcAlignmentSegment`s whose
@@ -306,9 +306,9 @@ IFC 4.3 separates **semantic/business layout** from **geometry**:
   procedural node.
 * **railML 3** — rail infrastructure with horizontal/vertical/cant layers similar
   to IFC.
-* **RoadXML**, **OpenCRG** (road surface elevation grids over $(s,t)$ — fine
-  pavement detail for vehicle dynamics; irrelevant for drones, except maybe acoustic
-  roughness).
+* Road descriptions also come in the **RoadXML** and **OpenCRG** formats. OpenCRG stores road surface elevation grids
+  over $(s,t)$, which give fine pavement detail for vehicle dynamics. Drones do not need that detail,
+  except perhaps for acoustic roughness.
 
 ---
 

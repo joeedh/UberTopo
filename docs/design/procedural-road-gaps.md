@@ -5,10 +5,10 @@
 
 A gap is a stretch of a road that is left out, such as over a river. The road stops at an upright wall, the abutment, and goes on behind the gap at another one. Between them the ground stays as it is.
 
-- **Over rivers and lakes** the graph finds the gaps itself: [Gaps at rivers](#gaps-at-rivers).
-- **Elsewhere,** such as over a dry valley, you give them in a table: [How to make one](#how-to-make-one).
+- The graph automatically finds the gaps over rivers and lakes: [Gaps at rivers](#gaps-at-rivers).
+- For other gaps, such as a gap over a dry valley, you list the gaps in a table: [How to make one](#how-to-make-one).
 - **The deck, its piers and railings:** [Bridges](procedural-bridges.md).
-- **A tunnel for a brook,** with the road's dam above it: [Culverts](procedural-culverts.md).
+- A separate page describes a tunnel for a brook with the road's dam above the tunnel: [Culverts](procedural-culverts.md).
 
 ## Gaps at rivers
 
@@ -59,7 +59,7 @@ These ops were run with these links, but not from this script.
 
 - **Slopes count too.** A gap goes on until no lane, slope or wall is over water. So it is long where a river crosses at a slant or the road is high.
 - **Waters with less than 1 m of road between their stretches** share a row.
-- **Without water under the road** there are no rows, and the road is one without gaps.
+- If no water lies under the road, the table has no rows and the road has no gaps.
 - **Keys:** a lake gives its own key. Rivers have none, so the first one is `river`, the next ones `river B` and `river C`, in the order in which `water.river` added them. Where a road crosses the same water again, the key ends in ` 2`, then ` 3`. A row with several waters has the name of the one that was added first.
 - **Keys stay** when the river or the road moves, as long as the road crosses the same waters equally often.
 
@@ -67,7 +67,7 @@ These ops were run with these links, but not from this script.
 
 - **`spans`** is any table with the columns `from` and `to`, and `heights` a column with the height that each row needs. So it also works without water.
 - **Between `from` and `to`** the line is at least so high. On both sides it comes down again over `ramp` metres, which is 60 without another number.
-- **A line that is high enough** stays exactly as it is, and so does every place that is farther than `ramp` from a row that needs it.
+- The op leaves a line unchanged if the line is already high enough. The op also keeps every place that lies farther than `ramp` from a row that needs raising.
 - **Where two ramps overlap,** the line is as high as the higher one asks for.
 - **The grade** gets steeper by up to 1.8 times the missing height divided by `ramp`. So 3 m over 60 m add up to 9%.
 
@@ -89,7 +89,7 @@ These ops were run with these links, but not from this script.
    | `from`, `to` | Where the gap begins and ends, in metres along the curve from its first point |
    | `key` | A name for the gap. The ids of faces are made from it, so don't change it later |
 
-2. **Link the table** to `gaps` of `corridor.fit`. Its `wall_material` is the material of the walls.
+2. **Link the table** to `gaps` of `corridor.fit`. The walls take their material from the `wall_material` of the table.
 3. **Link `corridor.place`** as for any road.
 
 These nodes make the table, in the script of the [complete example](procedural-terrain.md#a-complete-example). The ops were run in this order, but not this script:
@@ -105,23 +105,23 @@ const gaps = add('attr.set', {params: {name: 'to'}, links: {items: [from, 'items
 // then for corridor.fit: links: {..., gaps: [gaps, 'items']}, wall_material: 'concrete'
 ```
 
-- **The places** of `place.points` don't matter here. Only the columns count.
+- The op reads only the columns of the rows from `place.points` and ignores the positions of the places.
 - **The order of the rows** doesn't matter.
 - **Without a column `key`** the gaps are called `1`, `2` and so on along the road. A new gap then changes the names of those behind it.
 - **A table without rows** gives the same road as no table.
 
 ## Heights over a valley
 
-- **The road has to be above the ground at both ends of a gap,** as a wall goes down from it to the ground. How deep the ground is between them doesn't matter.
+- At both ends of a gap, the road must lie above the ground, because a wall goes down from it to the ground. How deep the ground is between them doesn't matter.
 - **Give `ground.follow` the ground from before the river was dug.** On the dug ground the line goes down into the river bed.
 - **Or lift the road** with [`curve.raise`](#curveraise), or give all heights yourself with `curve.profile`.
 - **Leave out the dam.** If `terrain.level_along` raises the ground below the whole road, the dam is in the gap too.
 
 ## What comes out
 
-- **The road is cut straight across** at both ends of a gap.
-- **Walls:** one flat, upright face for each lane and slope at each end, with the class `abutment`. A wall of a lane has four corners, and one of a slope has three.
-- **The ground beside the road is one face** with the key `beside`. Without gaps there are two, `left` and `right`. Each part of the road between two gaps is a hole in this face.
+- The op cuts the road straight across at both ends of a gap.
+- **Walls:** one flat, upright face for each lane and slope at each end, with the class `abutment`. Each lane wall has four corners, and each slope wall has three corners.
+- With gaps, the ground beside the road forms a single face with the key `beside`. Without gaps the ground has two faces, `left` and `right`. Each part of the road between two gaps is a hole in this face.
 - **The table `faces`** has the pieces of the road first, then the walls from the right to the left at one end after the other, and the ground last.
   - The `key` of a wall is that of its lane. Next to a slope it is `left` or `right`. So if a lane is called `left`, two walls at each end have this key.
   - `number` counts the pieces along the road, and a gap counts as one. The wall where a gap begins has the number of the gap, and the wall where it ends has the next one.
@@ -154,7 +154,7 @@ const gaps = add('attr.set', {params: {name: 'to'}, links: {items: [from, 'items
 
 - **`Corridor::gaps()`** (`gen/road/corridor.h`) gives the gaps in their order along the road, with key, `from` and `to` in steps. `is_open(piece)` says whether a piece is a gap.
 - **`cross_section()`** (`gen/road/cross_section.h`) cuts the road straight across at any place, also in a gap. It gives a point for each border from the right foot to the left one: the distance from the line, and x, y and z.
-- **At the ends of a gap** these points are the upper corners of the walls, before rounding to whole steps. The points at the feet lie on the ground.
+- At the ends of a gap, these points are the upper corners of the walls, before rounding to whole steps. The points at the feet lie on the ground.
 - **Inside a gap** the borders are the ones that a roof over a tunnel can use. Their feet are as far below the road's edge as at the ends, with a smooth change between the two, and not on the ground.
 - **`gap_rows.h`** reads the table, `fit/abutments.*` checks the ends, `place/walls.cc` makes the walls, and `place/ground_beside.cc` the ground.
 - **A saved corridor** has gaps only if there are any. One without them has the same bytes and the same hash as before.

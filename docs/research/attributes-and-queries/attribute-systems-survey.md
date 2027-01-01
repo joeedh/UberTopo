@@ -70,8 +70,8 @@ Key design properties:
   volumes, VDBs, packed primitives (instances) and agents. Primitive attributes span
   all of these. This is close to the "heterogeneous geometry in one container" that
   UberTopo needs.
-* **The `id` convention.** Persistent identity across frames is a user-maintained
-  integer point attribute, not a system feature. Many Houdini SOPs preserve or generate
+* **The `id` convention.** Houdini has no system feature for persistent identity across frames.
+  Users maintain an integer point attribute instead. Many Houdini SOPs preserve or generate
   it, but identity is not automatic. This is a weakness to avoid.
 
 Lesson: four domains are not enough for a B-rep. Houdini has no edge domain (edges
@@ -144,14 +144,14 @@ from N sources), `swap`, `set_default`, `equal`, `copyminmax`. Euler operators c
 Strengths: the interpolation callback per layer type is the right abstraction for
 propagation through topology edits, and BMesh "loops" (face corners) carry UVs
 correctly across splits. Weaknesses: AoS blocks per element mean adding a layer
-reallocates every element block. They are cache-hostile for bulk numeric work. And
-the callbacks are per *type*, not per *semantic attribute*. Blender itself converts
+reallocates every element block. They are cache-hostile for bulk numeric work. BMesh also chooses
+its callbacks by *type* and cannot choose them by *semantic attribute*. Blender itself converts
 BMesh ↔ Mesh (SoA) at edit-mode boundaries, which shows the AoS design does not scale
 to the evaluated pipeline.
 
 ## 4. OpenMesh properties
 
-OpenMesh (RWTH Aachen) attaches **properties** to vertices, halfedges, edges, faces and
+The OpenMesh library (RWTH Aachen) attaches **properties** to vertices, halfedges, edges, faces and
 the mesh. Each property is a `PropertyT<T>` holding a `std::vector<T>` (SoA). It is
 added by handle (`VPropHandleT<T>`) or by name. The newer `PropertyManager` /
 `makeTemporaryProperty` API gives RAII scoping for temporary per-algorithm data
@@ -178,10 +178,10 @@ and `std::pair<map,bool>` in 5.x
 [dynamic properties example](https://doc.cgal.org/5.0/BGL/Property_map_2dynamic_properties_8cpp-example.html)).
 
 The strength is decoupling: algorithms do not care whether a value is stored, computed
-or borrowed from another structure, so a property map can be a lambda. This is the
-C++-generic equivalent of Blender fields and Houdini intrinsics, and UberTopo's query
-and algorithm layer should use the same idea: algorithms consume *accessors*, not
-storage. The weakness is that the template-heavy API gives poor compile times and no
+or borrowed from another structure, so a property map can be a lambda. Property maps give C++
+generic code what Blender fields and Houdini intrinsics give their users. We recommend that
+algorithms in UberTopo's query layer read values through *accessors* instead of reading storage
+directly. The weakness is that the template-heavy API gives poor compile times and no
 runtime introspection. A procedural node graph needs runtime-typed attributes.
 
 ## 6. OpenUSD primvars
@@ -304,7 +304,7 @@ queries. A region in the B-rep can *reference* a grid as its medium-property fie
 
 Three distinct "sparse" cases need different encodings:
 
-1. **Rare attribute** (5 of 10⁶ faces have `door_id`). Use a sorted (element id →
+1. **Rare attribute**, for example `door_id` on 5 of 10⁶ faces. Use a sorted (element id →
    value) map or a validity bitmap plus a compact value array.
 2. **Piecewise-constant attribute** (all faces of a wall share a material). Use paged
    constant compression or run-length encoding over element order. Spatially coherent

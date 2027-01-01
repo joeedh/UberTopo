@@ -8,7 +8,7 @@ with `placement.values.txt`. The code is `source/ubertopo/proc/`; its grammar in
 
 A procedural graph is written as two texts:
 
-- **The graph text** says which ops run and how they are linked.
+- The **graph text** lists the ops that run and the links between the ops.
 - **The values text** has everything a user changes without changing the graph: parameters, literals, the inputs of the
   run, and curves or terrain taken from a document. It names the graph text it belongs to by hash. The samples of a large
   grid are the exception: the text names them by hash, and they are in a file (see "Grids").
@@ -126,7 +126,7 @@ short here.
   `d3/4` the result 4.
 - **Order:** the `value` and `list` lines follow the graph text, mixed; the parameters of a node come before its inputs. Then come the
   inputs, then the snapshots and grids, mixed, in the graph text's order.
-- **All of them are there.** A missing value is an error, as is one the graph has no place for.
+- The value text must contain every value. A missing value is an error, as is one the graph has no place for.
 
 ### Lists
 
@@ -161,10 +161,10 @@ grid d1/6.heights samples 88aa... 1000 1000
 
 The second hash is cut short here.
 
-- **A grid of up to 4,096 samples has its rows in the text, and a larger one never has.** The reader refuses a small grid
-  without rows and a large one with rows, so a program still has exactly one text.
-- **The size:** at most 2^24 samples (4,096 × 4,096). A grid without samples is `0 0`; only one of the two being 0 is refused. A parameter
-  that nobody set is that empty grid.
+- The text includes the rows of a grid with up to 4,096 samples and omits the rows of any larger grid. The reader refuses a small grid
+  without rows, and also a large grid with rows, so each program still has exactly one text.
+- **The size:** at most 2^24 samples (4,096 × 4,096). The text writes a grid without samples as `0 0`, and the reader refuses a size where only one of the two numbers is 0. A parameter
+  that nobody set holds the empty grid `0 0`.
 - **What the reader checks:** the hash of the rows, if there are any. For a large grid it can't notice a wrong hash or size. The run
   notices when it gets the samples.
 - **NaN and infinity** are refused, in the text and in a file.
@@ -228,7 +228,7 @@ size 1000 1000
 - **The list type `text_number`** (plan 8) gives a number to each text, for `column.by_text`. Its key is the text, for example the name of a species.
 - **`row`** (plan 9) is opaque: one row of a collection, for the inputs of groups (below).
 - **The list type `place_point`** (plan 9) has the fields `key`, `x`, `y` and `direction` in degrees, for `place.points`.
-- **The enum `mate`** has the one item `fastened`. It is a structural parameter of `place.mate`, so the graph text has the line `param type fastened`.
+- The enum `mate` has only the item `fastened`. The enum is a structural parameter of `place.mate`, so the graph text has the line `param type fastened`.
 - **The enum `joint`** (plan 9) has the items `revolute` and `slider`, for the structural parameter `type` of `place.joint`.
 - **The list type `pose`** (plan 9) has the fields `joint` (the key), `column`, `times` and `plus`, for [`assembly.place`](procedural-assembly-copies.md).
 - **The list type `column_pair`** has the fields `column` (the key) and `other`, for [`attr.join_equal`](procedural-assembly-copies.md#wires-between-copies). An empty `other` means the same name.
@@ -309,14 +309,14 @@ def d1 script
   text "posts = count + 1;\ngap = width / posts;"
 ```
 
-- **The interface is the signature.** Inputs are read and outputs assigned by name. So names have to be identifiers
+- The sockets of a script node act as the signature of the script, which reads inputs and assigns outputs by name. So names have to be identifiers
   (letters, digits and `_`, not starting with a digit), and no two sockets of the script may have the same.
-- **Only numbers:** sockets of type `int` and `float`. The script computes with floats, and links convert as elsewhere.
+- Script sockets can only have the types `int` and `float`. The script computes with floats, and links convert as elsewhere.
 - **The text has one form,** the quoted string. Spaces inside the script count: two scripts that differ in a space have
   different hashes, though their values are the same.
 - **It is turned into nodes** (`math.add`, `math.sub`, `math.mul`, `math.div`) when a program is checked and again when
   it runs. The `op` lines list those ops, so the script's hash covers their versions.
-- **The language is the spike's and will be thrown away.** It has `name = expression;` with `+ - * /`, numbers and
+- The current script language comes from the spike and will be replaced. The language has `name = expression;` with `+ - * /`, numbers and
   parentheses. `proc/graph/script.h` has its grammar.
 - **An error** names the definition and the line and column in the script: `line 9, d1: script line 2, column 13: ...`.
 - Files without scripts are written as before, with the same hashes.
@@ -328,7 +328,7 @@ def d1 script
 - **Cycles are per socket.** An output of a group that doesn't depend on one of its inputs may feed that input.
 - **Limits** (`proc::Limits`): 8 MB of text, 256 interface sockets on a side, groups nested 64 deep, 2^20 outputs in one
   definition. No function in `proc/` recurses, so neither nesting nor a long chain of nodes can use up the stack.
-- **Not limited:** how many instances a graph stands for. 64 definitions that each use the one before twice are a short,
+- The reader does not limit the number of instances that a graph stands for. 64 definitions that each use the one before twice are a short,
   correct text with 2^64 instances. The evaluator counts its steps and stops at a limit (`proc::RunLimits`).
 
 ## Hashes
@@ -337,7 +337,7 @@ def d1 script
 - **Of a definition:** over its text without labels, the versions of its ops, and for each group node the hash of the
   definition it uses. It stays the same when the numbering shifts, and changes with anything inside. It doesn't change when a
   plugin's op gets another function: that is in the cache's keys only ([`OpDef::build`](procedural-plugin-ops.md)).
-- **Of a snapshot:** over the type's name, the ids, and the bits of the numbers.
+- The hash of a snapshot covers the type's name, the ids, and the bits of the numbers.
 - **Of a list:** over the type's name, the names of the fields, the number of entries, and each value: the bits of a number, and
   the name of an enum's item. The text doesn't have it. A list hashes the same as a parameter and on a link.
 - **Of a grid:** over the rows, the columns and the bits of the samples, without the type's name. `0` and `-0` are different samples. An op's
@@ -353,7 +353,7 @@ def d1 script
 - **Not tested,** because no kept text has them yet: grids in files, snapshots, feedback and refs from a document. Neither are scripts, whose language will be replaced.
 - **Texts made before 2026-12-24** aren't covered. They are made again from their documents.
 
-**What this means for changes in the code:**
+Code changes affect the hashes as follows:
 - **A text names each op with its version, and has a line for each input and parameter.** The reader refuses another version, and a text with a line too few or too many.
 - **[procedural-migrations.md](procedural-migrations.md) says how to change an op.** If a kept text has it, the text is written again from the kept document of the same name. Its results must stay equal, unless the change was meant to change them.
 

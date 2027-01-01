@@ -4,26 +4,26 @@ Part of [procedural-generators.md](../procedural-generators.md): its section 7, 
 
 ## 7. Houdini
 
-| Idea | Verdict | Reason |
+| Houdini idea | Our verdict | Why we decided this |
 |---|---|---|
-| Copy to Points with per-point attributes [15] | **Now** (`place.at`) | The best pattern for instancing. Its piece attribute matches variants by value, not position |
-| Instance attributes: orientation, scale, pivot and others [16] | **Now, smaller** | Houdini has many overlapping ones with an order of precedence. We need one transform |
-| Packed primitives [17] | **Now** (`Proto`, `Place`) | Shared geometry that can't be edited until unpacked, which is how `body.realize` works |
-| Groups [18] | **Now, as flag columns** | Useful for passing on "the front faces". Element-number patterns are rejected |
-| PolyExtrude's outputs for front, back and side [19] | **Now** | `extrude` tags its faces the same way |
-| Scatter [20] | **Now, changed** | Its points can shift when the input changes. A world grid keeps them |
-| Sweep [21] | **Now, smaller** | Take the frame rule and the per-station scale and twist later |
-| Resample [22] | **Now** (`curve.stations`) | Even spacing along a curve, but with anchored station numbers |
-| Switch, Merge | **Now** (both are built) | Choice by value. `merge` keeps the ids of the rows, and a row in both tables is an error |
-| Sort | **Reject** | No op may depend on a row's place, and no id comes from it |
-| For-Each over pieces [23] | **Later** (`group.map`, stage 5) | Most nodes already take whole collections. Its renumbering is rejected |
-| Attribute Wrangle [24] | **Later** (the script language) | Until then: `column.*`, `attr.join`. `layout.grid` takes 26 nodes |
-| Boolean [25] | **Later** | Ours exists. Its seam and inside/outside groups are worth copying |
-| Attribute Transfer [26] | **Later** | Matches by distance. `attr.join` by Ref is exact and covers G1 to G5 |
-| Heightfield masks and layers [27] | **Later** | Masks are a good model for terrain synthesis. G3 only imports heights |
-| Digital assets: a network with a chosen interface | **Now** (`group`) | Already in the design. Version pinning is extra work in coredcc |
-| Parameter expressions that read other nodes | **Reject** | Hidden dependencies, against DEC-025 |
-| `@ptnum` and element numbers as identity | **Reject** | One insertion upstream changes everything after it |
+| Copy to Points with per-point attributes [15] | **Now** (`place.at`) | We consider Copy to Points the best pattern for instancing. The piece attribute of the node matches variants by value, not position. |
+| Instance attributes: orientation, scale, pivot and others [16] | **Now, smaller** | Houdini has many overlapping instance attributes with an order of precedence. We need only one transform. |
+| Packed primitives [17] | **Now** (`Proto`, `Place`) | A packed primitive shares geometry that stays read-only until unpacked, and `body.realize` works the same way. |
+| Groups [18] | **Now, as flag columns** | Flag columns can pass on a selection such as "the front faces". We reject element-number patterns. |
+| PolyExtrude's outputs for front, back and side [19] | **Now** | The `extrude` op tags its faces in the same way. |
+| Scatter [20] | **Now, changed** | Houdini's points can shift when the input changes. A world grid keeps our points in place. |
+| Sweep [21] | **Now, smaller** | We take the frame rule now and add the per-station scale and twist later. |
+| Resample [22] | **Now** (`curve.stations`) | The op spaces stations evenly along a curve and keeps the station numbers anchored. |
+| Switch, Merge | **Now** (both are built) | `switch` chooses by value. `merge` keeps the ids of the rows and rejects a row that appears in both tables. |
+| Sort | **Reject** | No op may depend on the position of a row, and no id may come from that position. |
+| For-Each over pieces [23] | **Later** (`group.map`, stage 5) | Most nodes already take whole collections. We reject the renumbering that For-Each performs. |
+| Attribute Wrangle [24] | **Later** (the script language) | Until the script language exists, graphs use `column.*` and `attr.join`. The graph for `layout.grid` needs 26 nodes. |
+| Boolean [25] | **Later** | We already have a boolean op. We should copy the seam and inside/outside groups of Houdini. |
+| Attribute Transfer [26] | **Later** | The Houdini node matches by distance. Our `attr.join` matches exactly by Ref and covers G1 to G5. |
+| Heightfield masks and layers [27] | **Later** | Masks are a good model for terrain synthesis, but G3 only imports heights. |
+| Digital assets: a network with a chosen interface | **Now** (`group`) | The design already has groups. Version pinning needs extra work in coredcc. |
+| Parameter expressions that read other nodes | **Reject** | Such expressions create hidden dependencies, which DEC-025 forbids. |
+| `@ptnum` and element numbers as identity | **Reject** | A single insertion upstream changes every later number. |
 
 **Without the script language,** the stage 0 nodes have to cover per-element formulas. If G1 needs more than
 about ten math nodes in a row anywhere, that is a reason to bring a small expression node forward. The openings of a

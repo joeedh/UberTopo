@@ -91,9 +91,9 @@ experimental Procedural Vegetation Editor re-implements this idea on the PCG gra
 - Scenes are bounded around a camera trajectory; unbounded, multi-km worlds with streaming
   and stable geography are not the goal (the OcMesher follow-up notes mesh-size limits for
   long trajectories, [arXiv 2509.13306](https://arxiv.org/pdf/2509.13306v3)).
-- But: it is the strongest open-source evidence that a **library of seeded, parameterized asset
-  factories + a declarative constraint layer for arrangement** is a productive architecture
-  for realistic natural and indoor content. UberTopo should study its asset coverage and
+- But: Infinigen gives the strongest open-source evidence for one architecture for realistic
+  natural and indoor content, a **library of seeded, parameterized asset factories + a
+  declarative constraint layer for arrangement**. UberTopo should study its asset coverage and
   constraint DSL closely and consider interoperability (e.g. import Infinigen assets as
   leaf-level generators).
 
@@ -198,9 +198,10 @@ across 500+ asset types. Design goals: **fully data-driven, deterministic, local
 ([slides PDF](https://www.guerrilla-games.com/media/News/Files/GDC2017_VanMuijden_GPUBasedProceduralPlacementInHorizonZeroDawn.pdf),
 [article](https://www.guerrilla-games.com/read/gpu-based-procedural-placement-in-horizon-zero-dawn)).
 
-"Locally stable" is exactly the property UberTopo needs: changing a map in one area must not
-change placements elsewhere. They achieve it by making placement a pure function of position
-and local map values (dithered density thresholds evaluated per candidate position).
+UberTopo needs the same "locally stable" property: changing a map in one area must not
+change placements elsewhere. The method in this work achieves local stability by making
+placement a pure function of position and local map values (dithered density thresholds
+evaluated per candidate position).
 
 ## 10. Far Cry 5 — Houdini-driven world pipeline
 

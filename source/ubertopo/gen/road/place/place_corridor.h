@@ -55,8 +55,8 @@ struct PlacedRoad {
   /** Along the road, each piece from the right to the left. Then the walls in the same order. Then the ground on the
    * right side and on the left one, or that beside a road with gaps. */
   Vector<PlacedFace> faces;
-  /** Where the first of them is in `parts.faces`, behind the blocks that stay. Behind them are the sides and the
-   * bottom. */
+  /** The index of the first of these faces in `parts.faces`, after the faces of the blocks that stay. The sides and the
+   * bottom follow these faces. */
   int first_face = 0;
 };
 

@@ -56,7 +56,7 @@ requirements) are covered elsewhere in `docs/research/`.
 8. **Diffraction needs edge-level queries.** The B-rep's explicit edges are an
    advantage here. Tile-seam edges must be flagged so they are not treated as
    diffracting wedges.
-9. **Precision:** float64 in site ENU frames, and float32 only in tile frames that are
+9. **Precision:** use float64 in site ENU frames. Use float32 only in tile frames, which must be
    integer translations (≤ 8 km for ~mm). Never compute in UTM. Acoustic TDOA needs
    ~1 cm consistency.
 10. **Simulation LOD must be deterministic and physically driven** (by wavelength and

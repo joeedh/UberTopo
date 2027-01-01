@@ -62,7 +62,8 @@ RecipeDef &add_root(Recipe &r, RecipeDef &group, const std::vector<ProofInput> &
   return root;
 }
 
-/* The corners of an L in the world. The turn is exact but for the last rounding: cos and sin are 35/37 and 12/37. */
+/* The corners of an L in the world. The turn uses cos = 35/37 and sin = 12/37, so only the final rounding is
+ * inexact. */
 Arg add_ell(RecipeDef &root, double at_x = 100.25, double at_y = -40.5)
 {
   const std::pair<const char *, std::array<double, 2>> corners[] = {{"a", {0, 0}}, {"b", {12, 0}}, {"c", {12, 5}},

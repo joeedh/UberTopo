@@ -14,7 +14,7 @@ struct ChamferCorners {
   struct Option {
     /** Never Automatic. */
     ChamferCornerStyle style = ChamferCornerStyle::Point;
-    /** None if it fits. Only Flat and Square are listed without fitting. If rounding is the reason, it is PatchCrosses. */
+    /** None if it fits. Only Flat and Square are listed without fitting. A shape that fails because of rounding reports PatchCrosses. */
     CornerMisfit misfit = CornerMisfit::None;
     /** The corner as it would be made, empty if the style doesn't fit. Its points are measured from the vertex, and are
      * rounded as the new vertices would be. For Point, way.name is what ChamferCornerChoice::way takes. */

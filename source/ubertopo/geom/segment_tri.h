@@ -137,10 +137,10 @@ template <CoordType C> C nudged(C v, double d)
 } // namespace detail
 
 /** The end of a segment from @p p, in the box [lo, hi], that leaves the box
- * by its nearest side: for crossings with anything closed in that box. It
- * ends just outside, so it is short, and it is a little skew, so it rarely
- * meets edges and vertices (which is slower, not wrong). False if it would
- * leave the range of vol3_ext. */
+ * by its nearest side: for crossings with anything closed in that box. The
+ * segment ends just outside the box, so the segment is short. A slight skew
+ * makes hits on edges and vertices rare (such hits cost time but give correct
+ * results). False if the end would leave the range of vol3_ext. */
 template <CoordType C> bool exit_point(const Point<C> &p, const Point<C> &lo, const Point<C> &hi, Point<C> &q)
 {
   using T = CoordTraits<C>;

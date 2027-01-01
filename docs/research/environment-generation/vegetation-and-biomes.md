@@ -12,13 +12,14 @@ search budget ran out partway, so items marked *(verify)* rely on prior knowledg
 ## 1. Why vegetation matters for drone defense
 
 - **Visual occlusion and clutter.** Tree canopies hide low-flying drones. Branches cause
-  intermittent partial occlusion, and moving foliage generates false motion detections. For
-  cameras the key quantities are **gap fraction** (probability of a clear line of sight through a
-  canopy along a ray) and **clutter statistics**, not leaf-accurate geometry, except at short range.
-- **Acoustic attenuation and scattering.** Vegetation affects sound in three ways:
-  (1) **ground effect** from soft, porous forest floor (often the dominant effect at low frequency);
-  (2) **scattering by trunks and branches** (mid frequencies, wavelength comparable to trunk/branch
-  diameter); (3) **absorption by foliage** (high frequencies, > 1–2 kHz). Forests also produce
+  intermittent partial occlusion, and moving foliage generates false motion detections. Except at
+  short range, camera simulation does not need leaf-accurate geometry. Cameras need the **gap
+  fraction** (probability of a clear line of sight through a canopy along a ray) and **clutter
+  statistics**.
+- **Acoustic attenuation and scattering.** Vegetation affects sound in three ways. At low
+  frequencies the soft, porous forest floor often dominates through a **ground effect**. At mid
+  frequencies, **trunks and branches scatter** sound because the wavelength is comparable to their
+  diameter. Foliage also **absorbs** high-frequency sound (above 1–2 kHz). Forests also produce
   **reverberation tails** that smear TDOA estimates (Huisman & Attenborough 1991). Wind in foliage
   is an ambient noise source.
 - **Vulnerability surveys.** Treelines are cover for drone operators and launch sites; clearings
@@ -40,9 +41,9 @@ model consistent across them.
   less intuitive for mature trees.
 - **Weber & Penn 1995, "Creation and rendering of realistic trees"** (SIGGRAPH,
   https://doi.org/10.1145/218380.218427): a parametric (not grammar) recursive branching model with
-  about 80 parameters per species (levels, curvature, splits, taper, pruning envelope). It is the
-  basis of Blender's "Sapling Tree Gen" and many game tools. Simple and deterministic, and good for
-  generating many species variants at fixed cost.
+  about 80 parameters per species (levels, curvature, splits, taper, pruning envelope). Blender's
+  "Sapling Tree Gen" and many game tools are based on this model. The model is simple and
+  deterministic, and good for generating many species variants at fixed cost.
 
 ### 2.2 Self-organising / environment-driven
 - **Space colonization** (Runions, Lane, Prusinkiewicz 2007, "Modeling trees with a space
@@ -100,16 +101,17 @@ branch cylinders. These give real scattering-relevant geometry for acoustic vali
 - **Makowski et al. 2019, "Synthetic silviculture: multi-scale modeling of plant ecosystems"**
   (SIGGRAPH, https://doi.org/10.1145/3306346.3323039): couples individual developmental tree models
   (branch-level, light-competition) with stand-level dynamics over centuries. Produces forests where
-  each tree's form reflects its competition history (suppressed understorey, edge trees). This is
-  the highest-fidelity approach for forest *structure*.
+  each tree's form reflects its competition history (suppressed understorey, edge trees). Of the
+  methods here, this one models forest *structure* with the highest fidelity.
 - **EcoBrush** (Gain et al. 2017, CGF, https://doi.org/10.1111/cgf.13116): brushes that paint
   ecosystem distributions learned from simulation.
 - **EcoLearn** (Kapp, Gain, Guérin, Galin, Peytavie 2020, "Data-driven authoring of large-scale
   ecosystems", ACM TOG, https://doi.org/10.1145/3414685.3417848; code
   https://github.com/jgain/EcoLearn): learns a **canopy height model** for given terrain from real
   data, fits canopy trees to it to match a species distribution, then synthesises understorey from
-  learned distributions. It captures self-thinning and gap dynamics *without* hours of simulation.
-  **Recommended model for UberTopo forests:** it pairs naturally with real canopy height data.
+  learned distributions. EcoLearn captures self-thinning and gap dynamics *without* hours of
+  simulation. **We recommend EcoLearn as the model for UberTopo forests**, because the method pairs
+  naturally with real canopy height data.
 - **Cordonnier et al. 2017** (ecosystem + erosion coupling) and Ecormier-Nocca et al. 2021,
   "Authoring consistent landscapes with flora and fauna" (ACM TOG,
   https://doi.org/10.1145/3450626.3459952).
@@ -210,9 +212,9 @@ Key points:
   LOS test at V1 agrees statistically with V3.
 - Modern renderers (UE5 Nanite-based foliage, *verify version*) reduce the need for impostors in
   *rendering*. Simulation queries still benefit from volumetric proxies.
-- **Thin structure aliasing**: branches and wires are sub-pixel at distance. Camera simulation
-  needs coverage-correct rendering (alpha-to-coverage, supersampling), or detection models will be
-  wrong.
+- **Thin structure aliasing** affects branches and wires, which are smaller than a pixel at
+  distance. Camera simulation needs coverage-correct rendering (alpha-to-coverage,
+  supersampling), or detection models will be wrong.
 
 ---
 
@@ -225,7 +227,8 @@ Key points:
   vegetation type and density, predicts zero effect for 1–2 m hedges, and underestimates at
   long distance (Inter-Noise 2023; Van Renterghem et al., White Rose eprint
   https://eprints.whiterose.ac.uk/id/eprint/86043/1/5697336.pdf).
-- **Nord2000** and **Harmonoise** support forest scattering via stem density and trunk radius.
+- The **Nord2000** and **Harmonoise** noise models can compute forest scattering from stem density
+  and trunk radius.
 - Physics-based models need **stem density (stems/ha), mean trunk diameter (DBH), branch volume,
   leaf area density, ground flow resistivity** and canopy height. These are exactly the V0/V1
   layer parameters. Tarrero et al. 2008 (Applied Acoustics, *verify DOI*

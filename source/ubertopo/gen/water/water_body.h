@@ -5,7 +5,7 @@
  *
  * - Its cells are those of BodyCells. Seen from above, the outline of the body follows the lines of their grid.
  * - The surface and the bed are cut into the blocks of terrain.body. The bed is a smooth surface through heights at the
- *   nodes of the grid. The surface of a lake is flat. That of a river, and of a lake that it flows into, is a smooth
+ *   nodes of the grid. The surface of a lake is flat. A river (and a lake that the river flows into) has a smooth
  *   surface through the heights of the water at the same nodes.
  * - Upright sides join them, one for each straight piece of the outline between two corners of faces.
  * - At the edge of the tile the body ends kEndInside before the sides of the ground.

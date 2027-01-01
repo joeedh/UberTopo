@@ -99,9 +99,9 @@ $$
 \int_{s_a}^{s_b} e^{i\theta(s)}ds \approx \frac h2\sum_{j=1}^n w_j\, e^{i\theta\left(\frac{s_a+s_b}{2} + \frac h2 x_j\right)} .
 $$
 
-It is exact for polynomials of degree $2n-1$. For an integrand analytic inside the
+An $n$-point Gauss–Legendre rule integrates polynomials of degree $2n-1$ exactly. For an integrand analytic inside the
 Bernstein ellipse $E_\rho$ the error decays like $O(\rho^{-2n})$. For
-$e^{i\theta}$ with $\theta$ polynomial, the governing quantity is the **variation
+$e^{i\theta}$ with $\theta$ polynomial, the error depends mainly on the **variation
 of $\theta$ over the piece** (the "bend"). Rule of thumb from experience with
 Spiro/kurbo-type code:
 
@@ -131,7 +131,7 @@ the piece bend bounded by ~1 rad, ~12–16 terms reach double precision.
 
 Advantages over quadrature:
 
-* Gives a **polynomial in $u$** for position on the whole piece — evaluation of
+* The method gives a **polynomial in $u$** for position on the whole piece, so evaluating
   many points (tessellation) costs one Horner per point. This *is* a polynomial
   basis approximation with a known remainder bound: it is the natural bridge to
   B-splines (see [spline-approximation-and-offsets.md](spline-approximation-and-offsets.md)).
@@ -187,14 +187,14 @@ count.
 
 ### 4.1 Curvature-defined curves
 
-Arc length *is* the parameter; nothing to do. The 3D gradient curve needs
+These curves already take arc length as their parameter, so they need no inversion. The 3D gradient curve needs
 $\sigma(s) = \int_0^s\sqrt{1+z'(u)^2}du$ (Gauss–Legendre; $z$ is piecewise
 polynomial, integrand smooth per piece).
 
 ### 4.2 Polynomial curves (paramPoly3, Bézier, B-spline)
 
-$s(t) = \int_0^t|\mathbf r'(\tau)|d\tau$. $|\mathbf r'|$ is the square root of a
-polynomial — smooth unless $\mathbf r'$ vanishes (cusp). Methods:
+The arc length is $s(t) = \int_0^t|\mathbf r'(\tau)|d\tau$. The integrand $|\mathbf r'|$ takes
+the square root of a polynomial, so it stays smooth unless $\mathbf r'$ vanishes (cusp). Methods:
 
 * Gauss–Legendre on spans, adaptive bisection (Levien, "How long is that
   Bézier?": ~16-point GL with error estimate; Gravesen's bound
@@ -245,8 +245,8 @@ data violates this at tight junction corners. The API must return
 
 ## 6. Intersections between transcendental curves
 
-No algebraic method applies (no implicit form). Standard approach is
-**subdivision + bounding + Newton**:
+No algebraic method applies (no implicit form). The standard approach combines
+**subdivision, bounding and Newton iteration**:
 
 1. **Bounding volumes** per piece with guaranteed containment:
    * *Tangent triangle* (Bertolazzi–Bevilacqua–Frego 2020): for a piece with total

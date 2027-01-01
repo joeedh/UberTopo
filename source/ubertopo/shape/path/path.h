@@ -23,7 +23,7 @@ inline constexpr const char *kBendPointType = "bend_point";
 /** What the keys of the points at the beginning and at the end of a bend have behind the key of the bend. */
 inline constexpr std::string_view kBendIn = "/in", kBendOut = "/out";
 
-/** What lies between a point of a path and the next one. The numbers are part of the saved form. */
+/** Names the kind of segment from one path point to the next. The numbers are part of the saved form. */
 enum class RunKind : int64_t {
   /** Nothing: the last point of an open path. */
   None = 0,

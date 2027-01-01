@@ -32,7 +32,7 @@ struct WallFrame {
   double length = 0;
 };
 
-/** False if the face isn't an upright rectangle: four points, two of them exactly above the two others. */
+/** Returns false unless the face is an upright rectangle (four points, with two exactly above the other two). */
 bool find_wall(const Shape &s, int face, WallFrame &out);
 
 /** One row of the table. */

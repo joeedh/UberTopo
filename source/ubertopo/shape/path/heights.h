@@ -1,8 +1,8 @@
 #pragma once
 
 /* The heights of a path that has a profile: a smooth line through rows of a distance, a height and a grade
- * (docs/plans/2026-12-25-terrain-and-road/ops.md, "The road's line"). Between two rows it is a cubic curve that has the
- * height and the grade of both, so what lies between them depends on nothing else. */
+ * (docs/plans/2026-12-25-terrain-and-road/ops.md, "The road's line"). Each segment between two rows is a cubic curve
+ * that matches the height and grade of both rows, so no other row affects the segment. */
 
 #include "ubertopo/proc/nodes/columns/collection.h"
 
@@ -44,7 +44,7 @@ public:
   {
     return {cells_->number(i, 0), cells_->number(i, 1), cells_->number(i, 2)};
   }
-  /** The height at a distance. At that of a row it is exactly the row's. */
+  /** The height at a distance. At a row's distance, the function returns exactly the row's height. */
   double at(double distance) const;
   /** The rows as cells with three numbers each. */
   const proc::CellsPtr &cells() const

@@ -204,9 +204,9 @@ private:
 /** A copy with one more column of its faces, or with other values in one that it has. It isn't for agreed columns. */
 Shape with_column(const Shape &s, std::string_view name, proc::CellsPtr cells);
 
-/** What every op that makes a shape has to keep: both tables have their agreed columns; every point is used and none is
- * where another one is; a face has a loop, and a loop three points; the sides of a face name spaces of the shape or
- * none. Whether faces are flat, meet or enclose anything is for body.finish to find. */
+/** Every op that makes a shape must guarantee these invariants. Both tables have their agreed columns. Every point is
+ * used, and no two points coincide. Each face has a loop, and each loop has three points. Each face side names a space
+ * of the shape or no space. Whether faces are flat, meet or enclose anything is for body.finish to find. */
 bool check_shape(const Shape &s, proc::string &why);
 
 /** For a message: `the face "wall" at the corner "a" of storey 2 (row 7)`, or

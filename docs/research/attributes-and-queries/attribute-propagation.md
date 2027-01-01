@@ -33,8 +33,7 @@ re-tessellation and LOD changes.
 
 ## 2. Taxonomy of per-attribute propagation policies
 
-The prior art agrees that **behaviour per attribute class** is the right
-granularity:
+The surveyed systems agree that each **attribute class** should define its own behaviour:
 
 * ACIS `ATTRIB` subclasses override `split_owner`, `merge_owner`, `copy_owner`,
   `trans_owner`, `replace_owner` and `lose`
@@ -110,7 +109,7 @@ face-side, region. See [recommendations.md](recommendations.md).
 
 ### 3.3 Face/edge merge (dissolve, coplanar merge, simplification)
 
-* Categorical: `require-equal` is the safe default. A merge across a material
+* Categorical: use `require-equal` as the default, because it is safe. A merge across a material
   boundary is either forbidden (simplifier constraint) or produces `mixed` with a
   provenance set.
 * Intensive: area-weighted mean.

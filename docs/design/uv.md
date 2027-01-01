@@ -1,7 +1,7 @@
 # UV generation, as built
 
 - **Status:** as built at the end of phase 3 (W19, 2026-12-08). DEC-026.
-- **What this is:** a short map of the UV system as it exists in the code. The reasons,
+- This page gives a short map of the UV system as the code implements it. The reasons,
   the measurements and the owner's decisions are in the plans; this page links them
   rather than repeating them.
 - **Plans:** [UV generation](../plans/2026-12-02-uv-generation.md) (architecture, P1–P7,
@@ -106,7 +106,7 @@
 - **A layout** is the columns `uv.<name>.coord/seam/pin/chart/page` (`page` only when packing). A complex has no default layout.
 - **One undo step.** `uv::unwrap(Editor&, ...)` commits one transaction per barrier and one for the values. `UnwrapReport::txns` lists them, and `EditCommand` takes them back as one step.
 - **Column edits** go through `Editor::edit_columns`: a list of add, remove and rename edits, checked as a whole before anything is written, as one barrier with one snapshot. A first unwrap takes two transactions. The triangles, grid and BVH read no UV column, so they are kept across these edits.
-- **Rename** is `AttrGroup::rename` in litestl. It keeps the column's pages and mixing policy; a copy would double the layout's memory.
+- To rename a column, the editor calls litestl's `AttrGroup::rename`. It keeps the column's pages and mixing policy; a copy would double the layout's memory.
 - **Faces with no place** get no UV (`UnwrapOptions::clear_unplaced`), so excluded faces and unplaced charts can't overlap placed ones.
 - **Commands** (`dcc/complex_unwrap.h`, `dcc/complex_layouts.h`): `ubertopo.complex.unwrap`, `listLayouts` (no undo), `renameLayout`, `deleteLayout`. Delete and rename run `core.attribute.setActive` as a sub-command, so one undo takes back the layout and the active name.
 - **Active set:** an unwrap that finds the block's active UV set empty makes its layout active (`madeActive`). A name already set stays, even one that names no layout. The name is skipped, and the unwrap still succeeds, when the host has no coredcc scene types or the block's names are unread.
@@ -118,8 +118,8 @@
 
 - **Purpose:** an edit that replaces faces, such as a chamfer, can leave a new edge between two islands without a seam. The next unwrap by seams would then lay out both islands as one. `uv::keep_islands()` (`uv/keep_islands.h`) marks such edges. It reads and writes no UVs.
 - **Use:** call `islands_of()` before the edit with the faces around it (`faces_around()` finds them). After the edit, call `keep_islands()` with the new faces, the old face that each one follows, and the vertices at the new edges. `ubertopo.complex.chamfer` does this for every layout. The function doesn't know about chamfers, so generators can use it too.
-- **The rule:** an edge becomes a seam if its two faces belong to different islands. A new face belongs to the island of the face it follows.
-- **The exception:** new faces that are cut off from that island would become an island of their own. They join the island beside them across their longest edge instead, and that edge stops being a seam.
+- An edge becomes a seam when the two faces of the edge belong to different islands. A new face belongs to the island of the face it follows.
+- Some new faces are cut off from the island of the face they follow and would form a separate island. Such faces instead join the neighbouring island across their longest shared edge, and that edge stops being a seam.
 - **What counts as an island** is the same as in `build_chart_set()`, except for faces that can't be triangulated: `islands_of()` gives them an island, because finding them takes much longer.
 - **Undo:** all layouts are changed in one transaction, which nests in an open one. There is none if nothing has to change. No column is ever added; a layout without a seam column has no seams to lose.
 - **Limits:** the edit itself must keep old faces connected. If it cuts an island in two, no mark can join the parts again. An unwrap can still make more charts than there are islands, as it cuts those that can't be laid flat.
@@ -141,8 +141,8 @@
 
 ## Determinism and robustness
 
-- **Strict is the only mode.** `Determinism::Relaxed` is accepted and behaves as
-  Strict (W17 decision 5).
+- **UV generation always runs in Strict mode.** It accepts `Determinism::Relaxed` and treats it the
+  same as Strict (W17 decision 5).
 - **Thread counts:** byte-identical layouts at 1, 2 and all of the pool's threads (12 on
   the measuring machine) on every default-sweep run (W18).
 - **Compilers:** clang-cl and MSVC give the same 647 layout hashes; the per-platform hash
@@ -160,7 +160,7 @@
 - **The expectation table** (`tests/gen/uv_cases/expect*.cc`, §8.3): 219 entries over
   62 generated cases, per method family; checked by the `test_uv_expect_*` tests (short
   sweep, and `*_long` under the ctest label `long`).
-- **Benchmarks** (manual targets, not ctests):
+- You run the following **benchmarks** by hand, because ctest does not include them:
   - `bench_uv`: §8.3's wall-time table: per stage on Z1 (M, L, XL), charting from seams
     and automatic charting on Z1 and Z2, and the whole `unwrap()` and `pack()` on Z1, Z2,
     K1 and the largest point of each group; single-threaded and threaded (W19).

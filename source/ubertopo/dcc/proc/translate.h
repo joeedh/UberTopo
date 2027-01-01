@@ -113,7 +113,7 @@ struct ProcError : ProcPlace {
 };
 
 /** Where in the document proc::run() failed for a graph that a translation gave: the block and the node, also if they
- * are inside a group. An error that isn't about one definition, such as a limit of the run, names the root. */
+ * are inside a group. An error that isn't about one definition (such as a limit of the run) names the root. */
 ProcError run_error(const coredcc::Library &lib, const ProcGraph &graph, const proc::Error &error);
 
 /** The same trouble in the same place. The graph's name isn't compared, as a graph can be renamed. */

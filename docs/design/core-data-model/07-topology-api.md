@@ -18,7 +18,7 @@
 | `source/ubertopo/topo/` | `ubertopo_topo` | static | `types.h`, `schema.h/.cc`, `domain.h`, `complex.h`, `face_skeleton.h`, `face_tess.h` (T(f)), `face_volume.h`, `side_winding.h` (sums over faces), `radial.h`, `builder.h/.cc`, `regions.h/.cc`, `validate.h/.cc`, `validate_geom.cc`, `remap.h`, `freeze.h/.cc`, `io.h/.cc` |
 | `source/ubertopo/tests/gen/` | (tests) | header-only | `buildings.h`: generators with ground-truth region labels |
 
-- **Includes.** `source/` is the include root: `#include "ubertopo/topo/complex.h"`.
+- **Includes.** Include paths start at `source/`: `#include "ubertopo/topo/complex.h"`.
 - **Linking tests.** litestl's `platform` is an OBJECT library, so its objects must be
   linked into each executable directly. `ut_test()` does this.
 
@@ -35,8 +35,8 @@
   - `orient2d_ext`, `orient3d_ext`: `Lattice` with a 30-bit range, for constructed points;
   - construction helpers: `from_int_pow2`, `ext_ok`, `add_exact` (`double` checks
     exactness with TwoSum).
-- **Concepts.** `CoordType` requires all of the above. `ExactCoord` additionally
-  requires `is_exact`.
+- **Concepts.** The `CoordType` concept requires every member listed above. The `ExactCoord`
+  concept also requires `is_exact`.
 - **`Point<C>`** is `math::Vec<C, 3>`. litestl's `Vec` zero-fills with `T(0)`, so strong
   scalars work.
 - **`TileFrame`:**
@@ -86,8 +86,8 @@ All of these are exact, written once over `CoordType`, and take point spans (nev
   it would.
 - **Result:** `Miss`; `Boundary`, if `p` lies on the closed triangle; or `Cross`, with the
   side the segment ends on, and whether it ends exactly on the triangle (`at_end`).
-- **Where a sign is zero,** the first nonzero `orient2d_proj_ext` over the three axes gives
-  it. The triangle must not be degenerate.
+- **Where a sign is zero,** the first nonzero `orient2d_proj_ext` over the three axes supplies
+  the sign. The triangle must not be degenerate.
 - **Not symmetric:** reversing a degenerate segment can give other crossings.
 - **`exit_point(p, lo, hi, q)`** chooses a q for windings: just outside the box, by the side
   nearest to p.
@@ -160,7 +160,7 @@ design 01 §2, plus:
   flat face that rounding left a little off has it too (DEC-031). To ask whether a face is bent, call
   `face_is_bent` ("Flat enough" in §8).
 
-**Flags.** Every link column is flagged **`Topo`**. Design 01's "D" marker means
+**Flags.** Every link column carries the **`Topo`** flag. Design 01's "D" marker means
 *recomputable*, not litestl's `Derived` flag: litestl excludes `Derived` columns from
 hashes and bytes, so that flag is reserved for freeze caches.
 
@@ -223,8 +223,8 @@ allocated, freed or permuted together.
   - along an edge they match those of the other faces on it;
   - as a set of point triples they depend only on the points and loops. Corner indices
     and order follow `FacePoints`, so they depend on the loop heads.
-- **Otherwise `build` is false** and there are no triangles: a loop crosses or touches
-  itself or another one. The builder accepts some such planar faces, and
+- In the remaining case, a loop crosses or touches itself or another loop. The function
+  then sets **`build` to false** and returns no triangles. The builder accepts some such planar faces, and
   `validate(Global)` reports them.
 - **Axis.** The stored one of a projected face. For a planar face, `project_axis_canonical`,
   or the first other axis if the face is degenerate along that one, which rounding can do
@@ -233,12 +233,12 @@ allocated, freed or permuted together.
   triangulates, namely `classify_face` (before there is a face) and the validator's
   `NotProjectable`. The builder uses `classify_face`'s triangles as `T(f)`, which they are.
 - **Copies** are kept by `FrozenCaches` and `FaceGrid` (large faces).
-- **Not a render mesh.** `T(f)` follows neither curved carriers nor a tolerance.
+- Do not use `T(f)` as a render mesh, because `T(f)` follows neither curved carriers nor a tolerance.
 - **`face_interior_points(tess, fn)`** calls `fn` with exact points strictly inside the
   face, times 4, until it returns true.
 - **`point_on_face(k, f, p, sk)`:** is p on the face, boundary included? This is what a face
   container means.
-  - A planar face: p is exactly in its plane and not outside its loops. The plane is that of
+  - For a planar face, `point_on_face` returns true when p lies exactly in the face's plane and not outside the face's loops. The plane is that of
     the stored vertices, or of the skeleton if those are degenerate (`face_plane_points`,
     the choice of `face_planar_rule`). It needs no T(f).
   - A projected face: p is on T(f). If the face is flat enough, p may be off its plane by the
@@ -287,7 +287,7 @@ Neither gives out triangles.
 | The boundary of a face, as points | `FacePoints` with a `Skeleton` (§17) | stored vertices, if edges can be curved |
 | A mesh to draw or to simulate with | not in the kernel (design 05 §3) | T(f) |
 
-- **Why not a fan.** A fan of a loop is a signed chain. Its sums are right, because the parts
+- **Why the code does not expose fans.** The triangles of a loop's fan form a signed chain. Its sums are right, because the parts
   outside the face cancel, but its triangles can lie outside the face. So only
   `face_volume.h` and `side_winding.h` make fans, and neither gives them out (DEC-020).
 - **Who uses what:**
@@ -306,7 +306,7 @@ Neither gives out triangles.
 back_hint, flags)`, `wire(id, a, b, ContainerHint)`, then
 `build(out, report, policy)`.
 
-**Output** is a function of the emitted *set* only:
+The builder's **output** depends only on which items the caller emitted, treated as a *set*:
 - **Coordinate range.** The exact predicates take 0 and sizes from 2^-150 to 2^200 (about 1.6e60).
   The builder and the editor keep every position they store within that (`geom::to_input`), in
   Release builds too:
@@ -331,8 +331,8 @@ back_hint, flags)`, `wire(id, a, b, ContainerHint)`, then
   - coedges by (face, loop, position).
 - **Cycles.** Disk cycles are in edge-index order.
 
-**Errors and warnings.** The build is all-or-nothing on errors; the error codes are
-listed in `BuildCode`. `RadialTie` is the only warning.
+**Errors and warnings.** Any error makes the whole build fail, and `BuildCode` lists the
+error codes. The builder emits a single kind of warning, `RadialTie`.
 
 **Flat enough** (`topo/flat_enough.h`, DEC-031; only `double`):
 - **The rule.** A face is flat if all its corners, those of its holes included, are within a tolerance of
@@ -341,11 +341,11 @@ listed in `BuildCode`. `RadialTie` is the only warning.
   - 16 rounding steps of the largest coordinate.
 - **Corners added on an edge** must not change the answer: neither the plane, nor the distance from it, nor the
   narrow side may depend on how many corners an edge has.
-- **`float` and `Lattice`** have no tolerance: flat means exactly flat.
-- **What the builder does.** A face that is flat enough but not exactly flat is accepted without
-  `allow_projectable_faces`. It gets `ProjAxis` and is triangulated like a projected face.
-- **Asking.** `face_is_bent(k, f, sk)` is the one answer to "is this face bent?". `face_proj_axis` only
-  says how T(f) is made. `face_flatness` gives the plane, the tolerance and how far the face is off it.
+- Meshes with **`float` and `Lattice`** coordinates use no flatness tolerance. The builder counts a face in such a mesh as flat only if the face is exactly flat.
+- **What the builder does.** The builder accepts a face that passes the flatness tolerance without being
+  exactly flat, and the caller does not need to set `allow_projectable_faces` for such a face. It gets `ProjAxis` and is triangulated like a projected face.
+- **Asking.** Call `face_is_bent(k, f, sk)` to find out whether a face is bent, and do not infer the answer from other functions. The result of
+  `face_proj_axis` only describes how the code makes T(f). The function `face_flatness` returns the plane, the tolerance and how far the face is off it.
 
 **Projectable faces** (amendment A1; `BuildPolicy::allow_projectable_faces`, off by
 default):
@@ -377,26 +377,26 @@ if the previous ones are clean.
 | `Global` | Loop simplicity and holes inside; exact face–face contact for the pairs whose bounding boxes meet, found by box trees (contact allowed only at shared vertices and along shared edges, or between sheets that both have the mark `MayCross`); `build_regions()` on a copy matches the stored regions |
 
 **Faces that may cross** (DEC-032, `topo/may_cross.h`, [01 §6.1](01-cell-complex.md#61-sheets-that-cross-each-other)):
-- **`may_cross(k, f)`** is the rule for one face: it has `face_flags::MayCross`, and both of its sides are in the same region,
+- **`may_cross(k, f)`** applies the rule to one face. The function returns true if the face has `face_flags::MayCross`, and both of its sides are in the same region,
   or it is newer than the regions. A pair is left out if it holds for both. Such
   faces have a search tree of their own, which none of them asks, so permitted pairs aren't even found. The grid, which
   small edits use, finds them and drops them before the exact test.
 - **`CrossingRule::Never`**, a parameter of `validate`, `validate_global` and `validate_global_grid`, turns the permission
   off. Use it where the code after it needs a mesh in which nothing crosses. The Booleans, bodies and joins do.
-- **The answer is provisional while the regions are out of date.** Build them first for a final one.
+- While the regions are out of date, **the answer is provisional.** Rebuild the regions first to get a final answer.
 - **`ValidationIssue::crossing`** says of a `FaceIntersection` whether both faces bound nothing, which of them has the mark, and
   whether `rebuild_regions` found it (`now_solid`). It is written down because the faces of a refused edit may be gone.
   `crossed_faces(k, report)` (`topo/edit/report_element.h`) gives the keys of the two faces with it.
 - **`AllowedCrossings`**, a parameter of `validate` and `validate_global`, collects the pairs that cross with permission, up
   to a limit. It needs a search of its own, which ends when the list is full. Pass it only if the pairs are wanted.
 - **`first_crossings(k, out)`** (`topo/first_crossings.h`) looks for the first few pairs that cross in a new mesh from
-  arrays. It ends early and has a budget, so it can say that it didn't look at everything. It is for the warning of
+  arrays. The search has a budget and may stop early, and the result then reports that the search skipped some pairs. It is for the warning of
   `ubertopo.complex.make` and doesn't replace `validate`.
 - **`joined_faces(k)`** (`topo/query/joined_faces.h`) says which faces are joined to each other over shared edges.
 
 **Vertex link (Euler–Poincaré).** At each vertex, the radial orders define a rotation
 system on the link graph:
-- **Nodes** are the face edges at the vertex.
+- The code builds a graph and creates a **node** in the graph for each face edge at the vertex.
 - **Arcs** are the face corners there.
 - **The check.** The number of sectors (orbits of the wedge relation on corner sides)
   must equal *corners − nodes + 2 × link components*, the count for a planar embedding
@@ -434,7 +434,8 @@ their pages and versions alone.
      contains them, the one with the smallest volume.
    - Sharing a face on opposite sides means "not inside".
    - Otherwise the candidate's winding (`SideWinding`, §7.2) about a test point decides.
-     The point is a vertex that isn't one of the candidate's, or else a point inside a
+     The code first looks for a vertex that does not belong to the candidate and uses it
+     as the test point. If no such vertex exists, the code takes a point inside a
      face (`face_interior_points`). Faces without T(f) are skipped there, so a shell can
      have no test point (`NoTestPoint`).
    - The candidate's fins, the faces with both sides in it, are left out: their sides cancel. So a sheet that touches a
@@ -650,7 +651,7 @@ and both are redone by running them again.
 **Regions** (`topo/regions.cc`):
 - **Region IDs.** A hinted region whose winning hint no other region wins gets
   `region_id_from_hint(h)`. Regions that share a winner keep `region_id(h, min side)`.
-- **Container hints** resolve in this order:
+- The code resolves **container hints** in this order:
   1. the unique region that wins the hint;
   2. if several regions win it: `AmbiguousContainerHint`;
   3. if none does: the unique minority carrier other than region 0, else ambiguous or
@@ -784,7 +785,7 @@ Plan [2026-12-27-mesh-bands.md](../../plans/2026-12-27-mesh-bands.md), stage 2, 
 
 - **`ops::cut_bands(ed, faces, cuts, out)`** (`ops/bands.h`) divides every face that one of the parallel cuts crosses, all or nothing. `BandCuts` has the direction with a number of bands or a list of places, at most 1,000.
   - **First all edges** get their corners, in one `split_edges`. Then the faces are divided with `split_face` and `connect_loops`, all of them once before any of them twice.
-  - **Corners on a cut** are known by their level, a whole number, and not by comparing coordinates again.
+  - The code identifies **corners on a cut** by their level, a whole number, and does not compare coordinates again.
   - **`PathFinder`** (`ops/bands_find.h`) finds the next cut through one face, through its holes too. It needs only points, keys and levels, no editor.
   - **Refused:** bent faces, curved edges and surfaces, points and wires on a cut, and slanted directions in `float` and quantized meshes.
 - **`Editor::split_edges(cuts)`** (`edit/editor_impl_fractions.h`) splits many edges at fractions of their length, as one primitive with its own journal entry.
@@ -990,7 +991,7 @@ Plan 2026-11-29-p4c-daylighting.md; DEC-024.
   heightfield, z = H(x, y). Its grid-line crossings are special parameters.
 - **`slope3`** (`slope.h`): the cut and fill slopes on one side of a road, over the road's
   whole domain.
-  - S(s, t) = r(s) + t·N(s) + (Z_h(s) + g(s)·σ·(t − b_h(s)))·e_z, where (b_h, Z_h) is the
+  - S(s, t) = r(s) + t·N(s) + (Z_h(s) + g(s)·σ·(t − b_h(s)))·e_z, where (b_h, Z_h) denotes the
     road border's own `Fn1D` pair.
   - g is piecewise constant and jumps only at cut/fill switches.
 - **Daylighting** (`daylight.h`), not a kind: `fit_daylight` finds the switches and the
@@ -1004,8 +1005,8 @@ Plan 2026-11-29-p4c-daylighting.md; DEC-024.
   `build_daylight`.
 
 **Columns and rules:**
-- **`.e.tol`** (Topo `double`, default 0) and **`.g.max_edge_tol`** (default 2⁻⁴ frame
-  units). Both are left out of the topology hash.
+- The topology hash omits **`.e.tol`** (Topo `double`, default 0) and **`.g.max_edge_tol`**
+  (default 2⁻⁴ frame units).
   - Every check involving the edge adds its `.e.tol`, and a vertex adds the largest of
     its edges'.
   - `set_edge_tol(e, tol)` sets one.
@@ -1040,7 +1041,7 @@ Plan 2026-11-29-p4c-daylighting.md; DEC-024.
 
 - Daylighting that cannot close (beyond d_max, or tangent) is an error, not a wall or a bridge (OI-P4c-2).
 - The road must cross its tile edge to edge; ends on terrain need junctions or ramps (OI-P4c-3).
-- Catmull–Rom is not the DEM's own interpolation, so importers resample (OI-P4c-5).
+- The DEM uses a different interpolation from Catmull–Rom, so importers resample (OI-P4c-5).
 - Two cut/fill switches within one sampling step are missed, and the generator avoids them (OI-P4c-6).
 
 **I/O:** UTCX format 5. Formats 3 and 4 read through a migration that adds `.e.tol` and

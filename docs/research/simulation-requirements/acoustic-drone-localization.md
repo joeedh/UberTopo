@@ -116,11 +116,12 @@ Two research directions follow, and both drive UberTopo requirements:
 * **Mounting geometry.** Arrays sit on poles, rooftops, walls, vehicles. Surfaces within
   a few metres produce strong early reflections (1-30 ms) that dominate DOA bias. This
   local geometry needs **cm-level detail** up to 4-8 kHz: parapets, roof edges, the pole,
-  the enclosure. This is the strongest argument for **sensor-centric LOD**.
+  the enclosure. The need for this local detail argues more strongly than anything else for
+  **sensor-centric LOD**.
 * **Microphone heights above ground** set the ground-dip frequencies; terrain and ground
   type within ~10-50 m of each node must be accurate.
-* **Node positions and orientations** must be known to < 1 cm / < 1° in the model for
-  TDOA studies (1 cm ≈ 29 µs).
+* TDOA studies need **node positions and orientations** that the model records to better
+  than 1 cm and 1°. A position error of 1 cm shifts the arrival time by about 29 µs.
 * **Wind noise at the microphone** (turbulent pressure on the capsule) is a sensor-model
   effect but depends on local wind speed at the mount, which depends on the building wind
   field (see [vulnerability-surveys.md](vulnerability-surveys.md) on CFD-lite).

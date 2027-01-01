@@ -19,7 +19,7 @@ struct Source {
   enum class Kind : uint8_t {
     /** Nothing, for an optional input. */
     None,
-    /** A literal, which is among the values and not in the graph. */
+    /** The source is a literal, stored in the list of values instead of the graph. */
     Value,
     /** Input `id` of the definition's interface. */
     In,

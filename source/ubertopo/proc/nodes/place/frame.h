@@ -17,10 +17,10 @@ inline constexpr const char *kFrameType = "frame";
 struct Frame {
   /** In metres. */
   double at[3] = {0, 0, 0};
-  /** A quaternion w, x, y, z whose length isn't 1: a quarter turn about x is (1, 1, 0, 0). It has one form: the
-   * largest of the four is from 1 up to 2 without its sign, and the first one that isn't 0 is positive. There is no -0,
-   * in `at` either. So a quarter turn has the same bits however it was reached. Any other turn can have quaternions of
-   * different lengths, whose hashes differ. */
+  /** A quaternion w, x, y, z whose length isn't 1: a quarter turn about x is (1, 1, 0, 0). Each is stored in one form:
+   * the largest absolute value of the four is at least 1 and below 2, and the first nonzero one is positive. There is
+   * no -0, in `at` either. So a quarter turn has the same bits however it was reached. Any other turn can have
+   * quaternions of different lengths, whose hashes differ. */
   double turn[4] = {1, 0, 0, 0};
 };
 

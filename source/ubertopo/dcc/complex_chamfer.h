@@ -60,7 +60,7 @@ template <geom::CoordType C> struct ComplexChamfer : EditCommand<C, ComplexChamf
       const bool edited = r.refusal == ops::ChamferRefusal::Edit;
       return chamfer_detail::refusal(kLabel, r, edited && crosses(c, s.editor().report()));
     }
-    /* It is one transaction. If it ever were more, all of them would have to be taken over for undo to be right. */
+    /* It is one transaction. Should the command ever need several transactions, undo would only be correct if the block took over every one of them. */
     if (journal.undo_count() <= before) {
       return this->error(coredcc::StatusCode::Internal, "the chamfer is missing in the journal");
     }

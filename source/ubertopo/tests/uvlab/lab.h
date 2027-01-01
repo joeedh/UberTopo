@@ -205,7 +205,7 @@ bool load_case(const Lab &lab, const CaseInfo &info, CaseMesh &cm);
  * process exit code. */
 int export_blender(const Lab &lab);
 
-/** Runs the lab (see the header comment); the process exit code. */
+/** Runs the lab, which the header comment describes, and returns the exit code of the process. */
 int run_lab(const Options &o);
 
 /* ---- expectations (W8, gen/uv_cases/expect.h) ---- */

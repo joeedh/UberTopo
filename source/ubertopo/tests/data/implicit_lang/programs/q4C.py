@@ -1,5 +1,5 @@
 # A hollow street hydrant with two capped side outlets and a large open front outlet, on a slab with a guard frame.
-# Centimeters; the ground is z = 0 and the axis is the z axis.
+# Units are centimeters. The ground lies at z = 0, and the hydrant stands on the z axis.
 outlet_z = 58           # height of the side outlets
 ring_radius = 11        # the two rings on the barrel
 ring_tube = 1.2

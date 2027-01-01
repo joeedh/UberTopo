@@ -296,7 +296,7 @@ inline std::string frames_text(const Placements &items)
   return out;
 }
 
-/** Where the point @p number of a row's prototype is, in @p out. There are kPoints of them. */
+/** Writes to @p out the position of point @p number of a row's prototype. There are kPoints of them. */
 inline constexpr int kPoints = 5;
 inline void point_of(const Placements &items, int row, int number, double out[3])
 {

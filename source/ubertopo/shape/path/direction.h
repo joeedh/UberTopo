@@ -6,8 +6,8 @@
 
 namespace ubertopo::shape {
 
-/** A direction this close to an axis lies along it. The rest is what rounding leaves, and without it the frame is an
- * exact quarter turn. Over 2^27 m, twice kMaxCoordinate, that makes 0.13 mm. */
+/** A direction this close to an axis lies along it. The small remainder comes from rounding, and dropping the remainder
+ * gives an exact quarter turn for the frame. Over 2^27 m, twice kMaxCoordinate, that makes 0.13 mm. */
 inline constexpr double kAlongAxis = 1e-12;
 
 /** In plan, of the length 1. */

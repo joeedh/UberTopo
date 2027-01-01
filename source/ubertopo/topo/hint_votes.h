@@ -2,7 +2,7 @@
 
 /* The vote for a region's hint (design 01 §6, DEC-017): the hint of most of
  * its hinted sides, ties going to the smaller hint. The unbounded hint votes
- * like any other; what its win means is the caller's business. Used by
+ * like any other hint, and the caller decides how to treat an unbounded win. Used by
  * build_regions and by the editor's region embeds, so the two can't differ. */
 
 #include <cstdint>

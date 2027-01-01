@@ -13,10 +13,10 @@ namespace ubertopo::shape {
  * `axis`, `angle`, `extent` and `bands` the parts stay on its walls. The inputs mean the same, and 0 bands are the
  * same number. Only an `extent` of 0 isn't allowed, as a table doesn't know where the shape ends.
  *
- * - **Where a part goes:** where a corner of the shape would go, by the same function (move_place()). Between two cuts
- *   that is on a straight line, like the wall there.
- * - **How it turns on a cut**, up to 1 mm from it: by the angle of that cut, like floors and roofs that lie there. On a
- *   bent wall, which has a corner there, that is the middle between both sides.
+ * - **Where a part goes:** where a corner of the shape would go, by the same function (move_place()). A part between
+ *   two cuts moves onto a straight line, just as the wall between those cuts does.
+ * - **How it turns on a cut**, up to 1 mm from it: the part takes the angle of that cut, as floors and roofs on the cut
+ *   do. On a bent wall, which has a corner there, that is the middle between both sides.
  * - **Between two cuts of a bend:** by the middle angle of the band. A wall along the axis is one flat piece there, and
  *   the part lies flat on it. So the turn changes by half a band at a cut, as the wall does.
  * - **Between two cuts of a twist:** by the angle at its height. A twisted wall isn't flat there.

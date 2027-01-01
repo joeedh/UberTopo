@@ -13,8 +13,8 @@ The owner's decisions on the procedural systems, newest last. Work items are in 
 > ok for the skeletal system, I suppose it should live in coredcc with deformation code in ubertopo. we
 > already plan to author the graphs there anyway. we'll design the exact system later.
 
-- **Decided:** the skeletal system is in coredcc, and the code that deforms geometry is in UberTopo. The exact
-  design comes later.
+- The owner decided to put the skeletal system in coredcc and the code that deforms geometry in UberTopo. The
+  exact design comes later.
 - **Reading:** "skeletal system" covers skeletons, poses, animation curves and their editing.
 - **Consequence of DEC-027:** UberTopo's deformation code can't include or link coredcc, so it takes the pose as
   plain data (joint transforms and weights, say).
@@ -60,7 +60,7 @@ The answer is to six questions put to the owner on [procedural-generators.md](de
 
 ### PD-008: Generators build in `Lattice` coordinates
 - Booleans take only `Lattice` operands.
-- **Still to design:** how the quantum is chosen for each prototype and body.
+- We still have to design how the quantum is chosen for each prototype and body.
 
 ## PD-009: Fastening and mating are one op, `place.mate` (2026-12-20)
 
@@ -100,20 +100,21 @@ Enum parameters already work this way in the spike. Points 1 to 5 are needed. Th
    number depends on the order of the items. So the bridge has to get from a socket's value to the item's name.
 2. **The enum type needs a name of its own.** A group's input is written with the name of its type, and a link needs the
    same type at both ends. Two enums with the same items but different names are different types.
-3. **An enum type has to be registered by name and list of items, at run time.** The bridge makes its node types from
-   the op table, so there is no C++ enum behind them. Payload sockets need a C++ type each, which wouldn't work here.
-4. **The items have to be readable from the socket type,** so that the bridge can compare them with those of the op
-   table and refuse a difference.
+3. **coredcc has to let an enum type be registered at run time, by its name and list of items.** The bridge makes its
+   node types from the op table, so no C++ enum stands behind these enum types. Payload sockets need a separate C++
+   type for each socket type, so payload sockets can't carry these enums.
+4. **The bridge has to be able to read an enum's items from its socket type.** The bridge then compares these items
+   with the items in the op table and refuses any difference.
 5. **Every place that holds a value has to take an enum:** the literal of an input without a link, the default of an
    input of a group, and the inputs and outputs of nodes and groups.
-6. **No conversion is wanted** between an enum and an int, or between two enums. `proc/` converts only int and float. If
-   coredcc allows such a link, the bridge will refuse it.
+6. coredcc should not offer any conversion between enum and int or from one enum type to another. `proc/` converts only int and float.
+   If coredcc allows a link that needs one of these conversions, the bridge will refuse the link.
 
 ### PD-012: The samples of large terrain are kept outside the text
 - **Decided:** the text names a large set of samples by its hash, and doesn't hold the samples.
 - **Consequence, known to the owner:** running such a graph needs the data as well as the text.
 - **Why:** as text, the samples reach the 8 MB limit at about 350 × 350.
-- **Still to design:** how the data is stored and found, and at what size a set of samples moves out of the text.
+- We still have to design how the data is stored and found. We also have to choose the size at which a set of samples moves out of the text.
 
 ## PD-013 to PD-017: The evaluator core's five questions (2026-12-23)
 
@@ -165,7 +166,7 @@ The session recommended plan 9, and asked whether to write that into the plan an
 > for 3, presumably that should be user-controllable but default to mirrored.  for 1 that's fine but explicitly pick a plan
 > to do size in (instances should support rotation too).  for 2 that's fine.
 
-The questions are in [plan 4](plans/2026-12-24-placement-record.md), under "For the owner". The numbers in the quote are those of the chat: 1 is question 1 there, 2 is question 3, 3 is question 4.
+The questions are in [plan 4](plans/2026-12-24-placement-record.md), under "For the owner". The quote uses the question numbers from the chat. The chat's number 1 means the plan's question 1, its number 2 means question 3, and its number 3 means question 4.
 
 ### PD-019: Instances can be turned from plan 4 on, and get a size of their own in plan 8
 - **Decided:** each instance can have any rotation. A size of its own comes later, in a named plan.
@@ -199,7 +200,7 @@ The questions are in [plan 5](plans/2026-12-24-simple-building.md), under "For t
 
 ### PD-024: A `shape` while a part is made, a `body` at the end
 - **Decided:** ops that make geometry work on the type `shape`: points, faces and tables. `body.finish` makes the cell complex once, as the type `body`. A prototype takes only a `body`.
-- **Known to the owner:** it is one more type to learn, and a last step that must not be left out.
+- The owner knows that `shape` adds one more type to learn, and that `body.finish` is a last step that users must not leave out.
 
 ### PD-025: Copying placed parts into one body moves to plan 6
 - **Decided:** `body.realize` is built in [plan 6](plans/procedural-tasklist.md), whose poles and cross-arms are the first parts that touch.
@@ -216,12 +217,12 @@ The questions are in [plan 6](plans/2026-12-24-barriers-and-power-lines.md), und
 
 ### PD-027: A power line is several tables of placed parts, not one body
 - **Decided:** poles, arms, insulators, wires and posts are tables of instances. `body.realize` joins the solid parts into one body where a program needs that.
-- **Consequence:** wires are never part of that body. A program that needs both gets them separately.
+- As a consequence, `body.realize` never puts wires into the joined body. A program that needs both the body and the wires gets them separately.
 
 ### PD-028: What an op in the kept texts lacks gets a new op with another name
 - **Until migrations are built:** then an op can change ([PD-052](#pd-052-old-graphs-may-give-another-result-and-are-migrated-2026-12-30)).
 - **Decided:** no reader for several versions of an op for now. It can come when an op really has to change.
-- **The first case** is `body.set_columns`, for the porosity of a fence.
+- The first op to need such a change is `body.set_columns`, for the porosity of a fence.
 
 ### PD-029: A type `assembly` holds several tables that belong together
 - **Decided:** `body.realize` takes it. Plan 9 can use it to copy an assembly as one part (PD-018).
@@ -259,7 +260,7 @@ The questions are in [the plan](plans/2026-12-24-generated-output.md), under "Fo
 The questions are in [plan 7](plans/2026-12-25-terrain-and-road.md), under "For the owner". The session gave them in the chat with its recommendations, and asked whether to build the plan with these on the branch `procedural/terrain-road-plan`.
 
 ### PD-035: Ground and road are smooth curved faces
-- **Decided:** a tile is one `body` with curved faces, not flat triangles.
+- The owner decided to build each tile as one `body` with curved faces instead of flat triangles.
 - **Price:** curved ground can't be cut or joined with other solids. A cellar or a level building site needs an op that doesn't exist yet.
 
 ### PD-036: The ground is a solid block of earth
@@ -267,7 +268,7 @@ The questions are in [plan 7](plans/2026-12-25-terrain-and-road.md), under "For 
 
 ### PD-037: Plan 7 is approved
 - **Decided:** draft 2 is built, in its seven stages. The owner knew that the prototypes didn't use the type `body`, that no real elevation data was tried, and that only its author had checked the change of the proof in `curves/deviation.cc`.
-- **Promised:** a fresh agent reviews that change before it goes in.
+- We promised that a fresh agent will review the change to `curves/deviation.cc` before it goes in.
 
 ## PD-038: Bumpy ground may be slow for now (2026-12-26)
 
@@ -286,7 +287,7 @@ The question came after [plan 7](plans/2026-12-25-terrain-and-road-outcome.md#ti
 Both questions are from the plan [wires as copies](plans/2026-12-26-wires-as-copies.md#for-the-owner). The owner had pictures of a prototype.
 
 - **A click on a wire selects the object** and doesn't name the wire. A name would need a list of wires in the document's paths, with its own rules for undo and for wires that are gone. It can be added later without a change of saved documents.
-- **Thin wires may look rough for now.** Far wires are dotted in a picture with one sample, and the shadow of a wire on the ground is a row of spots. Making that better is work on forgedcc's renderer, for all thin things.
+- **Thin wires may look rough for now.** A picture with one sample shows far wires as dotted lines and shows the shadow of a wire on the ground as a row of spots. Making that better is work on forgedcc's renderer, for all thin things.
 
 ## PD-040: Repeated bodies as copies (2026-12-26)
 
@@ -305,8 +306,8 @@ The three questions are in the plan [bodies as copies](plans/2026-12-26-bodies-a
 
 The question was whether [plan 8](plans/2026-12-27-vegetation-stand.md#for-the-owner), draft 2, is approved with both recommendations, so that building starts.
 
-- **No ranged keys in the cache.** Section 3.8 of the core's design asked for them, so that a moved road recalculates only what is near it. Plan 8 gets nearly the same effect by placing the plants before the road is considered, and by finding results by their content. This closes OI-PC-7.
-  - The owner knew that one large result, such as the whole tile's ground, is still made again as a whole, and that tracking of regions can be added later through values that ops keep.
+- We decided not to add ranged keys to the cache. Section 3.8 of the core's design asked for ranged keys, so that moving a road recalculates only what is near the road. Plan 8 gets nearly the same effect by placing the plants before the road is considered, and by finding results by their content. This closes OI-PC-7.
+  - The owner knew that the cache still remakes a large result (such as the whole tile's ground) as a whole. The owner also knew that we can add region tracking later through values that ops keep.
 - **One size for each instance,** the same in all directions. A part that is attached to a resized one keeps its own size.
 - **Known:** the shares of the species that stand differ from those that the user states, and a small change of a share or a radius replaces many plants.
 - **After stage 9, on the same day:** the owner accepted about 1.2 s for a moved road on the 2 km tile, let the stop limit of the block's update leave out the road and the ground, and approved the extra stage 9b ([the plan](plans/2026-12-27-vegetation-stand.md#7-times-memory-and-the-stop-rule)).
@@ -318,7 +319,7 @@ The question was whether [plan 8](plans/2026-12-27-vegetation-stand.md#for-the-o
 The three questions are in [plan 9](plans/2026-12-28-small-site.md#for-the-owner), draft 2. The session asked whether the plan is approved with its recommendations and may be built on the branch `procedural/small-site`.
 
 - **Approved:** draft 2 is built, with a change in question 2.
-- **A paved drive joins the road.** It is a body of its own, so a seam can be seen. A road that ends at the gate, and a real junction, are left for later.
+- The plan joins a paved drive to the road. Because the drive has its own body, viewers can see a seam where the drive meets the road. Later work may instead end the road at the gate or build a real junction.
 - **Each copy of a finished assembly can have its own pose,** and plan 9 builds it. The session had recommended to leave it out. Example: 12 copied camera masts look in 12 directions. The owner knew that it takes about one more stage.
 - **Four things wait:** arrays, `merge`, moving an outline inwards, and buildings from a table that aren't rectangles.
 - **Known:** picking and cutting of the moving parts, and everything in forgedcc, weren't tested before the approval.
@@ -327,7 +328,7 @@ The three questions are in [plan 9](plans/2026-12-28-small-site.md#for-the-owner
 
 > yes
 
-Stage 5 of plan 9 found that a road which runs through the compound cuts into the level ground under buildings, and that nothing reports it. This is one of the plan's stop conditions. The session asked whether to add a small op that checks this and names the building, or to leave only the warning in the guide.
+Stage 5 of plan 9 found that a road which runs through the compound cuts into the level ground under buildings, and that nothing reports it. The plan lists such a finding among its stop conditions. The session asked whether to add a small op that checks this and names the building, or to leave only the warning in the guide.
 
 - **Approved:** the new op, as an extra stage 5b of [plan 9](plans/2026-12-28-small-site.md#5-stages).
 - **Why a new op:** `corridor.fit` is in kept texts and can't get inputs (PD-017).
@@ -341,10 +342,10 @@ Stage 5 of plan 9 found that a road which runs through the compound cuts into th
 
 The three questions are in [the plan](plans/2026-12-28-failed-outputs.md#2-for-the-owner), draft 2. The session first explained that a mistake is an edit after which the graph reports an error, and which kinds there are. Then it asked whether the plan is approved with its three recommendations and may be built on the branch `procedural/failed-outputs`.
 
-- **Approved:** an output that fails shows nothing, and the other outputs of the graph stay. This changes the text of PD-033, "a graph that fails shows nothing". Its reason stays: the same document always gives the same picture.
+- The owner approved the following rule: a failed output shows nothing, and the graph's other outputs stay. This changes the text of PD-033, "a graph that fails shows nothing". Its reason stays: the same document always gives the same picture.
 - **The last good output isn't kept.** The session had suggested that after plan 9 without naming PD-033. It can come as a setting of the host once forgedcc has a window.
-- **A block that shows all outputs stays empty** if one of them fails.
-- **forgedcc warns about an error in an output that no object shows.**
+- A block that shows all of a graph's outputs stays empty if any one output fails.
+- **If an output that no object shows has an error, forgedcc gives a warning.**
 - **Known:** an error found before the run still empties all blocks. The warning, and anything in forgedcc beyond the table of the plan's section 3, hadn't been tried.
 
 ## PD-045: A clicked part gives the key of its row (2026-12-28)
@@ -382,8 +383,8 @@ The two questions are in [the plan](plans/2026-12-29-wires-between-copies.md#2-f
 
 The two questions are in [the plan](plans/2026-12-29-merge-tables.md#for-the-owner), draft 2. The session gave them in the chat with its recommendations, and asked whether to build `merge` on the branch `procedural/merge-tables`.
 
-- **Approved:** a column that only one table has is an error that names it. The switch `common_only` leaves out all such columns. Known columns of placements are filled in.
-- **Approved:** rows of the two tables may draw the same random numbers, and the guide says so.
+- The owner approved that the op reports an error when only one of the tables has a column, and that the error names the column. The switch `common_only` leaves out all such columns. Known columns of placements are filled in.
+- The owner approved that a row of one table may draw the same random numbers as a row of the other table. The guide says that this can happen.
 - **Known:** the filled `copy_of` wasn't in the prototype. Faces of joined bodies can also get equal random numbers, and drawing before the merge doesn't help there.
 
 ## PD-049: Shapes twist and bend in graphs (2026-12-29)
@@ -414,7 +415,7 @@ The two questions are in [the plan](plans/2026-12-29-one-line-object.md#for-the-
 
 One of the two questions was whether to approve [the plan](plans/2026-12-30-drive-joins-road.md), draft 2, with both recommendations. The other was about a pull request in forgedcc.
 
-- **Approved:** the road's lane gets wider where the drive arrives, and a closing piece fills the rest. The drive stays a separate part. One body for the road and the drive was not chosen.
+- **Approved:** the road's lane gets wider where the drive arrives, and a closing piece fills the rest. The drive stays a separate part. The owner did not choose to make the road and the drive into one body.
 - **Approved:** the example `small_site` changes. Its frozen copy `kept/small-site-1` stays as it is.
 
 ## PD-052: Old graphs may give another result, and are migrated (2026-12-30)
@@ -425,7 +426,7 @@ The owner had asked why `sweep` can't get an input for its fineness.
 
 - **Decided:** a later version of UberTopo may give another result for an old graph. This ends the second half of PD-017's promise.
 - **Decided:** a plan for migrations is written, so that old graphs load after an op got other inputs, parameters or a new version.
-- **Reading:** old graphs still have to load. So until migrations are built, an op in a saved graph keeps its version, inputs and parameters, as the reader refuses anything else. Its results may change now.
+- **Reading:** forgedcc must keep loading graphs that users saved earlier. So until migrations are built, an op in a saved graph keeps its version, inputs and parameters, as the reader refuses anything else. Its results may change now.
 - **Reading:** a result shouldn't change by accident. The tests of the kept texts still compare results. Whoever changes one on purpose updates the expected value and says why in the commit.
 
 ## PD-053: `curve.chords` lets `sweep` follow a bend (2026-12-30)
@@ -445,7 +446,7 @@ The two questions are in [the plan](plans/2026-12-30-sweep-arcs.md#questions-for
 
 The three questions are in [the plan](plans/2026-12-30-graph-migrations.md#questions-for-the-owner), draft 2. forge-planner gave them in the chat with its recommendations, and asked whether to approve the plan with all three and to start stage 1.
 
-- **Approved:** only documents are migrated, not graph texts. This narrows PD-017's promise, which covered both. It takes effect when stage 2 is built.
+- The owner approved migrating only documents and leaving graph texts unmigrated. This narrows PD-017's promise, which covered both. It takes effect when stage 2 is built.
 - **Approved:** coredcc gets the function that runs when a graph is loaded. The owner had put off a similar one, stage G6, on 2026-12-13.
 - **Approved:** a migrated document doesn't count as changed.
 
@@ -456,7 +457,7 @@ The three questions are in [the plan](plans/2026-12-30-graph-migrations.md#quest
 The four questions are in [the plan](plans/2026-12-30-other-outlines.md#for-the-owner), draft 2. The session gave them in the chat with its recommendations and asked whether to build the plan with them.
 
 - **Approved:** `profile.inset` gives an error if an outline falls apart, and names the distance at which it does.
-- **Approved:** `roof.pitched` takes any outline and chooses the gables itself, at the ends of wings.
+- The owner approved that `roof.pitched` accepts any outline and puts gables at the ends of wings without being told where.
 - **Approved:** very finely divided round outlines may be refused, with an error that asks for fewer sides.
 - **Approved:** one building of `small_site` becomes L-shaped with a pitched roof. The frozen copy `kept/small-site-1` stays as it is.
 

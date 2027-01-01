@@ -140,7 +140,7 @@ Part of [the debugging guide](../debugging.md): flaky, slow or vacuous tests, mu
   - Sort a planar face by its T(f) once that has interior points
     (`half_planes_from_tess` in `topo/radial.h`).
   - When a check and the code it checks share a helper, a test must also assert the
-    geometric fact independently. Here that is "the radial order changed".
+    geometric fact independently. In the case above, the test should assert that the radial order changed.
 
 ## Death tests and compile-fail tests on Windows (clang-cl)
 
@@ -246,7 +246,7 @@ Part of [the debugging guide](../debugging.md): flaky, slow or vacuous tests, mu
 
 - **Symptom:** `test_proc_terrain_proof_large` failed in CI on three of eleven machines with "the file ... doesn't exist or can't be opened". It passed everywhere else, and always when run alone.
 - **Cause:** ctest had two tests from one program, with and without `--large`. Both wrote their samples into the same folder and deleted it at the end. With `-j` they run at the same time, so one deleted the file that the other was about to read.
-- **Fix:** each of them has a folder of its own.
+- **Fix:** give each of the tests a separate folder.
 - **Next time:** when `add_test` adds a second run of a program, look for paths that the program writes to. The working directory and compile definitions are the same for both.
 
 ## A table with its entries in another order gives other rows
@@ -283,7 +283,7 @@ Part of [the debugging guide](../debugging.md): flaky, slow or vacuous tests, mu
 
 - **Symptom:** a fault on purpose lets all threads of `fit/foot.cc` write to one variable, and every test passes in Release.
 - **Cause:** the compiler kept each thread's value in a register, so nothing went wrong in this build.
-- **Fix / technique:** tests that compare 1, 2 and 12 threads find wrong orders and missing pieces, but not every race. Only the thread sanitizer does, so wait for that job of CI before merging code with threads.
+- **Fix / technique:** run tests that compare the results of 1, 2 and 12 threads. Such tests find wrong orders and missing pieces, but they can miss a race. The thread sanitizer finds the remaining races, so wait for the thread sanitizer job in CI before merging code with threads.
 
 ## A fast path never runs, and every test passes
 
@@ -308,7 +308,7 @@ Part of [the debugging guide](../debugging.md): flaky, slow or vacuous tests, mu
   - Two calls of `rng()` in one argument list, so that Clang on Linux tested other bodies.
   - The check took every offset below 1e-4 for a rounding fault. A chamfered corner of a turned prism
     can have an edge 0.5 mm long whose offset along an axis is really 0.03 mm.
-- **How to tell:** `float` and `double` gave the same offset. A rounding fault depends on the type.
+- **How to tell:** compare the offsets from `float` and `double`. In this bug the two offsets matched. A fault caused by rounding would have given different offsets for the two types.
 - **Fix:** draw the numbers before the call, and set the limit by what the type can round: 1e-9 for
   `double`, 1e-5 for `float`.
 
@@ -321,7 +321,7 @@ Part of [the debugging guide](../debugging.md): flaky, slow or vacuous tests, mu
 
 ## A test program that crashed looks as if it had passed
 
-- **Symptom:** a chamfer test run by hand printed nothing for two seconds, which looked like success. It had stopped at an exception that nobody caught.
+- **Symptom:** a chamfer test run by hand printed nothing for two seconds, which looked like success. An uncaught exception had stopped the test early, without any message.
 - **Cause:** on Windows such a program ends with code `0xC0000409` and prints no message. Behind a pipe (`test.exe | tail`), the shell shows the last program's exit code.
 - **Fix / technique:** run tests with `ctest`, or look at `${PIPESTATUS[0]}`. To find the exception, catch `std::exception` around the call in a scratch copy and print `what()`.
 

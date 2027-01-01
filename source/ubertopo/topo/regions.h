@@ -16,11 +16,11 @@
  *     double: a filtered sum; |V| within its error bound is reported as a
  *     degenerate shell and the build fails (owner decision P2 §9.1).
  *  3. Nesting: each cavity and sheet shell A belongs to the region of the
- *     innermost outer shell B containing it (smallest enclosed volume). A and
- *     B sharing a face on opposite sides means "not inside"; otherwise the
- *     exact winding of B about a point of A decides (side_winding.h). The
- *     point is a vertex that isn't one of B's, else a point inside a face of
- *     A (from its T(f), face_tess.h). If it lies on B, A and B touch without
+ *     innermost outer shell B containing it (smallest enclosed volume). A does not
+ *     count as inside B if the two shells share a face on opposite sides. For any other
+ *     pair, the exact winding of B about a point of A decides (side_winding.h). The
+ *     function picks a vertex of A that B does not have. If B has every vertex, the
+ *     function takes a point inside a face of A (from its T(f), face_tess.h). If it lies on B, A and B touch without
  *     a recorded contact, and the build fails (TouchingShell). B's fins, the
  *     faces with both sides in B, are left out: their sides cancel, and what
  *     touches one is on the same side of B's walls as the fin.
@@ -37,7 +37,7 @@
  *     region set by persistent ID.
  *  7. Container hints (".v/.e.container_hint") resolve to region containers.
  *
- * The engine is topo/regions/ (RegionBuilder). It writes the face, side and
+ * RegionBuilder (in topo/regions/) does the work. RegionBuilder writes the face, side and
  * container columns only where they change (plan 2026-11-24 section 4.5). */
 
 #include <cstdint>

@@ -8,11 +8,11 @@
  *
  * - It ends once a few pairs are known. A mesh in which much crosses is as cheap
  *   as one in which nothing does.
- * - It has a budget, counted in work and not in time. Where very many triangles
- *   lie close to each other and none cross, it gives up instead of going on.
- * - Both ends, and so what it finds, are the same on every machine, whatever the
+ * - It has a budget, counted in work and not in time. The search gives up early when
+ *   very many triangles lie close together and none of them cross.
+ * - Both ends (and therefore the results) are identical on every machine for any
  *   number of threads.
- * - The answer about a pair is validate()'s: triangle_pair.h's exact test decides,
+ * - Each pair gets the same answer as in validate(): triangle_pair.h's exact test decides,
  *   on the same triangles, after a quick test has settled the clear cases
  *   (triangle_apart.h). */
 

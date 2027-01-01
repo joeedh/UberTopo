@@ -76,7 +76,8 @@ struct BodyParts {
     ident::PersistentId id;
     /** Places in `vertices`. */
     uint32_t from = 0, to = 0;
-    /** The number a of the curve, in steps (curves/catenary.h). With the two ends it says everything about it. */
+    /** The number a of the curve, in steps (curves/catenary.h). The number and the two end points fully define the
+     * curve. */
     double catenary = 0;
     /** In metres. */
     double radius = 0;

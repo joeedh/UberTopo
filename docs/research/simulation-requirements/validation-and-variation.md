@@ -13,11 +13,11 @@ knowledge, not re-verified online.
 ## 1. Why this matters for the environment model
 
 Simulation results will be used to (a) train detectors, (b) choose sensor sites and
-(c) argue that a defended site is adequately covered. All three need evidence that the
-simulated quantities match reality **within known error bars**. Many of those error bars
-come from the environment model: geometry simplification (LOD), material parameters and
-missing objects. UberTopo should therefore make its own approximations **explicit,
-controllable and recordable** (provenance), so validation studies can attribute
+(c) argue that a defended site is adequately covered. Each of these three uses depends on
+evidence that the simulated quantities match reality **within known error bars**. Many of
+those error bars come from the environment model: geometry simplification (LOD), material
+parameters and missing objects. UberTopo should therefore make its own approximations
+**explicit, controllable and recordable** (provenance), so validation studies can attribute
 discrepancies.
 
 ## 2. Verification and validation ladder
@@ -139,10 +139,10 @@ meshes: it can generate many plausible variants of a site and of generic environ
    scenario-based testing does in automotive (OpenSCENARIO/OpenDRIVE) [K].
 6. **Adversarial / falsification search**: optimise scenario parameters (Bayesian
    optimisation, evolutionary search) to find worst cases — the corridor or weather
-   condition where the defence fails. Requires the generator to be **callable in a loop
-   with parameter vectors** and to be fast at the survey LOD.
+   condition where the defence fails. Such a search requires a generator that a program can
+   **call in a loop with parameter vectors** and that runs fast at the survey LOD.
 
-**Requirements on the procedural core:**
+The procedural core has to meet these requirements:
 
 * Every random choice is a named, typed, bounded **parameter** with a distribution,
   exposed to an external sampler (no hidden randomness).

@@ -8,7 +8,7 @@ For whoever works on `dcc/proc/` or runs procedural graphs in a host. It isn't t
 
 ## From a plugin to its ops
 
-`dcc/plugin_nodes.h` is the header that plugins include. In its setup function a plugin describes each node with a `PluginNode` and gives it to `plugin_node()`.
+Plugins include the header `dcc/plugin_nodes.h`. In its setup function a plugin describes each node with a `PluginNode` and gives it to `plugin_node()`.
 
 - **Names:** the plugin writes `mytools.fin`. The op is `plugin.mytools.fin`, and the node type `proc.plugin.mytools.fin`. No op of the product may start with `plugin.`: `register_proc_graphs()` refuses it.
 - **The nodes are a part of the plugin** for coredcc's `PluginRegistry`, with the name `ubertopo.nodes` and the node types as its items. They are loaded, replaced and removed together with the plugin's commands: all or nothing.
@@ -16,7 +16,7 @@ For whoever works on `dcc/proc/` or runs procedural graphs in a host. It isn't t
   - `plugin_node()` finds those in names, and a node without a function or an output.
   - The part's `checkApply` finds those in types and defaults, as it has the kit's table. It then asks `check_plugin_ops`.
   - Without the kit `ubertopo.procedural`, the plugin is refused, and the error names the kit.
-- **The version of a plugin's op is always 1,** and it has no migration steps. Values and links go by the names of inputs and parameters.
+- Every plugin op has the version 1 and no migration steps. Values and links go by the names of inputs and parameters.
 
 ## The internal functions
 
@@ -30,7 +30,7 @@ For whoever works on `dcc/proc/` or runs procedural graphs in a host. It isn't t
 
 - **Call them in the scope of the plugin's kit** (`coredcc::KitScope`), which owns the node types. When coredcc checks a plugin for the first time, that scope has no kit yet. The check allows that.
 - **Types are indices in the table of `kit_ops(rt)`.** A plugin uses the product's types. It can't add one.
-- **A name belongs to one plugin.** One that the product, another plugin or another kit has is refused, and the message says who has it.
+- Each op name can have only one owner. Registration refuses a name that the product, another plugin or another kit already uses, and the message names the owner.
 
 ## What a change does
 
@@ -53,8 +53,8 @@ After a change, a node can have values that its op doesn't use. They stay in the
   - `the value of input span (5) is ignored: the node has no such input`, or `it is a parameter now`
   - `the value of input width (0.5) is ignored: the input has the type vec3 now`
   - `the value of parameter material ("brick") is ignored: it is an input now`
-- **There is no warning** for a value under a link, for one that is off, and for one of another type if the input has a value that fits.
-- **A text and an enum count as one type at an input.** The text is taken, and one that isn't an item is an error.
+- The loader gives no warning for a value under a link or a value that is off. A value of another type also passes silently if the input has a fitting value.
+- An input treats text and enum values as the same type. The input accepts a text value, and reports an error if the text is not an item of the enum.
 - **A block shows the warnings** in its member `warnings` after an update, together with those about links that don't work.
 
 ## What hosts have to do

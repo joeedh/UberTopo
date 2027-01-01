@@ -2,8 +2,8 @@
 
 /** \file
  * Faces split into triangles (plan
- * docs/plans/2026-12-27-bent-faces.md, stage 2). A face that will be bent has to be split first: a
- * triangle is always flat. */
+ * docs/plans/2026-12-27-bent-faces.md, stage 2). Callers have to split a face into triangles before
+ * bending the face, because a triangle always stays flat. */
 
 #include <cstdint>
 #include <span>

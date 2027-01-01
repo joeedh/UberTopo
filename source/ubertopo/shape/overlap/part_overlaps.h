@@ -64,10 +64,11 @@ struct PartOverlaps {
   struct Side {
     /** A place in `tables`. */
     int table = 0;
-    /** The materials of its faces that the other side crosses, sorted by their bytes. The empty name means that nobody
-     * stated one. Without any, the parts overlap but cross no face of each other. */
+    /** The materials of its faces that the other side crosses, sorted by their bytes. An empty name marks a face with
+     * no stated material. Without any, the parts overlap but cross no face of each other. */
     Vector<string, 2> crossed;
-    /** How many of its parts are in the group, each once. If both sides are one table, both say the same. */
+    /** How many of its parts are in the group, each once. The two sides report the same count if both sides are one
+     * table. */
     int parts = 0;
     /** How many of those stand wholly inside the other part. */
     int inside = 0;
@@ -109,7 +110,7 @@ struct PartOverlaps {
   /** In the order of the tables. */
   Vector<Rest> rest;
   Vector<SamePlace> same_place;
-  /** The one that was used. It is larger than the one asked for if the rounding of a place far away needs that. */
+  /** The one that was used. Rounding at a far-off place can force a value larger than the requested one. */
   double tolerance = 0;
   /** Pairs of parts whose boxes meet, and those that were compared. */
   uint64_t pairs = 0, compared = 0;

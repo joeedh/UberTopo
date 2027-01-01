@@ -59,7 +59,7 @@ holds several wires), Topologic, VGC, Q-Complex, and Blender BMesh in the abando
 * Algorithms must iterate over loops. Point-in-face tests, area, and tessellation must
   handle all loops. Tessellation needs a **constrained triangulation** (CDT, or
   ear-clipping with hole bridging done *internally and temporarily*) instead of a fan.
-* The loops must be **nested consistently**. Every inner loop must lie inside the
+* A face with holes requires that its loops be **nested consistently**. Every inner loop must lie inside the
   outer loop and inner loops must not overlap. This must be checked in the face's
   parameter space (see §4) and is part of validity checking
   ([05](05-invariants-operators-validity.md)).
@@ -77,8 +77,8 @@ holds several wires), Topologic, VGC, Q-Complex, and Blender BMesh in the abando
 ```
 
 **Who uses it:** Blender n-gons in practice, many polygon libraries, and ear-clipping
-triangulators (internally). OCCT **seam edges** on periodic surfaces are the same
-construct: one edge used twice by one face.
+triangulators (internally). OCCT's **seam edges** on periodic surfaces use the same construct, where
+one face uses one edge twice.
 
 **Benefits:** no new entity. Every face stays a single cycle, so half-edge, quad-edge,
 and G-maps work unchanged.
@@ -122,8 +122,8 @@ in disguise. Splitting edges are arbitrary (the same non-canonicity as bridges),
 there are more entities (memory, Booleans, ray-tracing BVH size). It makes the
 representation depend on the tessellation, which LOD must be free to change.
 
-**Verdict:** this is the **derived render/simulation tessellation**, not the master
-model.
+**Verdict:** use triangulation to produce the **derived render/simulation tessellation**, and keep
+it out of the master model.
 
 ### (D) Face groups over a disk-face mesh
 
@@ -153,10 +153,10 @@ topology. §3 explains why.
 
 ## 3. Subtleties that a robust design must handle
 
-### 3.1 "Outer" is not a topological property
+### 3.1 Topology alone cannot say which loop is "outer"
 On a planar face, the outer loop is the one whose signed area in the face frame is
-positive. On a **periodic** surface it is undefined: a cylindrical tank wall has two
-circular boundary loops and neither is outer. A spherical cap with a hole has two
+positive. A **periodic** surface gives "outer loop" no definition. A cylindrical tank wall has two
+circular boundary loops, and neither loop is outer. A spherical cap with a hole has two
 loops, and "outer" depends on which side you call the cap. On a torus patch it can
 be anything.
 
@@ -195,7 +195,7 @@ the terrain face. These are **inclusions**: lower-dimensional cells inside the o
 face. OCCT uses `INTERNAL` orientation, Q-Complex calls them inclusion topology, and
 in SGC they are just cells in the interior.
 
-Inclusions are **not loops**: they do not bound the face's area. Store them in a
+Do not model inclusions as loops, because inclusions do not bound the face's area. Store them in a
 separate per-face inclusion list, and keep them out of the loop machinery. Imprinting
 (splitting the face along the road) is a separate, explicit operator, used when the
 road must carry its own surface attributes.
@@ -205,9 +205,8 @@ A window hole is usually *filled* by another face: glass, an opening, or an aper
 The window face and the wall face share the loop's edges, so those edges become
 non-manifold edges with 3–4 radial faces: wall front, wall back (for a thick wall,
 the reveal faces), and glass. This is the strongest reason holes must be first-class
-*together with* a non-manifold radial cycle. A wall face with a window loop, plus a
-glass face sharing that loop's edges, is the canonical building-envelope
-configuration.
+*together with* a non-manifold radial cycle. Building envelopes typically pair a wall face that has
+a window loop with a glass face that shares the loop's edges.
 
 For acoustics and visibility, the aperture face carries the attributes that matter:
 transmission loss, open or closed state, glass type.
@@ -216,17 +215,17 @@ transmission loss, open or closed state, glass type.
 
 Loop classification (orientation, nesting, inside/outside) should be done **in the
 face's 2D parameter domain**, using the coedges' pcurves (parameter-space curves).
-In 3D it is ill-conditioned. This is the main reason to keep pcurves on coedges even
-for planar faces, where they are trivially an affine projection
+In 3D it is ill-conditioned. The need to classify loops in 2D is the main reason to keep pcurves on
+coedges even for planar faces, where each pcurve is trivially an affine projection
 ([07](07-geometry-embedding.md)).
 
 * Use exact or adaptive-precision 2D predicates (Shewchuk orient2d, and winding
   numbers over the polyline approximation with a certified error bound) for
   point-in-loop and loop-in-loop tests.
-* Periodic domains need the universal-cover trick. Unwrap pcurves onto a strip and
-  count the winding around the cylinder axis: a loop that winds once around is an
-  "essential" loop (like the two rims of a tank), and one that does not is a
-  contractible hole.
+* Periodic domains need the universal-cover trick. To classify the loops on a cylinder, unwrap the
+  pcurves onto a strip and count how often each loop winds around the cylinder axis. Call a loop
+  "essential" if it winds around once, as the two rims of a tank do. A loop that does not wind
+  around the axis forms a contractible hole.
 
 ## 5. Tessellation of faces with holes
 

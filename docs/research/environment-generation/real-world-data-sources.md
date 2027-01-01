@@ -82,11 +82,12 @@ See [urban-layout.md](urban-layout.md): Regrid (US parcels), Urban Atlas, GHSL, 
   LOD concept (interiors at any LOD, LOD4 removed) and added Space/Boundary concepts,
   versioning, dynamizers (time series) and point-cloud references. Heavy XML encoding.
 - **CityJSON 2.0** (https://www.cityjson.org): compact JSON encoding of the CityGML data model,
-  with CityJSONSeq for streaming. It supports the refined LODs (e.g. "2.2"). Its geometry model —
-  indexed vertex list, MultiSurface/Solid/CompositeSolid, *semantic surfaces per face* — is a good
-  **import/export target and a model of the minimum semantics we need**. Tools: cjio, CityJSON
-  loader for QGIS, val3dity validator (https://github.com/tudelft3d/val3dity), which checks ISO
-  19107 solid validity and is useful for validating our own output.
+  with CityJSONSeq for streaming. It supports the refined LODs (e.g. "2.2"). The CityJSON geometry
+  model (indexed vertex list, MultiSurface/Solid/CompositeSolid, *semantic surfaces per face*)
+  would serve well as an **import/export target and as a model of the minimum semantics we need**.
+  Tools: cjio, CityJSON loader for QGIS, val3dity validator
+  (https://github.com/tudelft3d/val3dity), which checks ISO 19107 solid validity and is useful for
+  validating our own output.
 - **Refined LODs**: Biljecki, Ledoux & Stoter 2016 (16 LODs, 0.0–3.3;
   https://3d.bk.tudelft.nl/hledoux/pdfs/16_ceus_lod_specs.pdf). Adopt this vocabulary.
 
@@ -164,9 +165,9 @@ Canopy height models and individual tree detection (vegetation placement); power
 | National LiDAR DTMs | DTM | 0.5–2 m | Many EU countries, open |
 | GEBCO / ETOPO / EMODnet | Bathymetry + topography | 15″ / ~100 m | See [water.md](water.md) |
 
-**Important:** a DSM includes canopy and roofs. Using GLO-30 as ground puts the ground on top of
-forests, which is fatal for acoustic ground-effect and LOS work. Always use a DTM (FABDEM or
-national) for ground, and model canopy/buildings separately.
+**Important:** a DSM (surface model) records the tops of tree canopies and roofs. Using GLO-30 as
+ground puts the ground on top of forests, which is fatal for acoustic ground-effect and LOS work.
+Always use a DTM (FABDEM or national) for ground, and model canopy/buildings separately.
 
 ---
 
@@ -195,8 +196,8 @@ national) for ground, and model canopy/buildings separately.
 - **Google Photorealistic 3D Tiles** (https://developers.google.com/maps/documentation/tile/3d-tiles):
   photogrammetric meshes of many cities, visually excellent. But the meshes are unsegmented,
   non-watertight and texture-baked, **and the Map Tiles API terms restrict caching, offline use
-  and extraction/derivative geometry** *(verify current terms)*. Usable as a live visual
-  backdrop in a viewer. Likely **not usable as a geometry source** for simulation.
+  and extraction/derivative geometry** *(verify current terms)*. The tiles can serve as a live
+  visual backdrop in a viewer. Simulation probably **cannot use the tiles as a geometry source**.
 - **Cesium ion / Bing / other photogrammetry**: similar caveats.
 - **I3S** (Esri / OGC Community Standard): scene layers, similar to 3D Tiles.
 - **OpenUSD**: AOUSD released **Core Specification 1.0 on 17 Dec 2025**

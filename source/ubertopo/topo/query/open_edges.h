@@ -24,7 +24,8 @@
  *    What is left is dropped: a missing face with two edges that aren't open, side by side, isn't found.
  *  - The outline of a face that exists isn't given as a loop. A hole in a face is.
  *
- * It knows nothing of what is a hole: the outside of a sheet is a loop too, and a loop needn't be flat. */
+ * open_loops() does not judge which loops are holes. The outer border of a sheet also forms a loop, and loops need not
+ * be flat. */
 
 #include <algorithm>
 #include <array>

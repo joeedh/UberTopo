@@ -51,8 +51,8 @@ the consumers.
 8. **One multi-modal material library** with layered assemblies: acoustic band
    coefficients and impedance models, PBR, spectral/thermal properties, RF
    permittivity/conductivity, with uncertainty distributions and provenance.
-9. **Real-time acoustic engines lack outdoor physics** (refraction, turbulence, ground
-   impedance), and noise-mapping tools output only levels. A C-UAS acoustic simulator
+9. **Real-time acoustic engines leave out outdoor effects** such as refraction, turbulence and
+   ground impedance, and noise-mapping tools output only levels. A C-UAS acoustic simulator
    will be a custom hybrid; UberTopo must export a native acoustic scene format.
 10. **The environment model is also a run-time input**: map-aware (echo-aware)
     acoustic localization and GNSS shadow matching use the site model in the deployed

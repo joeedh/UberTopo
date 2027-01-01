@@ -4,10 +4,11 @@
  * (docs/plans/2026-12-26-bodies-as-copies.md, section 2).
  *
  * - Bodies that are equal as drawn and have the same material from their placement are one *kind*. Equal as drawn means
- *   equal positions, normals, triangles, face rows and material names. The ids and the classes of the faces can differ,
- *   so what a face is has to come from the body that stands there, and never from the kind.
+ *   equal positions, normals, triangles, face rows and material names. Face ids and face classes can differ within a
+ *   kind, so a host must read a face's identity from the body placed at that spot and never from the kind.
  * - A kind is *listed* if it is placed at least kCopyTimes times, has at least kCopyTriangles triangles, and encloses
- *   exactly one space, which nobody has stated to be empty. So rooms, open sheets and hollow bodies stay in the mesh.
+ *   exactly one space, which nobody has stated to be empty. Rooms, open sheets and hollow bodies therefore stay in the
+ *   mesh.
  * - Nothing is listed unless the host asks for it (CopyRule). The rule depends only on the bodies, never on what was
  *   shown before. */
 
@@ -20,7 +21,8 @@ namespace ubertopo::shape {
 
 inline constexpr uint32_t kCopyTimes = 8;
 inline constexpr uint32_t kCopyTriangles = 100;
-/** The most copies in the list of a block, with its wires. It is what forgedcc takes in a whole scene. */
+/** The most copies in the list of a block, with its wires. forgedcc accepts at most that many copies in a whole
+ * scene. */
 inline constexpr uint64_t kMostCopies = uint64_t(1) << 20;
 /** Goes into the key of every BodyMesh. It has to change when an equal body gives another mesh. */
 inline constexpr uint32_t kBodyMeshVersion = 2;

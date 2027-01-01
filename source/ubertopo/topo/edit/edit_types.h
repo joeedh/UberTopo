@@ -62,13 +62,13 @@ enum class EditCode : uint16_t {
   NotProjectable,
   HoleOrientation,
   DegenerateLoop,
-  RadialTie, /* two faces at exactly equal angles about an edge */
+  RadialTie, /* Radial sort found two faces at exactly the same angle around one edge. */
   /* P3b */
   ChainNotSimple, /* an imprint/hole chain repeats, branches or is disconnected */
   NotEmbedded,    /* a chain element is not embedded in the face */
   HoleInside,     /* a hole would be nested in a new hole or island (refused) */
   EdgeShared,     /* a hole's edges or vertices belong to other faces */
-  Coincident,     /* weld: the vertices of a pair are not at the same point */
+  Coincident,     /* A weld was given a vertex pair with differing positions. */
   /* P4b */
   SurfacedFace, /* the edit would touch a face with a surface (plan P4b §5.2, OI-P4b-2) */
   /* results */

@@ -66,9 +66,9 @@ nearest thing to a published limit.
 
 A chip maker measured a [2.8 g peak near 300 Hz at half
 thrust](https://www.analog.com/en/resources/technical-articles/vibration-effects-drone-imus.html) on a commercial
-5-inch quadcopter, along with sensor errors that the vibration caused. That frequency is close to the 313 Hz shaft
-rate in the bench table above, so we think it is mainly rotor imbalance and not a frame mode, though the source
-doesn't settle it. The cures differ. Balancing or a [notch filter that follows motor
+5-inch quadcopter, along with sensor errors that the vibration caused. The 300 Hz peak is close to the 313 Hz shaft
+rate in the bench table above, so we think rotor imbalance mainly causes it and a frame mode does not, though the
+source doesn't settle the question. The cures differ. Balancing or a [notch filter that follows motor
 speed](https://ardupilot.org/copter/docs/common-imu-notch-filtering.html) handles imbalance, while a frame mode stays
 at one frequency and calls for a stiffer or better damped structure.
 
@@ -143,9 +143,9 @@ mode falls from 121 to about 104 Hz, the vertical one only to 63 Hz, and two mor
 which the motor rocks on the end of the arm. The shaft rate crosses those between half and full throttle, so the
 lowest mode isn't the only one to check.
 
-Second, a drone in the air is not clamped. When all four arms move up together, a 480 g body moves down, which raises
-that mode by about 16%, so a bench test and a flight log will differ. Third, the strands of the top and bottom skins
-usually run diagonally unless the slicer is told otherwise, which lowers the modulus.
+Second, a drone in the air has no clamp holding it. When all four arms move up together, a 480 g body moves down, which
+raises that mode by about 16%, so a bench test and a flight log will differ. Third, the strands of the top and bottom
+skins usually run diagonally unless the slicer is told otherwise, which lowers the modulus.
 
 The strength margin is large, about 7 along the strands, 4 if the arm were printed upright so that the stress crossed
 the layers, and 3 across strands. The frequency is the concern. The rotor passes 66 to 78 Hz at 3,900 to 4,700 rpm,
@@ -190,8 +190,8 @@ this drone has a problem depends on a number that no drawing contains.
 ### Predicting thrust
 
 Blade element momentum theory (BEMT) cuts the blade into strips, looks up lift and drag for each strip's
-cross-section, and balances the result against the momentum given to the air. It runs in milliseconds. Its weak point
-is the lift and drag tables: small rotors work at low Reynolds number, the ratio of inertial to viscous effects in the
+cross-section, and balances the result against the momentum given to the air. It runs in milliseconds. BEMT is weakest
+in its lift and drag tables. Small rotors work at low Reynolds number, the ratio of inertial to viscous effects in the
 flow, and [below about 100,000 performance degrades and tables become
 uncertain](https://iris.polito.it/retrieve/handle/11583/2970268/599554), particularly in hover. One university study
 found errors of [about 18% in thrust and torque coefficients, cut to about 6% with
@@ -210,14 +210,14 @@ cost for interactions that BEMT leaves out, such as a rotor close to an arm.
 
 ### Are printed propellers safe?
 
-Not predictably, and a first system shouldn't say that one is. A spinning blade pulls on its own root. For a blade of
-uniform section the stress is ½ρV², where ρ is density and V the tip speed, whatever the diameter. One maker's limits
-for its moulded propellers are [105,000 rpm divided by the diameter in inches for multirotor types and 150,000 for
-thin electric types](https://www.apcprop.com/technical-information/rpm-limits), or tip speeds of 140 and 200 m/s. For
-PETG those give 12 and 25 MPa from rotation alone, before thrust and vibration (our estimate; a tapered blade has
-less, a sharp root corner more). The upper figure is close to the 30 MPa quoted across layers and above the 22 MPa
-measured across strands. A blade printed standing on its hub puts that stress across the layers, and one printed flat
-keeps it along them but has a stepped, rough surface.
+No prediction of that speed can be trusted, and a first system shouldn't claim to give one. A spinning blade pulls on
+its own root. For a blade of uniform section the stress is ½ρV², where ρ is density and V the tip speed, whatever the
+diameter. One maker's limits for its moulded propellers are [105,000 rpm divided by the diameter in inches for
+multirotor types and 150,000 for thin electric types](https://www.apcprop.com/technical-information/rpm-limits), or tip
+speeds of 140 and 200 m/s. For PETG those give 12 and 25 MPa from rotation alone, before thrust and vibration (our
+estimate; a tapered blade has less, a sharp root corner more). The upper figure is close to the 30 MPa quoted across
+layers and above the 22 MPa measured across strands. A blade printed standing on its hub puts that stress across the
+layers, and one printed flat keeps it along them but has a stepped, rough surface.
 
 Test results are few and mixed. A printed PLA toroidal propeller [came apart between its layers at 21,000
 rpm](https://engrxiv.org/preprint/view/6524), at only 239 g of thrust. A 2026 study of a 9.4-inch PETG propeller
@@ -342,18 +342,18 @@ has. Apart from the wash on the arms described above, our judgement is that the 
 little compared with the rotors at blade-pass frequencies, because its panels are small beside the wavelength (0.7 m
 at 520 Hz). We found no measurement that separates the two, so this should be tested.
 
-What neither model gives is the unsteadiness that makes a real drone sound as it does. The flight controller varies
+Neither model gives the unsteadiness that shapes the sound of a real drone. The flight controller varies
 the four speeds constantly. A modelling study found that [periodic changes in speed add extra tones and random changes
 raise the level over a wide
 band](https://resolve.cambridge.org/core/product/C85346F3C57EFD2BD9F6B76DFBF492C8/core-reader), even when the changes
-are small. That needs a flight and control simulation with wind, or recordings. A sound chain should therefore join a
-flight simulation (speeds over time), a rotor model (tones and hiss per rotor) and measured motor spectra, and be
-checked against a recording of one motor and propeller on a stand. The same speeds and blade geometry drive the blade
-flashes that radar sees ([rf-propagation.md](../simulation-requirements/rf-propagation.md)).
+are small. Modelling those changes needs a flight and control simulation with wind, or recordings. A sound chain should
+therefore join a flight simulation (speeds over time), a rotor model (tones and hiss per rotor) and measured motor
+spectra, and be checked against a recording of one motor and propeller on a stand. The same speeds and blade geometry
+drive the blade flashes that radar sees ([rf-propagation.md](../simulation-requirements/rf-propagation.md)).
 
 ## What the rules ask for
 
-For most small drones, very little that a simulation would answer. The user is the customer, not a regulator.
+For most small drones, very little that a simulation would answer. The person who asks is the customer, and no regulator is involved.
 
 In the USA, the Part 107 rules for flight over people limit injury and not structural strength. [Category
 2](https://www.law.cornell.edu/cfr/text/14/107.120) requires that an impact be no more severe than a rigid object

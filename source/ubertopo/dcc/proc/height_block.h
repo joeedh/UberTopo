@@ -6,8 +6,8 @@
  *
  * - The samples are a proc::Grid, which nobody changes. A command that changes some of them (height_commands.h) puts
  *   another grid in the block. So the graph's run, which has the same grid without a copy, stays as it was.
- * - The rows go from south to north and the columns from west to east, in metres. The spacing isn't here but at the
- *   op, as it is one number that an author may want to change or link.
+ * - The rows go from south to north and the columns from west to east, in metres. The op, not the block, stores the
+ *   sample spacing, because an author may want to change or link that single number.
  */
 
 #include "ubertopo/dcc/proc/snapshot.h"

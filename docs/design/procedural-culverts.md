@@ -5,8 +5,8 @@
 
 In a culvert the road stays on its dam, and the river goes through the dam in a tunnel that is open at both ends. Use one for a brook, and a [bridge](procedural-bridges.md) for a river.
 
-- **A culvert is a gap that is closed again above the water.** The gap's two abutments are the side walls of the tunnel. The river's bed and the water go through as they are.
-- **`corridor.culvert`** makes what is above the tunnel: the lanes and slopes of the dam, a flat roof, and an upright head wall at both ends.
+- To make a culvert, the op closes a gap again above the water. The gap's two abutments are the side walls of the tunnel. The river's bed and the water go through as they are.
+- The op `corridor.culvert` builds the parts above the tunnel: the lanes and slopes of the dam, a flat roof, and an upright head wall at both ends.
 
 ## How to make one
 
@@ -26,10 +26,10 @@ culvert  = body.finish(shape: shape, inside: solid)
 
 `dug`, `water`, `line` and `lanes` are those of the [bridge's example](procedural-bridges.md#a-complete-example).
 
-- **The free height** is the 0.8 in `roofs`: from the highest water in the gap to the roof.
+- The value 0.8 in `roofs` sets the free height, measured from the highest water in the gap to the roof.
 - **`room`** has to be at least the free height plus `wall_height` plus 0.05 m, which is 1.15 m here. Give it about 0.3 m more, as the slopes beside the lanes are lower than the lanes. Nothing connects the two numbers, so change both.
-- **`margin`** is the dry ground between the water and the side walls. With the default of 3 m the tunnel gets much too wide.
-- **The culvert is a body of its own.** It touches the dam and isn't joined to it.
+- The parameter `margin` sets the width of dry ground between the water and the side walls. With the default of 3 m the tunnel gets much too wide.
+- The culvert is a separate body that touches the dam but isn't joined to the dam.
 
 ## A bridge and a culvert in one road
 
@@ -65,11 +65,11 @@ shape    = corridor.culvert(corridor: corridor, gaps: parts.rest, roofs: roofs)
 
 The graph is `source/ubertopo/tests/data/proc/bridge_and_culvert.graph.txt`, with `.values.txt` beside it, which has the heights of the ground too.
 
-- **The tile** is 180 m x 90 m, with samples 2.5 m apart. A river with a bed of 14 m and a brook of 4 m flow from the north to the south.
-- **The bridge** is 18 m long, with one pier and two railings of 9 posts each. The road is 2.8 m above the water.
-- **The culvert** is 6 m wide. The road is 1.5 m above the water, and the roof 0.8 m.
+- The tile measures 180 m x 90 m and has samples 2.5 m apart. A river with a bed of 14 m and a brook of 4 m flow from the north to the south.
+- The bridge is 18 m long and has one pier and two railings of 9 posts each. The road is 2.8 m above the water.
+- The culvert is 6 m wide. Measured from the water, the culvert's road is 1.5 m high and the culvert's roof is 0.8 m high.
 - **Outputs:** `tile`, `water`, `culvert`, `bridge` (an assembly) and `crossings` (the table of gaps).
-- **Things to try:** `number` of node 72 is the free height, and `room` of node 45 has to grow with it. `points` of node 13 is the brook's line, and that of node 14 the road's.
+- You can try these changes. The `number` of node 72 sets the free height, and `room` of node 45 has to grow by the same amount. The `points` of node 13 define the line of the brook, and the `points` of node 14 define the line of the road.
 
 ## The inputs of `corridor.culvert`
 
@@ -89,7 +89,7 @@ The graph is `source/ubertopo/tests/data/proc/bridge_and_culvert.graph.txt`, wit
 
 ## The head walls
 
-- **Level and straight.** The top is 10 cm above the highest place of the slope behind it. The wall is 30 cm thick, or down to 10 cm where there is no room.
+- The head wall has a level, straight top, which is 10 cm higher than the highest point of the slope behind the wall. The wall is 30 cm thick, or down to 10 cm where there is no room.
 - **A little turned from the road.** The wall follows the slope's own direction there, usually by about 2 degrees. In tight bends it was up to 20 degrees.
 - **Higher above the slope on uneven ground.** The slope's height changes along the wall, but the wall's top doesn't. Up to 12 m of width the largest distance was 0.55 m, and usually it is about 0.2 m.
 - **Outside of the lanes,** by at least 5 cm.
@@ -112,13 +112,13 @@ The graph is `source/ubertopo/tests/data/proc/bridge_and_culvert.graph.txt`, wit
 - **Many crossings are too wide.** A culvert goes square through the road and is as wide as the water from foot to foot of the dam. Of 2,200 random roads, whose rivers often cross at a slant or wind, 59% were refused for more than 12 m. A straight river at a right angle needs its own width plus about 1 m.
 - **Ground can come through a slope.** The ground beside the river stays in the tunnel, and it can be higher than a low slope. Up to 12 m of width this happened in 14 of 1,181 culverts, by at most 16 cm. In wider ones it was up to 2.3 m. It never came through the lanes.
 - **Very wide culverts can fail.** Without the limit, 4 of 2,200 roads had head walls that crossed a slope. `body.finish` finds that only with `check: full`. With 12 m it never happened.
-- **The tunnel is rectangular,** with a flat roof. There are no pipes, and no wing walls beside the head walls.
-- **The drawn slopes** of the culvert and the dam differ by up to 3 mm at the joint, and the lanes by up to 1 mm.
+- The tunnel has a rectangular cross-section and a flat roof. There are no pipes, and no wing walls beside the head walls.
+- At the joint between the culvert and the dam, the drawn slopes differ by up to 3 mm and the drawn lanes differ by up to 1 mm.
 
 ## What isn't checked
 
 - **Whether the roof is above the water.** The op doesn't know the water. Add the free height to `level`, as above.
-- **Whether a deck is in the same gap.** See `gap` above.
+- The op doesn't check whether a deck is in the same gap. See `gap` above.
 - **Whether the dam would hold,** or the tunnel is large enough for a flood.
 
 ## For code

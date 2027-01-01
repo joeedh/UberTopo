@@ -272,7 +272,7 @@ private:
         fitting.push_back(s);
       }
     }
-    /* half of the time one of the node itself, if it has any */
+    /* In half of the cases, pick one of the node's own, if the node has any. */
     std::vector<Socket> own;
     for (const Socket &s : fitting) {
       if (s.source.kind == Source::Kind::Node && s.source.id == n.id) {

@@ -50,8 +50,8 @@ inline bool is_crossing(topo::EditCode c, const topo::EditReport &rep)
          rep.validation.issues[0].code == topo::ValidateCode::FaceIntersection;
 }
 
-/** " at faces A and B" for a refused crossing. A face that isn't there any more is one that the edit made, and the text
- * says so. */
+/** " at faces A and B" for a refused crossing. For a face that no longer exists (a face that the edit had made), the
+ * returned text says that the edit made the face. */
 inline std::string crossing_place(const topo::CrossedFaces &x)
 {
   const bool a = x.id != ident::kNoId, b = x.other != ident::kNoId;

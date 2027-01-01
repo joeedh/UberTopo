@@ -224,7 +224,7 @@ inline Outcomes run(const Case &c, Way way, std::vector<Hash128> *hashes = nullp
   OutputBook book(table(), rule, c.depth, inputs, made, document);
   Outcomes out;
   for (const Content &content : c.outputs) {
-    /* each value goes before the next one comes, as nobody else has it */
+    /* Each value is freed before the next value arrives, because no one else holds the value. */
     Datum v;
     string why;
     ObjectPtr object = content.input >= 0 ? inputs[content.input].shared_object() : value_of(content, way);

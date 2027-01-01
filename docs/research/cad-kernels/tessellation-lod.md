@@ -2,8 +2,8 @@
 
 Part of [CAD kernels, representations and robustness](README.md).
 
-UberTopo's geometry is consumed by several simulators that want **different**
-meshes of the same world. This file covers:
+UberTopo has to build **different** meshes of one world for its acoustic, rendering,
+line-of-sight and other consumers. This file covers:
 
 - what each consumer needs,
 - how to tessellate without cracks,
@@ -78,7 +78,7 @@ differently. Standard techniques:
    or parameter domain). Shared vertices are shared by index, which guarantees
    watertightness topologically.
    - In UberTopo's non-manifold B-rep, an edge may have more than two faces.
-     The rule is the same: the edge owns its discretisation.
+     The same rule applies as before, namely that each edge owns its discretisation.
    - For edges that carry an analytic carrier (a clothoid alignment), the edge
      discretisation is the curve tessellation from the transcendental-curve
      track, driven by the LOD's chordal tolerance.
@@ -87,8 +87,8 @@ differently. Standard techniques:
    triangulation. Never leave a T-vertex: T-junctions crack under float
    rasterisation and leak acoustic rays.
 3. **Skirts / flanges** (terrain LOD practice) hide cracks visually by
-   extending tile edges downward. This is acceptable for **render only**,
-   never for acoustics or LOS, because it adds fake geometry.
+   extending tile edges downward. Use skirts for **rendering only**. Skirts add fake geometry,
+   which would corrupt acoustic and LOS results.
 4. **Locked boundaries in simplification.** Nanite builds a cluster DAG by
    grouping clusters, simplifying each group with its *outer boundary locked*,
    and re-splitting. Group boundaries change at each level, so no boundary
@@ -114,7 +114,7 @@ These are two orthogonal axes:
   In UberTopo this maps to **procedural rule depth**: which rules fire. For
   example, LoD2 = massing plus roofs, and LoD3 = plus openings, balconies and
   façade relief.
-- **Geometric LOD** is the chordal or angular error of curved-surface
+- **Geometric LOD** measures the chordal or angular error of curved-surface
   tessellation, plus simplification error.
 
 The procedural graph should take both as evaluation inputs:
@@ -161,15 +161,15 @@ outer hulls:
 
 ## 4. Simplification algorithms
 
-- **Quadric error metrics** (Garland & Heckbert 1997) are the default for
+- Use **quadric error metrics** (Garland & Heckbert 1997) by default to simplify
   triangle meshes. Add attribute-aware variants (Hoppe 1999) to preserve UV
   and material seams *(prior knowledge)*.
 - **Plane-based / structure-aware simplification** suits buildings: merge
   near-coplanar faces into planes, drop features below threshold, re-intersect
   the planes. This produces exact, large planar faces, which is ideal for
   acoustics. It is natural in the plane-based exact representation.
-- **Procedural simplification.** The most effective simplifier for generated
-  content is to **not generate** the detail. Re-evaluate the rules at a lower
+- Simplify generated content procedurally, which means that the generator
+  **never creates** the unwanted detail. Re-evaluate the rules at a lower
   semantic LOD. This gives clean coarse geometry, which decimation cannot.
 - **Volumetric simplification.** Voxelise or SDF at a coarse resolution, then
   extract with dual contouring. Robust to any input, including scans. It loses
@@ -181,7 +181,7 @@ outer hulls:
 
 ## 5. Adaptive tessellation per consumer: a profile system
 
-Define **consumer profiles** that parameterise evaluation and tessellation:
+We propose that UberTopo define one **consumer profile** for each simulator, holding its evaluation and tessellation parameters:
 
 ```
 profile acoustic_outdoor_200Hz_4kHz:

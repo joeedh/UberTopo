@@ -9,8 +9,8 @@
 namespace ubertopo::implicit {
 
 /** All values of a node in a box lie in [lo, hi]. If the node could be infinite or not a number at a point of the box,
- * the interval is everything(), and so is that of each node calculated from it. A comparison is the exception, since it
- * is 0 or 1 in any case. */
+ * the interval is everything(), and so is that of each node calculated from it. Comparison nodes are the exception,
+ * because a comparison always gives 0 or 1. */
 struct Interval {
   double lo = -std::numeric_limits<double>::infinity();
   double hi = std::numeric_limits<double>::infinity();

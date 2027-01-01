@@ -9,7 +9,7 @@
  *  - Worst area W:
  *    - OverBound: the faces with a judge triangle whose normalized angle
  *      distortion is over the bound's angle_p95 or whose |log2 area| is over
- *      its area_p95. The worst face w is the one whose triangle has the
+ *      its area_p95. Pick as w the face with the judge triangle that has the
  *      largest max(angle / angle_p95, |area| / area_p95). If no triangle is
  *      over, W = {w};
  *    - Overlaps: the faces of the chart's boundary segments that cross or

@@ -133,7 +133,7 @@ public:
     return out;
   }
 
-  /* the exact point, or one that is exactly on the line */
+  /* Holds the exact point (or a point exactly on the line). */
   ex::Point point(int r, const End &e) const
   {
     const Line &l = lines_[size_t(r)];

@@ -49,8 +49,8 @@ when consolidating): `attributes-and-queries/embedded-geometry-attributes.md`,
    the global Fresnel formulas suffer when $\kappa'$ is small. It also gives
    per-piece polynomial caches with error bounds, and bounds on curvature and
    turning that drive every adaptive algorithm.
-3. **Bertolazzi & Frego's work is the reference for clothoids.** Their G1 Hermite
-   fit reduces to one equation solved by Newton. Their G2 fit uses three arcs and
+3. **Follow Bertolazzi & Frego's work for clothoids.** Their G1 Hermite
+   fit reduces to one equation that Newton iteration solves. Their G2 fit uses three arcs and
    Newton on two equations. They also solved point-to-clothoid projection and
    intersection of clothoid splines. Their C++ `Clothoids` library is the obvious
    test oracle.

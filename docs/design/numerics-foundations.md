@@ -36,7 +36,7 @@ decisions is DEC-002, DEC-003 and DEC-009 in [decisions.md](decisions.md).
   | incircle | 4 | 203 |
   | insphere | 5 | 152 |
 
-- One documented bound follows: [2^-150, 2^200], or exactly 0. insphere is the binding case.
+- One documented bound follows: [2^-150, 2^200], or exactly 0. The `insphere` predicate is the one that sets this bound.
 - The `float` overloads have no restriction. Float granularity is at least 2^-149, so even degree 5
   stays above 2^-745.
 - Debug builds abort outside the domain. Release range checks stay on by default
@@ -86,8 +86,8 @@ decisions is DEC-002, DEC-003 and DEC-009 in [decisions.md](decisions.md).
 
 ## Random streams
 
-- Philox4x32-10 was chosen over Squares (core-data-model 04 lists both). It is well studied and
-  simple, and litestl pins it against the Random123 known-answer vectors.
+- Philox4x32-10 was chosen over Squares (core-data-model 04 lists both). Philox is well studied and
+  simple, and litestl pins the generator against the Random123 known-answer vectors.
 - Counter layout is `{elem_lo32, elem_hi32, draw, block}`. Range rejection advances `block`, never
   `draw`, so it cannot reuse the bits of `draw + 1`.
 - The key is `stream_key.lo ^ mixHash(stream_key.hi)`. The first version salted `ctr[3]` instead.

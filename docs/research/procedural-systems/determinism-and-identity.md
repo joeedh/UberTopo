@@ -89,9 +89,9 @@ bits = CBRNG( key = H(world_seed, generator_node_id, stream_name),
 
 - `generator_node_id` is the stable identity of the node/rule in the document (not its
   position in the graph), so rewiring the graph doesn't reseed everything.
-- `stream_name` is a **named purpose** (`"species"`, `"height"`, `"lean"`). Adding a new random
-  attribute uses a new stream and **does not disturb existing ones** — the key property for
-  controlled variation ("add random moss without changing which trees exist").
+- `stream_name` **names the purpose** of a stream (`"species"`, `"height"`, `"lean"`). Adding a
+  new random attribute uses a new stream and **does not disturb existing ones**. Controlled
+  variation depends on that property ("add random moss without changing which trees exist").
 - `element_stable_id` comes from the identity scheme below.
 - `draw_index` only for variable-count draws (e.g. number of branches), and then each branch's
   own randomness should use the branch's stable ID, not the draw index.

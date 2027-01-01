@@ -19,10 +19,11 @@ also the clearest example of a system whose layered history shows through.
 
 ### 1.1 Geometry model (SOPs)
 
-- A geometry ("detail", `GU_Detail`) holds **points**, **vertices**, **primitives** and a single
-  **detail** record. Points are positions that may be shared; vertices are per-primitive
-  references to points (the "corner" of a face); primitives are polygons, polylines, NURBS/Bézier
-  patches and curves, volumes, VDBs, packed primitives, etc.
+- Houdini calls a geometry a "detail" (`GU_Detail`). Points in a detail are positions that may be
+  shared. Vertices are per-primitive references to points (the "corner" of a face). Primitives are
+  polygons, polylines, NURBS/Bézier patches and curves, volumes, VDBs, packed primitives, etc.
+  Attributes can attach to points, vertices, primitives or the single **detail** record of the
+  whole geometry.
   ([attributes docs](https://www.sidefx.com/docs/houdini/model/attributes.html),
   [HDK geometry intro](https://sidefx.com/docs/hdk/_h_d_k__geometry__intro.html)).
 - **Attributes** are named, typed arrays on each of the four classes. Lookup precedence is
@@ -50,9 +51,9 @@ also the clearest example of a system whose layered history shows through.
   that propagates through these references; forum threads show recurring confusion about nodes
   recooking every frame unnecessarily
   ([forum example](https://www.sidefx.com/forum/topic/75482/)).
-- Granularity is **one node over all elements**. Editing a parameter that affects one building
-  recooks the node for all buildings. Per-piece work uses **For-Each loops**, which re-execute
-  their body per piece.
+- Each Houdini node processes every element in one cook. When a user edits a parameter that affects
+  one building, Houdini recooks the node for all buildings. Per-piece work uses **For-Each loops**,
+  which re-execute their body per piece.
 - **Compiled blocks** wrap a sub-network so it can run as a single verb chain without the
   per-node overhead; their main purpose is multithreaded For-Each loops. Restrictions: parameters
   are "left behind", stop conditions are unsupported, and blocks must be cleanly nested at
@@ -65,9 +66,9 @@ also the clearest example of a system whose layered history shows through.
 ### 1.3 VEX
 
 VEX is a C-like, SIMD-friendly shading/geometry language that runs a kernel per element
-(point, primitive, vertex, detail, or volume voxel) inside Attribute Wrangle / VOP nodes. It is
-the main reason Houdini is fast in practice: the node graph is coarse, the kernels are tight.
-Its random functions (`rand`, `random`) are hash-based and are usually seeded with `@ptnum`,
+(point, primitive, vertex, detail, or volume voxel) inside Attribute Wrangle / VOP nodes. Houdini owes
+its speed in practice mainly to VEX, because the node graph stays coarse and the kernels stay tight.
+VEX's random functions (`rand`, `random`) are hash-based and are usually seeded with `@ptnum`,
 which ties randomness to element *index*, so inserting or deleting an element re-randomizes
 everything after it (see [determinism-and-identity.md](determinism-and-identity.md)).
 
@@ -96,8 +97,9 @@ It supports **partial evaluation** — only requested outputs are computed. Houd
 graph rules so evaluation is "well-defined, self-contained and non-ambiguous", breaking older
 graphs ([APEX graphs](https://sidefx.com/docs/houdini/character/kinefx/apexgraphs.html),
 [20.5 updates](https://www.sidefx.com/docs/houdini/character/kinefx/apexupdates_H20.5.html)).
-APEX is aimed at rigging, but it is architecturally interesting: it is SideFX's own admission
-that a graph-as-value, pure, partially evaluable IR is the modern way to do it.
+SideFX aims APEX at rigging, but the architecture deserves attention. By building APEX, SideFX
+effectively admits that a modern evaluator should use a pure, partially evaluable IR that treats
+graphs as values.
 
 ### 1.6 Solaris / LOPs
 
@@ -162,8 +164,8 @@ simulation, for-each) each get their own lazy-function graph
 ([PR #109029](https://projects.blender.org/blender/blender/pulls/109029),
 [PR #112421](https://projects.blender.org/blender/blender/pulls/112421)).
 
-Important limitation: the evaluator is **not incremental across edits**. Geometry Nodes is a
-modifier; when anything the modifier depends on changes, the dependency graph (depsgraph, at
+The evaluator has an important limitation, since it does **not update incrementally after an edit**. Geometry Nodes
+is a modifier; when anything the modifier depends on changes, the dependency graph (depsgraph, at
 object/ID granularity) re-runs the modifier and the node tree is re-evaluated from its inputs
 (laziness prunes unused branches but there is no persistent per-node memoization between
 evaluations; caching is explicit via **Bake** nodes and simulation caches) *(based on knowledge
@@ -241,11 +243,12 @@ regeneration unless done through attribute overrides on the input shape; proprie
 
 ## 4. Unreal Engine PCG framework
 
-- **Data model**: PCG graphs pass collections of typed **PCG data**: *point data* (each point has
-  transform, bounds, density, color, steepness, **seed**, plus **metadata** attributes), *spatial
-  data* (landscape, splines, volumes, primitives, textures) that can be sampled into points,
-  *attribute sets* (tables), and since 5.4–5.5 dynamic meshes and more. In 5.6 the default point
-  container became a **structure-of-arrays** (`UPCGPointArrayData`) for memory and speed
+- **Data model**: PCG graphs pass collections of typed **PCG data**. The types include *point
+  data* (each point has transform, bounds, density, color, steepness, **seed**, plus **metadata**
+  attributes), *spatial data* (landscape, splines, volumes, primitives, textures) that can be
+  sampled into points, *attribute sets* (tables), and since 5.4–5.5 dynamic meshes and more. In 5.6
+  the default point container became a **structure-of-arrays** (`UPCGPointArrayData`) for memory
+  and speed
   ([API](https://dev.epicgames.com/documentation/unreal-engine/API/Plugins/PCG/UPCGPointArrayData));
   users reported regressions in Blueprint-heavy graphs that triggered conversions
   ([forum](https://forums.unrealengine.com/t/pcg-on-ue-5-6-is-slow/2689091)).
@@ -272,8 +275,8 @@ regeneration unless done through attribute overrides on the input shape; proprie
   to be generated at a coarser grid and passed down
   ([forum](https://forums.unrealengine.com/t/cross-partition-coherent-generation-in-pcg-with-hierarchical-runtime-generation/2728364)).
 
-Assessment. PCG is the most modern *production* design for **large-world, partitioned,
-streaming, budgeted** generation, and HiGen is a direct precedent for UberTopo's tiled
+Assessment. For **large-world, partitioned, streaming, budgeted** generation, PCG has the most
+modern *production* design, and HiGen is a direct precedent for UberTopo's tiled
 hierarchical generation. Limitations: point-cloud-centric data model (great for scattering,
 weak for topology and CAD); outputs are engine actors/ISM instances, so identity and edits are
 UObject-centric; node-granular invalidation; hand edits to generated actors are lost on
@@ -349,9 +352,10 @@ Limitations: 2D only; no incremental per-tile recomputation; whole-image granula
   ([glossary](https://openusd.org/release/glossary.html)). **Payloads** allow deferred
   loading; **variant sets** encode switchable alternatives (often LODs); **native instancing**
   shares prototypes.
-- USD's **layered, non-destructive override model** is the best existing solution to "hand edits
-  that survive regeneration": a generator writes a weak layer, users write a stronger layer,
-  and overrides are addressed by **prim path** (a stable, human-meaningful name, not an index).
+- For "hand edits that survive regeneration", USD's **layered, non-destructive override model**
+  offers the best existing solution. A generator writes a weak layer, users write a stronger
+  layer, and overrides are addressed by **prim path** (a stable, human-meaningful name, not an
+  index).
 - USD is *not* a procedural engine. **OpenExec** (preview in OpenUSD 25.08) adds a computation
   framework: it builds a computation graph from a stage, evaluates requested outputs on demand,
   caches results and invalidates them on input change; first use is rigging
@@ -361,9 +365,9 @@ Limitations: 2D only; no incremental per-tile recomputation; whole-image granula
   and sensor simulation (Isaac Sim — relevant to drone/sensor simulation pipelines)
   ([Omniverse](https://developer.nvidia.com/omniverse)).
 
-Assessment. USD should be an **interchange and composition target** for UberTopo (sensor
-simulators and renderers consume it), and its opinion/layer model is the right *conceptual*
-model for overrides. It should not be the internal geometry or evaluation model: USD's mesh
+Assessment. UberTopo should use USD as an **interchange and composition target** (sensor
+simulators and renderers consume it). USD's opinion/layer model is also the right *conceptual*
+model for overrides. USD should not be the internal geometry or evaluation model: USD's mesh
 schema has no topology, no B-rep, no non-manifold structure, and composition cost grows with
 prim count (millions of generated elements as prims is expensive).
 

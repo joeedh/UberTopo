@@ -16,8 +16,8 @@
 
 namespace ubertopo::dcc {
 
-/** Why the crossing isn't allowed, and what to do about it. @p face and @p other name the two faces, the one that
- * note.marked is about first, as "face 3f2a…". Empty for one that is gone. */
+/** Explains why the crossing isn't allowed, and what to do about it. @p face and @p other name the two faces as
+ * "face 3f2a…", and @p face names the face that note.marked refers to. Pass an empty string for a deleted face. */
 inline std::string crossing_text(const topo::CrossingNote &note, const std::string &face, const std::string &other)
 {
   if (note.now_solid) {

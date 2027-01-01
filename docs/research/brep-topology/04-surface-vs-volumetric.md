@@ -6,18 +6,18 @@ Part of [B-rep topology research](README.md). This is the core question from
 
 ## 0. Short answer
 
-**A 2-manifold surface representation is not enough. A full 3-manifold or volumetric
-mesh is not needed as the master model either.** What we need is a
+**UberTopo needs more than a 2-manifold surface representation. It also does not need a full
+3-manifold or volumetric mesh as the master model.** What we need is a
 **non-manifold, mixed-dimensional cell complex embedded in 3D space, with explicit
 3-cells (regions)**:
 
-* Region cells are bounded by face *sides* and are *not* required to be balls. A room
+* Face *sides* bound each region cell, and a region cell may have a shape other than a ball. A room
   with a column is a solid torus. A region of soil with a buried tunnel has a cavity.
 * Faces are shared between the two regions they separate. Each wall face exists
   **once**.
 * Lower-dimensional cells may float inside higher ones: sheets in air, wires in air,
   sensor vertices, and road centerlines on terrain.
-* The interior of a region is **not tessellated** in the master model. Volumetric
+* The master model stores only the boundary of a region and does **not tessellate** the region's interior. Volumetric
   meshes (tets, voxels, FDTD grids) are *derived* products, labelled by region.
 
 This is the "radial-edge / Parasolid general body / SGC" family. Implementation should
@@ -30,8 +30,8 @@ The rest of this file justifies that answer against the project's use cases.
 
 ## 1. Terminology (it matters here)
 
-* **2-manifold (surface):** every point of the surface has a neighbourhood that looks
-  like a disk (or a half-disk on the boundary). Half-edge meshes represent these.
+* **2-manifold (surface):** around every point, the surface looks like a disk (or like a half-disk
+  on the boundary). Half-edge meshes represent these.
 * **Non-manifold surface:** edges with k ≠ 2 faces, and vertices whose neighbourhood
   is several fans. BMesh represents these.
 * **3-manifold (with boundary):** every point has a ball-like or half-ball-like
@@ -106,10 +106,10 @@ equivalent separators.
 
 ### 2.3 Terrain, soil layers, water bodies, swamps
 
-* **Terrain** is a sheet (open surface). Its sides are *air above* and *ground below*.
+* **Terrain** is a sheet (open surface). A terrain sheet separates the *air above* from the *ground below*.
   To make "ground" a region, the model needs a bottom: a world box, or a soil-depth
-  skirt. CGAL Nef's **infimaximal box** is the elegant version: a symbolic box at
-  infinity that closes all regions.
+  skirt. CGAL Nef handles this elegantly with its **infimaximal box**, a symbolic box at infinity
+  that closes all regions.
 * **Soil and geology layers:** stacked sheets give layered regions (topsoil, clay,
   bedrock). These are needed if ground-borne acoustic coupling or seismic sensors are
   in scope. Even if only "soil vs. air" matters, the region structure makes
@@ -132,17 +132,16 @@ equivalent separators.
   density, trunk density). Individual trees are **inclusions** in that region:
   instanced bodies that are not merged topologically (see §5.3).
 
-A surface-only model can represent all the *interfaces*. It cannot tell you which
-medium you are in, which is the first question every propagation or visibility
-algorithm asks.
+A surface-only model can represent all the *interfaces*. Such a model cannot tell you which medium
+you are in, and every propagation or visibility algorithm asks for the medium first.
 
 ### 2.4 The atmosphere
 
 The air above a city is one region, or a few: stratified layers, or a street canyon
 separated from free air by a virtual sheet. Temperature and wind profiles refract
-sound strongly: upward refraction by day, downward at night or downwind. That
-is a **field over the air region**. Topologically it needs nothing beyond "this is the
-air region" and the ability to insert **virtual (non-physical) sheets** that partition
+sound strongly: upward refraction by day, downward at night or downwind. The model can store these
+profiles as a **field over the air region**. Topologically, the field needs only a marker for the
+air region and the ability to insert **virtual (non-physical) sheets** that partition
 regions for simulation: domain decomposition, perfectly matched layer (PML) boundary
 regions, and coverage cells. Virtual faces must be first-class and flagged
 `physical = false`, so that renderers and reflection solvers ignore them.
@@ -218,15 +217,16 @@ but fails here:
 
 1. **Region identity must persist.** Rooms, water bodies, and soil layers carry
    attributes (medium, semantic class, IDs referenced by scenario files). If regions
-   are recomputed, their IDs must be re-matched after every edit. That is a persistent
-   naming problem *at the volume level*, and it is avoidable.
+   are recomputed, their IDs must be re-matched after every edit. Re-matching the IDs creates a
+   persistent naming problem *at the volume level*, and explicit regions avoid that problem.
 2. **Computing regions is geometric and expensive.** It needs a radial sort of faces
    around every non-manifold edge (exact predicates on curved surfaces), shell
    extraction, and then *shell nesting* (which shell is inside which: point-in-solid
    tests with ray casting). For a city that is a large computation, and it must be
    robust.
-3. **Many operations must be region-aware anyway:** Booleans with selection
-   ("keep everything that is soil"), LOD refinement, and the infimaximal world box.
+3. **Booleans, LOD refinement and world bounding all need region information anyway.** For example,
+   a Boolean with selection can "keep everything that is soil", and the infimaximal world box closes
+   the outer regions.
 
 The right compromise: **regions are stored, but derivable.** The structure has a
 `rebuild_regions()` operation used after bulk imports and as a validity oracle. Normal
@@ -261,8 +261,8 @@ reasons:
    pcurve's natural home (the oriented edge-in-face) is a *pair of darts* (one per
    α2 side). That is workable but unnatural.
 
-Where G-maps shine is in **dimension-independent algorithms** (one code path for
-2D/3D), **volumetric meshing**, and **image-based segmentation**. If we need those, we
+Researchers get the most out of G-maps in **dimension-independent algorithms** (one code path for
+2D/3D), **volumetric meshing** and **image-based segmentation**. If we need those, we
 *derive* an LCC or OpenVolumeMesh from the master complex.
 
 ## 5. Recommended structure: a stratified non-manifold cell complex
@@ -297,8 +297,8 @@ graph TD
 Key economies relative to radial-edge:
 
 * **No face-uses or loop-uses.** A face side is `(face, bit)`. Face-uses are *implied*.
-* **One coedge per face-edge incidence**, not two. The coedge serves both sides of
-  its face, and the side is selected by orientation. The radial order around an edge
+* **Store one coedge, not two, for each face-edge incidence.** The coedge serves both sides of its
+  face, and its orientation selects the side. The radial order around an edge
   interleaves faces. The region in the *wedge* between radially consecutive coedges
   c_i and c_{i+1} is `face(c_i).region[side_facing_next]`. This is the PES idea.
 * **The disk cycle is not stored** in the frozen form (derive vertex → edge adjacency

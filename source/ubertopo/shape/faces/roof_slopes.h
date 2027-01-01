@@ -10,7 +10,7 @@ namespace ubertopo::shape {
 struct RoofSlopes {
   enum Fault : uint8_t {
     None,
-    /** The highest point is less than 1 cm above the eaves. */
+    /** Set when the highest point rises less than 1 cm above the eaves. */
     TooLow,
     /** The highest point is above the end of the grid. */
     TooHigh,
@@ -23,7 +23,7 @@ struct RoofSlopes {
   /** The points around the face above each side of the outline, counter-clockwise from above. The first two are the
    * ends of the side. */
   Vector<Vector<int>> faces;
-  /** By side: whether the face above it is upright, and no slope. */
+  /** Indexed by side. True if the face above the side is upright instead of sloped. */
   Vector<char> gable;
 };
 

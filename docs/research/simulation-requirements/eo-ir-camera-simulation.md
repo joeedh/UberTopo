@@ -91,9 +91,10 @@ Requirements:
 Apparent temperature depends on heat transfer history, so a thermal solver must run
 over the diurnal cycle (24-72 h spin-up) before rendering. Inputs per surface/part:
 
-* **Emissivity** (spectral or band-averaged) and **solar absorptivity**.
-* **Thermal properties of layered constructions**: conductivity, specific heat, density
-  and thickness per layer (wall assemblies, roofs, road pavement layers, soil).
+* Each material needs an **emissivity** (spectral or band-averaged) and a **solar
+  absorptivity**.
+* Layered constructions (wall assemblies, roofs, road pavement layers, soil) need thermal
+  properties for each layer: conductivity, specific heat, density and thickness.
   DIRSIG does not derive thermal models automatically; these properties must be supplied
   ([web] DIRSIG material reference).
 * **Internal boundary conditions**: heated interiors, HVAC exhausts, windows, vehicle
@@ -101,8 +102,9 @@ over the diurnal cycle (24-72 h spin-up) before rendering. Inputs per surface/pa
 * **Geometry for radiative exchange**: shadowing over time, sky-view factor, mutual
   radiation between facing surfaces (street canyons), which requires watertight
   enough geometry to compute view factors and solar shadows reliably.
-* **Water** (high emissivity ~0.98, high thermal inertia), **vegetation** (transpiration,
-  near-air temperature, low thermal inertia), **soil moisture**.
+* The simulation also has to treat **water**, which has a high emissivity (~0.98) and a high
+  thermal inertia. It has to treat **vegetation**, which transpires, stays near air
+  temperature and has a low thermal inertia. It also needs **soil moisture**.
 
 MuSES (ThermoAnalytics) computes target and terrain temperatures and at-sensor radiance
 from visible to mm-wave, and has been coupled to CameoSim (terrain geometry exported into

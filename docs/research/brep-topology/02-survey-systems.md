@@ -3,9 +3,13 @@
 Part of [B-rep topology research](README.md). For the academic structures these build
 on, see [01-survey-classical.md](01-survey-classical.md).
 
-Each system below gets the same five sections: **model** (what entities exist),
-**non-manifold / mixed-dimension**, **holes**, **regions**, and a **verdict** on what
-to copy and what to avoid.
+<!-- commentlint-off -->
+Every section below uses the same labels:
+
+- **Model** lists the entities that the system stores.
+- **Non-manifold / mixed-dimension**, **holes** and **regions** describe the system's support for each of these features.
+- **Verdict** recommends what UberTopo should copy or avoid.
+<!-- commentlint-on -->
 
 > Some details of the closed-source kernels (Parasolid, ACIS) come from public
 > functional descriptions, lecture material, and my background knowledge. They are
@@ -31,8 +35,8 @@ same region on both sides (an embedded sheet), wire edges and acorn vertices ins
 regions, and several solid regions sharing faces. That last case is the building with
 rooms and shared walls.
 
-**Holes.** A face may have any number of loops. Faces on periodic surfaces do **not**
-need seam edges: a cylinder face can be bounded by two circular loops. A full sphere
+**Holes.** Parasolid lets a single face own as many loops as the shape needs. Parasolid users do **not** need to
+add seam edges to periodic surfaces, because two circular loops can bound a cylinder face. A full sphere
 face can have no loops at all *(unverified detail)*.
 
 **Tolerant modeling.** Jackson (SMA 1995) introduced per-entity **local tolerances**
@@ -59,8 +63,8 @@ is flagged as inside or outside (a sheet embedded in a solid versus a free sheet
 **Regions.** ACIS has *lumps* (connected components) but no first-class "region
 between lumps". For analysis and meshing, ACIS ships a separate **Cellular Topology**
 component that layers 3D cells and 2D cells over the B-rep as attributes
-*(unverified detail)*. That a mature kernel had to bolt volumes on afterwards is
-evidence in itself.
+*(unverified detail)*. The need for a mature kernel to add volumes afterwards suggests that regions
+should be part of the core design.
 
 **Attributes and history.** Every entity is a C++ object (`ENTITY`) with an attribute
 chain. History and rollback use **bulletin boards** that record entity create, change,
@@ -95,7 +99,7 @@ TopoDS_Shape = { Handle(TopoDS_TShape) tshape;   // shared, holds sub-shape list
   face, and embedded faces in a solid. These are lower-dimensional inclusions in the
   SGC sense, and a useful idea.
 * `CompSolid` is a set of solids sharing faces: a weak cell complex.
-* **Seam edges:** faces on periodic surfaces (cylinder, sphere, torus) must have a
+* **Seam edges:** OCCT requires every face on a periodic surface (cylinder, sphere, torus) to have a
   seam edge that appears *twice* in the same wire, with two different pcurves (u = 0
   and u = 2π). Poles have *degenerated* edges. Both artifacts come from forcing
   every face to be a single parameter-space rectangle-like domain.
@@ -202,9 +206,9 @@ maps: a clean SoA design, and a good derived format.
   arrays. It has generic properties (attributes) on every entity type.
 * **Verdict:** shows that a cache-friendly array design for a full 3D complex is
   practical, with optional bottom-up caches. It has no curved geometry and no holes in
-  faces (faces are single half-edge cycles). It is a good **derived volumetric
-  format** for meshing and FDTD-style acoustic grids. It is also a good layout model
-  for our own design.
+  faces (faces are single half-edge cycles). The OpenVolumeMesh layout would serve well as a
+  **derived volumetric format** for meshing and FDTD-style acoustic grids. Our own design can also
+  copy the layout.
 
 ## 7. Topologic (Jabi et al., Cardiff)
 
@@ -227,8 +231,8 @@ maps: a clean SoA design, and a good derived format.
 ## 8. Vector Graphics Complex (Dalstein, Ronfard, van de Panne, SIGGRAPH 2014)
 
 * A 2D non-manifold cell complex for illustration: points, curves, and surfaces. Its
-  **faces are bounded by any number of cycles**. Holes are first-class, and cells are
-  *not* required to be disks. Edges can be closed (no vertices).
+  **faces are bounded by any number of cycles**. Users can model holes directly, and a cell may have
+  a shape other than a disk. Edges can be closed (no vertices).
 * Represents arbitrary *immersions* (overlaps allowed), unlike planar maps.
 * **Verdict:** a clean modern design for 2D. It suits road-network plan views and
   parcel and zoning maps. Its "a face is a set of cycles, a cycle is a sequence of

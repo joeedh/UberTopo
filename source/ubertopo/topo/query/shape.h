@@ -71,7 +71,7 @@ inline const char *shape_status_name(ShapeStatus s)
 
 /* ---- placements ---- */
 
-/** y = m x: rows of a 3x4 affine map (the last column is the translation). */
+/** An affine map from x to y, stored as 3x4 rows whose last column holds the translation. */
 struct Placement {
   double m[3][4] = {{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 0}};
 

@@ -52,7 +52,7 @@ is the one the code factors, as assembled: upper triangle, fixed variables remov
 | `sdhess` | `uv/param/tutte_sd.cc`: `IsoKind(SymmetricDirichlet)`, edge springs and the flip guard, gauge by `add_gauge`; the first `Newton` iteration's projected Hessian, at Tutte's start | 2 per vertex | every Newton iteration |
 | `tuttesym` | `uv/param/tutte.cc`, before `ldlt.compute(mv)`: the symmetrized mean-value Laplacian on interior vertices (boundary on the circle), GMRES's preconditioner | 1 per interior vertex | once |
 
-- **How they were exported** (not committed):
+- The matrices were exported with the following temporary code, which is not committed:
   - a temporary hook, `w9b_dump_matrix`, in litestl's `solve/csr.cc`. It was called
     from `Run::factor` in `solve/strategy.cc` (every factorization the solver core
     makes) and before `ldlt.compute(mv)` in `uv/param/tutte.cc`. It wrote the CSR
@@ -286,22 +286,23 @@ At 10⁶, single-threaded (§4.1–4.2):
 | Both, METIS quality, AVX2 | 3.81 s, 17× | 2.69 s, 15× | 0.54 s, 12.6× | 0.48 s, 10.9× |
 | Reference: CHOLMOD supernodal + METIS + OpenBLAS | 2.11 s | 1.66 s | 0.46 s | 0.51 s |
 
-- **The ordering alone:** 1.8–2.9× at 10⁶ (work 1.7–2.7×), 1.1–2× at 10⁵. It is cheap
-  to ship first, but a simplicial kernel stays at 2–3·10⁹ multiply-subtracts a second,
-  so `lscm` at 10⁶ still takes 16–24 s.
-- **The supernodal factorization alone:** 4–5.4× at 10⁶ and 2–2.7× at 10⁵. This is
-  the kernel rate (§4.2): 10–11.5·10⁹/s against 2–3·10⁹/s. W12's estimate of 3–5× on
+- The new ordering on its own gains 1.8–2.9× at 10⁶ (work 1.7–2.7×) and 1.1–2× at 10⁵.
+  Shipping the ordering first is cheap, but a simplicial kernel stays at 2–3·10⁹
+  multiply-subtracts a second, so `lscm` at 10⁶ still takes 16–24 s.
+- The supernodal factorization on its own gains 4–5.4× at 10⁶ and 2–2.7× at 10⁵. The gain
+  comes from the kernel rate (§4.2): 10–11.5·10⁹/s against 2–3·10⁹/s. W12's estimate of 3–5× on
   one thread holds. The AVX2 build adds 1.2–1.5× with the same bits.
-- **The two gains roughly multiply,** because one cuts the work and the other raises
-  the rate: about 13× on the grid and 7–10× on the sphere with SSE2, up to 17× with
-  AVX2.
+- The gains from the ordering and from the supernodal factorization roughly multiply,
+  because the ordering cuts the work and the factorization raises the rate. Together they
+  gain about 13× on the grid and 7–10× on the sphere with SSE2, and up to 17× with AVX2.
 - **At 10⁵ (L), the ordering's cost counts:** the prototype ND takes 0.2–0.5 s against
   AMD's 0.04 s, so MF + AMD (0.04 + 0.36 s) beats MF + ND (0.3 + 0.22 s) for a
   one-shot LSCM. A litestl ND near AMD's speed (§8.7 step 1), or ND only above a size
   threshold, removes the gap.
-- **The ordering quality gap:** the prototype is within 5 % of METIS's work on the
-  grid but 27–47 % worse on the sphere, where a level structure from a pole meets long
-  irregular separators. Vertex-separator refinement (Fiduccia–Mattheyses style) is the
+- The prototype ordering still trails METIS in quality. On the grid, the prototype's work
+  is within 5 % of the work with METIS. On the sphere, the prototype is 27–47 % worse,
+  because a level structure from a pole meets long irregular separators there.
+  Vertex-separator refinement (Fiduccia–Mattheyses style) is the
   usual fix and is in step 1.
 
 ## 6. Deterministic parallelism
@@ -335,7 +336,8 @@ At 10⁶, single-threaded (§4.1–4.2):
   - 16 threads: 4–5.5× at 10⁶. A tuned kernel would scale less (more bandwidth-bound);
   - LSCM at 10⁶: about 1–1.3 s of factorization at 16 threads, against CHOLMOD's best of
     1.6–1.8 s here, and identical bits at every thread count.
-- **Not a speedup:** the solve (§4.5) stays serial. It is 4 % of a factorization.
+- The plan does not speed up the solve (§4.5), which stays serial. The solve takes 4 % as
+  long as a factorization.
 
 ## 7. Other findings
 
@@ -362,8 +364,8 @@ At 10⁶, single-threaded (§4.1–4.2):
 
 - **Symptom:** the grid's `sdhess` at 10⁶ factors with AMD and METIS orderings, but
   `Ldlt` and MF both report `Singular` at the same step under the ND ordering.
-- **Cause:** `LdltOptions::pivot_rel` (2⁻⁴⁰) is relative to max |a_ii|. At Tutte's
-  start, the squashed triangles near the square's corners give a few hundred diagonal
+- The cause is that `Ldlt` measures `LdltOptions::pivot_rel` (2⁻⁴⁰) relative to max |a_ii|. At
+  Tutte's start, the squashed triangles near the square's corners give a few hundred diagonal
   entries up to 1.8·10¹², against a median of 23. The threshold is then 1.64. The
   rejected pivot is 1.57 on a row whose a_kk is 8.95: a ratio of 0.18, nothing like
   singular. AMD's smallest pivot is 1.92, only 17 % above the threshold.
@@ -427,8 +429,8 @@ Ashcraft & Grimes's relaxed supernodes (1989), Gilbert, Ng & Peyton's column cou
   - the schedule: subtree tasks, top fronts, and the update storage's peak size.
 - **Numeric:** `lx` (each supernode's m × w block, column-major, unit diagonal
   implicit), `d` (n), and one arena for the update matrices, sized in `analyze`.
-- **Column counts** by Gilbert, Ng and Peyton's algorithm (O(nnz(A)·α)), not the
-  prototype's row-subtree walk (O(nnz(L)), 0.3–0.4 s at 10⁶).
+- `analyze` computes **column counts** with Gilbert, Ng and Peyton's algorithm
+  (O(nnz(A)·α)) instead of the prototype's row-subtree walk (O(nnz(L)), 0.3–0.4 s at 10⁶).
 
 ### 8.3 Kernels
 
@@ -529,19 +531,19 @@ quality and ≤ 1 s at 10⁶. Each target leaves 1.15–1.4× of headroom over t
 | ABF++ (to convergence) | not measured | 5–8 Newton factorizations of LSCM's size × 5 s + the LSCM reconstruction ≈ 35–50 s | **60 s** | derived, as §8.3's L figure |
 | Tutte+SD (to convergence) | 1 563 s (24 Newton iterations × 64 s) | 24 × (5.1 + 0.3) s + start and setup (about 15 s) ≈ 145 s | **180 s** (less with factorization reuse) | §4.2 and the built log's profile |
 
-- **The L column stays.** LSCM at L: MF 0.22 s + ND 0.1 s + the rest ≈ 0.4 s, inside
-  0.8 s and the 0.5 s goal. Tutte+SD at L (target 5 s, today 20–28 s): 21 × 0.25 s
-  + 1 s ≈ 6 s on the grid, 4 s on the sphere. It needs AVX2 or factorization reuse to
-  meet 5 s on the grid.
+- The targets in the L column do not need to change. For LSCM at L, MF 0.22 s + ND 0.1 s +
+  the rest comes to ≈ 0.4 s, inside 0.8 s and the 0.5 s goal. Tutte+SD at L (target 5 s, today
+  20–28 s): 21 × 0.25 s + 1 s ≈ 6 s on the grid, 4 s on the sphere. It needs AVX2 or
+  factorization reuse to meet 5 s on the grid.
 - **Tutte+SD at XL needs §7.2's fix,** or its first Newton step may report `Singular`
   under an ND ordering.
 - Multithreaded, the same stages would be about 4× faster (§6); §8.3 doesn't count it.
 
 ## 10. Open questions for the owner
 
-1. **The default solver:** should `Solver` switch to `SupernodalSolver` for every size,
-   or only above a threshold (say n ≥ 2·10⁴)? A threshold keeps small systems' goldens;
-   one solver for every size is simpler to test.
+1. Which solver should be the default? `Solver` could switch to `SupernodalSolver` for
+   every size, or only above a threshold (say n ≥ 2·10⁴). A threshold keeps small systems'
+   goldens; one solver for every size is simpler to test.
 2. **ND or AMD by size:** ND only pays at L if it runs near AMD's speed. Keep AMD below
    a size threshold, or make ND the default and hold it to ≤ 0.1 s at 10⁵?
 3. **The 2 × 2 pattern (§7.1):** scalar assembly for ARAP (changes ARAP's bits, about
@@ -551,9 +553,9 @@ quality and ≤ 1 s at 10⁶. Each target leaves 1.15–1.4× of headroom over t
 5. **The XL targets of §9,** and whether Z1's 10⁶ points stay in the long tests once
    the factorization is about 10× faster (Tutte+SD's long test would go from about two
    hours to about 15 minutes).
-6. **The ordering's quality bar:** is "within 10 % of METIS on Z1's sphere" the right
-   acceptance for step 1?
-7. **Relaxed mode:** agree that W9b needs none (§8.5)?
+6. Should step 1 accept the ordering when its quality is "within 10 % of METIS on Z1's
+   sphere"?
+7. Do you agree that W9b does not need a relaxed mode (§8.5)?
 
 ## 11. Where the benchmark lives
 

@@ -1,8 +1,8 @@
 #pragma once
 
 /* The straight skeleton of an outline: all sides move to their left at the same speed, until nothing is left or up to a
- * distance. What a side passes over is its face. As a roof, the face is the slope above that side, and the paths of the
- * corners are the ridges, hips and valleys (docs/plans/2026-12-30-other-outlines.md, "The calculation"). */
+ * distance. What a side passes over is its face. On a roof, each face forms the slope above its side, and the corner
+ * paths form the ridges, hips and valleys. See docs/plans/2026-12-30-other-outlines.md, "The calculation". */
 
 #include "ubertopo/shape/profile/outline.h"
 #include "ubertopo/shape/skeleton/plane.h"
@@ -27,7 +27,8 @@ struct SkeletonOptions {
 /** A place where paths of corners begin, meet or end. */
 struct SkeletonNode {
   PlaneVector at;
-  /** How far the sides had moved when they were here. On a roof, times the pitch it is the height above the eaves. */
+  /** How far the sides had moved when they were here. Multiplying the distance by the roof pitch gives the height above
+   * the eaves. */
   double distance = 0;
 };
 
@@ -58,7 +59,7 @@ struct Skeleton {
   {
     return int(directions.size());
   }
-  /** The nodes of a side's face. The first two are the ends of the side: its own corner, then the next one. */
+  /** The nodes of a side's face. The list starts with the side's own corner and then the next corner. */
   std::span<const int> face(int side) const
   {
     return std::span(face_nodes.data() + face_starts[side], size_t(face_starts[side + 1] - face_starts[side]));

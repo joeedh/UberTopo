@@ -21,7 +21,7 @@ Vector<EndPlane> list_end_planes(const Ring &ring);
 /** Three planes and their common point. */
 struct Meeting {
   const Plane *plane[3];
-  /** The volume that their normals span: the smaller, the less exact is the point. */
+  /** The volume that the normals of the three planes span. A smaller span gives a less exact point. */
   double span;
   V3 at;
 };

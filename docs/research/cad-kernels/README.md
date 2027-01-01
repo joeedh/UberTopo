@@ -47,14 +47,14 @@ the session's network policy.
 4. **Manifold** (Apache-2.0) is the best drop-in float Boolean: always-manifold
    output, symbolic perturbation, provenance ids. It has been adopted by
    OpenSCAD and Blender 4.5. It requires manifold inputs and is not exact.
-5. **Environment geometry is mostly planar, 2.5D, swept or statistical.** It
-   is not free-form NURBS. Curved content (roads, terrain, tanks) is better
+5. **Environments consist mostly of planar, 2.5D, swept or statistical geometry.**
+   Free-form NURBS make up little of it. Curved content (roads, terrain, tanks) is better
    kept as procedural/analytic carriers and tessellated per LOD than
    intersected as NURBS.
 6. **Large coordinates.** Float is unusable beyond a few km: about 1 mm ulp at
-   10 km and 0.5 m at Earth-centred coordinates. The answer is geodetic
-   anchor, then a site frame (double), then **tile-local integer lattices**
-   for exact work, then camera-relative float on the GPU. Plane-based
+   10 km and 0.5 m at Earth-centred coordinates. Use a chain of frames:
+   a geodetic anchor, a site frame (double), **tile-local integer lattices**
+   for exact work, and camera-relative float on the GPU. Plane-based
    arithmetic with about 26-bit inputs fits in 256-bit fixed-width integers,
    which is about 6.7 km at 0.1 mm or 67 km at 1 mm per tile.
 7. **Acoustic consumers need watertight, coarse, coplanar-merged polygons with
@@ -68,7 +68,7 @@ Build a **procedural evaluator** whose integration layer is an **exact,
 plane-based, polyhedral, non-manifold B-rep** (faces with holes, 3-cells,
 attributes, provenance) in **tile-local integer frames**. Peer it with:
 
-- **exact 2D arrangements** for roads, parcels and footprints,
+- **exact 2D arrangements** for the layout of roads, parcels and footprints,
 - **heightfield/TIN** terrain with exact CDT breaklines,
 - **OpenVDB** sparse volumes for vegetation and media,
 - analytic curve and surface carriers as attributes.

@@ -21,9 +21,10 @@ fuel grains. It has none in the hot, high-pressure or liquid-oxygen parts of a l
 
 A liquid engine burns a fuel and an oxidiser in a chamber and expands the gas through a nozzle. In a pump-fed engine,
 a turbopump (a turbine and one or more pumps, usually on one shaft) raises the propellants to high pressure. The
-injector is the plate that mixes them at the head of the chamber. In a regeneratively cooled engine one propellant
-first runs through narrow channels in the chamber wall and takes its heat away. Ducts connect all this, and flexible
-sections let the engine swing on its gimbal (the pivot used to steer) and take up thermal growth.
+injector is the plate at the head of the chamber that mixes the fuel with the oxidiser. In a regeneratively cooled engine
+one propellant first runs through narrow channels in the chamber wall and takes the wall's heat away. Ducts connect all
+these parts, and flexible sections let the engine swing on its gimbal (the pivot used to steer) and take up thermal
+growth.
 
 Each part has its own dominant physics, yet the parts strongly affect each other. In several of the failures below the
 trouble was a load that the design had not expected, and not a known problem solved inaccurately.
@@ -154,12 +155,12 @@ the pump missed its requirement. Water, the usual substitute for the real propel
 simulations of one inducer, [liquid oxygen cooled as it boiled, which delayed and softened the loss of
 head](https://ntrs.nasa.gov/citations/20040086685).
 
-**Leakage and axial thrust** are where cheap models do well. NASA's network code GFSSP [matched the pressures and
+Cheap models do well on **leakage and axial thrust**. NASA's network code GFSSP [matched the pressures and
 temperatures measured inside one turbopump well](https://ntrs.nasa.gov/citations/19980197470), given some boundary
-values from the test. The axial thrust was calculated and not measured, and changing one loss coefficient moved it by
-up to 55%. On another pump the code matched most pressures but [missed one drain line, probably because a seal had
-lifted off its seat](https://www.nasa.gov/wp-content/uploads/2024/04/gfssp-turbopump-aiaa1999.pdf). In such models the
-error comes from a gap, area or loss that isn't what was assumed.
+values from the test. The study calculated the axial thrust and did not measure it, and changing one loss coefficient
+moved the calculated thrust by up to 55%. On another pump the code matched most pressures but [missed one drain line,
+probably because a seal had lifted off its seat](https://www.nasa.gov/wp-content/uploads/2024/04/gfssp-turbopump-aiaa1999.pdf).
+In such models the error comes from a gap, area or loss that isn't what was assumed.
 
 ## Combustion and injectors
 
@@ -297,8 +298,8 @@ machine](https://www.nasa.gov/organizations/nesc/nasa-additive-manufacturing-sta
 Material data is collected only from qualified processes. Test pieces are printed with the parts, and their results
 are compared with a reference distribution by statistical control charts. For the most critical classes of part, each
 build carries [six tensile and two high-cycle fatigue coupons][s14]; the lowest class of part needs two tensile ones.
-A result outside the chart, or any unplanned stop of the build, is recorded as a nonconformance. The failed chamber
-was a development part and not subject to this standard.
+The process records a nonconformance for a result outside the chart (or for any unplanned stop of the build). The failed
+chamber was a development part and not subject to this standard.
 
 For our system that means a material record keyed by machine, feedstock, parameter set and post-treatment, with raw
 coupon results attached and a warning when a new coupon falls outside the history. It would work unchanged for an FDM
@@ -361,7 +362,7 @@ In the order we would consider them; all but the second are useful outside rocke
    ([assembly-fem.md](assembly-fem.md)), and the Falcon 9 line shows the need. Added mass of contained liquid has to
    be included.
 2. **Cooled-wall geometry and meshes.** Channels swept over a contour, manifolds, ribs, and one description that gives
-   a slice, a sector and the full part. This is the item where a kernel has a real advantage over a general mesher.
+   a slice, a sector and the full part. A kernel has a real advantage over a general mesher on this item.
 3. **One-dimensional networks taken from CAD,** with lengths, areas and bends measured from the model. We could solve
    simple steady networks and export larger ones.
 4. **Thermal and elastic-plastic analysis of components,** with heat transfer coefficients supplied by the user or by
@@ -371,8 +372,8 @@ In the order we would consider them; all but the second are useful outside rocke
 
 The items to leave to others are LES and combustion stability, cavitation, seal coefficients and rotor stability,
 flutter, side loads, supercritical CFD, and shock. We would write geometry, named surfaces and meshes for them, and
-read back temperature, pressure and heat-flux fields and map them onto our own structural mesh. That mapping is the
-piece of the exchange we should own.
+read back temperature, pressure and heat-flux fields and map them onto our own structural mesh. We should own the code
+that maps those fields.
 
 Two conditions could change this plan. The customers are few, and many have in-house tools and strict limits on where
 data goes. In the US, technical data on [rockets and their components falls under export

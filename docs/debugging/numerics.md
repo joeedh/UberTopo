@@ -173,8 +173,7 @@ Part of [the debugging guide](../debugging.md): predicates, determinism, certifi
 - **Symptom:** `build_daylight` at tol 2⁻¹⁴ could not certify the edge ending at a
   cut/fill switch. Each round halved every fit piece under that edge, and after 8 rounds
   the ground side still returned +inf.
-- **Cause:** to make d exactly 0 at the switch, the last Hermite piece was made to end
-  at 0 at s* − λ, and a power-of-two piece of length λ followed. With λ ≈ 2⁻¹⁰ m, the
+- **Cause:** the fit made the last Hermite piece end at 0 at the position s* − λ. After the last Hermite piece came one more piece with a power-of-two length λ, which made d exactly 0 at the switch. With λ ≈ 2⁻¹⁰ m, the
   true d at s* − λ is |d′|·λ ≈ 10⁻⁴, so the fit was off by more than tol there. No amount
   of halving moves that point.
 - **Fix / technique:**
@@ -338,8 +337,8 @@ Part of [the debugging guide](../debugging.md): predicates, determinism, certifi
     the face's axis whether a corner is on a line, but compared the points with all three coordinates. On a face square
     to x, rounding in x could hide a corner that was in the way, and the cut was refused with `NotProjectable` or
     `HoleOnChord`.
-  - **How to spot it:** a lexicographic order is safe for finding an extreme point, for sorting, and for points that are
-    exactly on one line. It is wrong for points that were rounded onto a line. To test such code, move single
+  - **How to spot it:** search the code for lexicographic comparisons. Such comparisons give correct results when the
+    code finds an extreme point, sorts, or orders points that lie exactly on one line. It is wrong for points that were rounded onto a line. To test such code, move single
     coordinates of an ordinary mesh by one rounding step, in both directions. Turned meshes don't show the fault.
 
 ## Two nearly parallel faces seem to cross at the edge that they share
@@ -354,14 +353,14 @@ Part of [the debugging guide](../debugging.md): predicates, determinism, certifi
 
 - **Symptom:** the chamfer corner solver refuses a convex corner with `TooManyPlanes`, although there is no limit for convex corners. A slightly
   different distance works. Of 3,000 regular pyramids with rounded corners, 283 were refused.
-- **Cause:** all chamfers of a regular pyramid meet in one point. With corners rounded to the lattice, they meet in several points a few
+- **Cause:** on a regular pyramid, every chamfer passes through a single common point. With corners rounded to the lattice, they meet in several points a few
   steps apart. Those that round to the same lattice point became one and the others didn't, so an outline ran back along itself. The solver took
   the corner for one with several ways, which has the limit.
 - **Fix / technique:** merging the points that share a cell isn't enough, since two close points can lie in neighbouring cells. If the
   outlines come out wrong, `find_convex` (`ops/chamfer/corner_search.cc`) tries again with 2, 4, 8 and 16 steps.
 - **The outlines can also be right before rounding and wrong after it,** when points half a step apart are rounded to places in another order. Then the
   editor refuses, and `ops::chamfer` plans again with points up to 16 steps apart made one.
-- **How to spot it:** test regular shapes after rounding, not only random ones. Random corners almost never have more than three planes near one
+- **How to spot it:** besides random shapes, test regular shapes after rounding. Random corners almost never have more than three planes near one
   point. Turn the shape too: with equal chamfers at the tip of a tilted pyramid, 11 of 400 failed, but only 1 in 2,000 calls of a random
   sweep.
 
@@ -373,7 +372,7 @@ Part of [the debugging guide](../debugging.md): predicates, determinism, certifi
   two lattice cells, so it kept both. The planner then puts points exactly onto old edges, and both landed in the same place.
 - **Fix / technique:** decide which points are the same after the last change of their coordinates, not before
   (`join_points` in `ops/chamfer/corner_join.cc`).
-- **How to spot it:** a refusal for lack of room must not go away when the distances grow. The sweep in `test_ops_chamfer_sweep` checks that.
+- **How to spot it:** increase the distances. An operator that refused for lack of room must still refuse. The sweep in `test_ops_chamfer_sweep` checks that.
 
 ## Two faces cross after a chamfer where opposite faces lie in one plane
 
@@ -393,7 +392,7 @@ Part of [the debugging guide](../debugging.md): predicates, determinism, certifi
   (`Outline::meets`) saw two faces that share a side and nothing else.
 - **Fix / technique:** compare the directions in which the two faces leave the common side. If they are the same within a rounding step, the faces
   lie on each other (`Patch::folded` and `Patch::covers_corner` in `ops/chamfer/corner_style.cc`).
-- **How to spot it:** random corners almost never have two contact lines in one plane. Use cube corners with random whole distances
+- **How to spot it:** you will rarely see the fault with random corners, which seldom put two contact lines in one plane. Use cube corners with random whole distances
   (`test_on_each_other` in `test_ops_chamfer_style`).
 
 ## A chamfer leaves its plane beside a divided face
@@ -402,7 +401,7 @@ Part of [the debugging guide](../debugging.md): predicates, determinism, certifi
   edge divides a flat face, and only at some angles.
 - **Cause:** the corner solver takes the line where the planes of the edge's two faces meet. Both faces are nearly one plane, and their normals come from rounded
   coordinates, so the direction of that line is rounding error. The point was right for the solver's line. It was then moved to the closest place on the real edge, and that isn't in the chamfer.
-- **Fix / technique:** if a point has to be on a real edge, compute where that edge meets the other plane. Don't move a point there that was computed with another line
+- **Fix / technique:** when you need a point on a real edge, compute the intersection of that edge with the other plane. Don't move a point there that was computed with another line
   (`Planner::along_edge` in `ops/chamfer/chamfer_plan.cc`). Afterwards, check the rounded point against everything that it should lie on (`Planner::in_place`).
 - **How to spot it:** validation doesn't find it, because each face is still flat enough. Measure how far the new points are from planes that are computed from the old body. Use prisms
   with a divided top at many angles (`test_ops_chamfer_lattice`).
@@ -424,12 +423,12 @@ Part of [the debugging guide](../debugging.md): predicates, determinism, certifi
 - **Cause:** a dividing edge that misses a corner by rounding is moved to end there. The face was then cut along the moved edge, and the next edge was tested against the outline that was left. That edge could now meet the cut instead of the contact
   line, or be moved to the new end of its neighbor.
 - **Fix / technique:** when input is moved to nearby points, find all targets first, in the original outline. Only then start to change it (`Divider::divide` in `ops/chamfer/corner_divide.cc`).
-- **How to spot it:** put half of the random dividing edges within 0.002 of square, and up to three on one side, and compare whole outlines (`test_ops_chamfer_line`). Evenly spread angles almost never show it.
+- **How to spot it:** the random test `test_ops_chamfer_line` must draw half of its dividing edges within 0.002 of square. The test must also allow up to three edges on one side and compare whole outlines. A test with evenly spread angles will almost never reproduce the fault.
 
 ## A divided face makes the corner solver refuse an edge
 
-- **Symptom:** `ops::chamfer` refuses a vertex in the middle of a straight edge with `BadCorner`, "an edge doesn't lie in the planes of its faces". Or an edge that divides a face ends in the wrong place. It happens on the lattice and
-  with `float`, only at some angles, and never with `double`.
+- **Symptom:** `ops::chamfer` refuses a vertex in the middle of a straight edge with `BadCorner`, "an edge doesn't lie in the planes of its faces". Or an edge that divides a face ends in the wrong place. The failure appears on the lattice and
+  with `float` at some angles only, and it has never appeared with `double`.
 - **Cause:** the direction of the dividing edge was the cross product of the normals of its two faces. After rounding, these normals differ by a few 1e-4, so the direction was mostly rounding error, up to 0.019 off.
 - **Fix / technique:** give all faces that count as one plane the normal of the largest one. Take the direction from the edge's own ends and put it into that plane (`Planner::make_straight` in `ops/chamfer/chamfer_plan.cc`).
 - **A trap with the same cause:** distances that should be equal but differ by rounding have to be made equal along the whole line. Doing it at one vertex bends the chamfer, because its other end keeps the old distance.
@@ -437,11 +436,11 @@ Part of [the debugging guide](../debugging.md): predicates, determinism, certifi
 
 ## A straight rim gives another chamfer on the lattice than with double
 
-- **Symptom:** a chamfer that ends at the rim of an open sheet is up to 2 units off, or refused with "an edge doesn't lie in the planes of its faces". It happens only on the lattice, at some angles, and where the rim is straight.
+- **Symptom:** a chamfer that ends at the rim of an open sheet is up to 2 units off, or refused with "an edge doesn't lie in the planes of its faces". The failure needs lattice coordinates, a straight rim and particular angles.
 - **Cause:** the plane between the two rim edges comes from their cross product. If they are in one line, that is only rounding error.
 - **Fix / technique:** decide from the edges' lengths whether the rim is straight. Then use the line through the far ends as the direction of both edges, and turn the normals of both faces beside the rim so that the faces contain it
   (`Planner::corner_of` in `ops/chamfer/chamfer_plan.cc`).
-- **A trap:** a face that is exactly flat on the lattice can still be turned by rounding. How flat it is says nothing about that. `PlanFace::rounding` is the limit to use when two normals are compared.
+- **A trap:** do not use the flatness of a lattice face to bound how far rounding turned the face. An exactly flat face can still have turned. `PlanFace::rounding` is the limit to use when two normals are compared.
 - **How to spot it:** turn one sheet by 200 angles and compare the points with those of `double` (`test_ops_chamfer_rim`).
 
 ## A body far from the origin can't be built, or an edit ends in RegionsFailed

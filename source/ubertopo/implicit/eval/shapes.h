@@ -111,7 +111,7 @@ inline double edge_distance2(const Edge &e, double x, double y)
   return dx * dx + dy * dy;
 }
 
-/** Whether a ray from the point crosses the edge. Never, unless one end of the edge is above y and the other isn't. */
+/** Whether a ray from the point crosses the edge. The ray can only cross an edge with exactly one end above y. */
 inline bool crosses(const Edge &e, double x, double y)
 {
   const bool above_a = y >= e.ay, below_b = y < e.by;

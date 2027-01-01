@@ -9,7 +9,7 @@ Status: **built** by [plan 5](../plans/2026-12-24-simple-building-outcome.md), m
 
 ## Two types
 
-- **`shape`** is the building while it is being made: points, faces, and a table with a row for each face. Making and changing one is cheap.
+- A `shape` holds a building that is still being made. A `shape` has points, faces, and a table with a row for each face. Making and changing a `shape` is cheap.
 - **`body`** is the finished building, a cell complex with its rooms. `body.finish` makes it from a shape, once, at the end. A prototype takes only a `body`, so the step can't be forgotten.
 
 ## How to make a building
@@ -29,9 +29,9 @@ Status: **built** by [plan 5](../plans/2026-12-24-simple-building-outcome.md), m
 
 **Why in this order:**
 - **`frame.fit` comes before `extrude`,** because `extrude` rounds all points to a grid of about 0.12 mm. Along the axes walls stay exactly flat. Far from the origin of the world the grid wouldn't reach.
-- **The roof comes before the openings,** so that the shape between the two is the level of detail "block with a roof". The other order works too.
-- **The materials come after the switch,** so that the plain block has them as well.
-- **The group gives a prototype,** not a body. The ids inside a prototype stay as they are in every group. A body gets new ones whenever it leaves a group, and has to be built again for that.
+- The graph adds the roof before the openings, so that the shape between the two steps is the level of detail "block with a roof". The other order works too.
+- The graph assigns materials after the switch, so that the plain block gets materials as well.
+- The group returns a prototype, not a body. The ids inside a prototype stay as they are in every group. A body gets new ones whenever it leaves a group, and has to be built again for that.
 
 **A door:**
 1. Split the walls with `filter`: `corner` is the key of the corner where the door's wall starts, and `number` is 0. Walls start at a corner and go counter-clockwise around the outline. The other output has the walls for the windows.
@@ -63,7 +63,7 @@ Status: **built** by [plan 5](../plans/2026-12-24-simple-building-outcome.md), m
 
 **Good to know:**
 
-- **All slopes have the same pitch,** so a wider wing has a higher ridge.
+- Because all slopes have the same pitch, a wider wing has a higher ridge.
 - **On a rectangle along the axes every slope is exactly flat.** On other outlines the points are rounded to the grid, and a slope can be off by up to 2 mm, or by up to 5 mm on round outlines. `body.finish` counts such faces in `bent`. Nobody sees it in a picture: each slope is drawn with one normal.
 - **Ids:** a slope keeps its id as long as the corner stays where its side starts. A point of a ridge keeps its id as long as the same sides meet there. If a wing gets so much wider that other sides meet, only the points there are new.
 
@@ -124,7 +124,7 @@ A group can make a building for each row of a table (a `row` input). To give the
 | `x`, `y` | In metres |
 | `ring` | 0 for the outer edge, and another positive number for each courtyard |
 
-- **Order:** the corners of one outline have to be in order around it. Other outlines may be in between.
+- The rows of one outline have to list the corners in order around the outline. Other outlines may be in between.
 - **Only the outline that is asked for is checked.** A mistake in one outline doesn't stop the others, and one that no row asks for isn't reported.
 - **Corners from nodes:** `outline_corner.add` adds one, and `before` takes the list.
 - **A changed corner** makes only the buildings again that use its outline.
@@ -151,11 +151,11 @@ A group can make a building for each row of a table (a `row` input). To give the
 
 | Input | Default | What it is |
 |---|---|---|
-| `shape` | | What is twisted |
-| `axis` | the origin, z up | A frame. The shape turns about its z direction, from its position on |
-| `angle` | | Of the whole turn, in degrees. Seen from the end back to the beginning, a positive one turns to the left |
-| `extent` | 0 | How long the part is that is twisted, in metres. 0 reaches to the end of the shape. What lies beyond turns as one piece, and what lies before the axis stays |
-| `bands` | 0 | The shape is cut into so many equal bands, 1 to 1,000. 0 takes one for each 10 degrees. A band can turn by 45 degrees at most |
+| `shape` | | The shape to twist |
+| `axis` | the origin, z up | A frame. The shape turns about the z direction of the frame, starting at the frame's position |
+| `angle` | | The angle of the whole turn, in degrees. Seen from the end back to the beginning, a positive angle turns to the left |
+| `extent` | 0 | The length of the twisted part, in metres. 0 means that the twist reaches the end of the shape. Geometry beyond the twisted part turns as one piece, and geometry before the axis doesn't move |
+| `bands` | 0 | The number of equal bands that the op cuts the shape into, 1 to 1,000. With 0, the op uses one band for each 10 degrees. A band can turn by 45 degrees at most |
 
 The outputs are the new `shape`, and `end`: the frame at the end of the axis, turned like the shape there. Use it for a mast on the roof, or as the `axis` of the next twist. For an empty shape with `extent` 0 it is `axis` itself.
 
@@ -172,25 +172,25 @@ The outputs are the new `shape`, and `end`: the frame at the end of the axis, tu
 **What to know before:**
 
 - **Cut windows and doors before the twist.** Twisted walls become triangles, and `face.openings` needs flat walls.
-- **Without `axis` the shape turns about the origin,** and not about its own middle. An outline that begins at the origin turns about its corner. `frame.fit` puts the origin at a corner too. Then give an `axis`, for example from `frame.make` with `at` in the middle of the building.
+- If you give no `axis`, the shape turns about the origin, not about the middle of the shape. An outline that begins at the origin turns about its corner. `frame.fit` puts the origin at a corner too. Then give an `axis`, for example from `frame.make` with `at` in the middle of the building.
 - **For a building, use a band for each storey.** The cuts then lie at the floors: no window is cut, no wall gets more cuts than it needs, and all floors stay flat, level and whole.
 - **Storeys of different heights** need more than one twist, because the bands of one twist are equal. For a ground floor of 4.5 m below five storeys of 3 m:
   1. `angle` 15, `extent` 4.5, `bands` 1. All storeys above turn along.
-  2. `angle` 50, `bands` 5, and an `axis` at a height of 4.5 m. For a steady twist, the angles have to be in the proportion of the heights: 15 to 50 is 4.5 to 15.
+  2. `angle` 50, `bands` 5, and an `axis` at a height of 4.5 m. A steady twist needs the ratio of the angles to equal the ratio of the heights, so 15 to 50 matches 4.5 to 15.
 - **Give the number of bands if the angle will change.** All faces then keep their keys at every angle. With 0, another angle can mean other cuts, and a material that was chosen for one piece of a wall is lost.
 
 **Wide thin plates need more bands:**
 
-- **Why:** a twisted face becomes triangles, which lie a little beside the true surface. If both sides of a plate have the same corners, both are off alike and nothing is wrong. If only one side has windows or bumps, the plate gets thicker or thinner in places.
+- **Why:** a twisted face becomes triangles, which lie a little beside the true surface. If both sides of a plate have the same corners, both sides deviate by the same amount, so the plate stays correct. If only one side has windows or bumps, the plate gets thicker or thinner in places.
 - **Rule:** at least `angle` in degrees × width / thickness / 34 bands. The volume is then right to a few percent. For half the error take twice as many.
   - A wall 10 m wide and 30 cm thick, with windows on one side only, needs 59 bands for 60 degrees. The outer walls of a hollow building are such plates too.
   - Solid buildings, bars and balusters don't need this. With 0 their volume is right to about 1 %, and thin parts beside the axis can be off by up to 11 %.
-- **The op refuses only what is clearly wrong:** the volume of a room or part that isn't at least half and at most one and a half times what it was. "The space of storey 0 would change its volume from ... to ..." means: use more bands. It can't find one bad wall in a large room.
+- The op refuses only clear errors. The op stops if the new volume of a room or part is less than half or more than one and a half times the old volume. "The space of storey 0 would change its volume from ... to ..." means: use more bands. It can't find one bad wall in a large room.
 
 **Walls that cross:**
 
 - With too few bands, a part can cross another one. Mostly this happens to **buildings with windows about a slanted axis**: a wall or floor then crosses the recess of a window. About one in twenty was affected at 10 degrees in a band.
-- **Only `body.finish` with `check` = `full` finds that.** `quick` is the default and lets it pass. So use `full` at least once after you have chosen the angle and the bands, and always for a slanted axis. More bands help.
+- Only `body.finish` with `check` = `full` finds such a fault. The default value, `quick`, lets the fault pass. So use `full` at least once after you have chosen the angle and the bands, and always for a slanted axis. More bands help.
 
 **The faces afterwards:**
 
@@ -214,9 +214,9 @@ The outputs are the new `shape`, and `end`: the frame at the end of the axis, tu
 
 `shape.bend` bends a shape along an arc: a curved terrace, a leaning tower, the arm of a lamp. It has the inputs, outputs and defaults of [`shape.twist`](#twisting-a-shape). ([Outcome](../plans/2026-12-29-graph-bending/stage-3-bend.md))
 
-**Which way it bends, and where the axis has to lie:**
+The following rules give the direction of the bend and the required position of the axis:
 
-- **`axis` lies along the shape before the bend.** Its z direction is the length that becomes an arc, and the bend begins at its position. Without `axis` that is the origin with z up, for towers and lamps.
+- Place `axis` along the shape as the shape is before the bend. The length along the z direction of `axis` becomes an arc, and the bend begins at the position of `axis`. Without `axis`, the op uses the origin with z up, which suits towers and lamps.
 - **A positive `angle` bends from z towards x of the axis,** a negative one the other way.
 - **Lengths stay the same on the plane through the axis,** square to its x direction. The side towards the centre gets shorter and the other one longer. So the axis decides which wall keeps its length: put it in the middle of the building, or on the street side.
 - **The radius is `extent` / `angle`,** with the angle in radians: 57.3 × `extent` / `angle` in degrees.
@@ -244,9 +244,9 @@ The street side keeps its 36 m, and the garden side gets shorter: 26.6 m on the 
 
 **Full circles:**
 
-- **At 360 degrees the two ends of a straight shape are in one place.** They don't join. The op refuses that: "two corners fell together ... it meets itself there".
+- At 360 degrees, the two ends of a straight shape meet in the same place, but the ends don't join. The op refuses that: "two corners fell together ... it meets itself there".
 - **For a ring with a gap,** use at most 359 degrees. A closed ring needs an outline with a courtyard.
-- **Beyond 360 degrees** the shape stands in itself, and the op doesn't always notice. A slanted bar can go on, because its turns lie beside each other: that is a coil.
+- Beyond 360 degrees, the shape runs into itself, and the op doesn't always notice the overlap. A slanted bar can go on, because its turns lie beside each other: that is a coil.
 
 **The op doesn't check volumes.** A bend changes them on purpose, and with 10 degrees in a band none of 7,778 shapes was off by more than a fifth.
 
@@ -257,7 +257,7 @@ The street side keeps its 36 m, and the garden side gets shorter: 26.6 m on the 
 
 **Afterwards** the same holds [as for a twist](#twisting-a-shape): the column `band`, several faces with the same `corner` and `number`, refs to faces that were cut, and placed parts that don't follow by themselves. `place.bend` lets them follow, see [below](#parts-that-follow-a-twist-or-a-bend). A garden wall can follow if the same axis, `angle`, `extent` and `bands` bend it.
 
-**Errors of `shape.bend`:** those of `shape.twist` without the one about the volume, and these:
+`shape.bend` reports all the errors of `shape.twist` except the volume error, and also reports these errors:
 
 | Message | What to do |
 |---|---|
@@ -284,11 +284,11 @@ The outputs are `items`, with the same rows in the same order, and `end`, the sa
 | Place | Twist | Bend |
 |---|---|---|
 | On a cut, for example at a floor | On the wall | On the wall |
-| Between two cuts | Up to about width × angle of a band / 4 beside the wall. The angle is in radians: 0.8 m for a wall of 20 m and 9 degrees | On the wall if it runs along the axis. At a wall square to it, parts were at most 4 cm away in the tests. At a slanted wall it can be up to about its reach along x × angle of a band / 4 away |
+| Between two cuts | Up to about width × angle of a band / 4 beside the wall. The angle is in radians: 0.8 m for a wall of 20 m and 9 degrees | A cut lies on a wall that runs along the axis. At a wall square to the axis, parts of a cut were at most 4 cm from the wall in the tests. At a slanted wall, a cut can be up to about (reach of the wall along x) × (angle of a band) / 4 from the wall |
 | Before the beginning | Not moved | Not moved |
 | Beyond the extent | Exactly where the shape goes | Exactly where the shape goes |
 
-- **"On a cut" means up to 1 mm from it.**
+- A point counts as "on a cut" if the point is at most 1 mm from the cut.
 - **On a twisted building** four rules keep parts at the wall: see [Parts on twisted walls](#parts-on-twisted-walls).
 
 **How parts turn:**
@@ -350,7 +350,7 @@ Windows help only where they are: the wall between two distant ones is a blank w
 - **How far:** height above or below the part's frame × angle per metre in radians × distance along the wall from the point nearest the axis to the far edge of the part.
 - **Example:** a door 2.2 m high at the end of a 12 m wall, 5.9 m from its middle, at 7.5 degrees for each 3 m: 2.2 × 0.0436 × 5.9 = 0.57 m. 0.53 m was measured.
 - **Let the part reach that far into the wall,** and add the gap of the table.
-- **Put the frame in the middle of the part,** not at its foot. That halves the distance.
+- Put the frame in the middle of the part, not at the foot of the part. A frame in the middle halves the distance.
 
 **A tall part as a shape of its own** (rule 4) follows the lean:
 
@@ -358,12 +358,12 @@ Windows help only where they are: the wall between two distant ones is a blank w
 2. Give it to a `shape.twist` with the `axis`, `angle`, `extent` and `bands` of the building. `extent` has to be a number: 0 would end at the top of the part.
 3. Finish it as a body of its own, and place it with the frame of the building.
 
-- **What is left is the fold of the wall,** as for a small part. A door of 1.0 × 2.2 m at 7.5 degrees was 0.39 m off in the middle of a blank 12 m wall and 0.10 m at its end, but at most 0.04 m on one with panels or windows.
+- The remaining error comes from the fold of the wall, as for a small part. A door of 1.0 × 2.2 m at 7.5 degrees was 0.39 m off in the middle of a blank 12 m wall and 0.10 m at its end, but at most 0.04 m on one with panels or windows.
 - **More bands for the part alone don't help.** 4 bands a storey in the building too brought 0.39 m down to 0.10 m, but they cut through its windows. Use panels instead.
 
 The graph `source/ubertopo/tests/data/proc/curved_parts.graph.txt` has a twisted tower with balconies and lamps, a curved terrace with lamps, downpipes and bollards, and a curved garden wall with 60 posts.
 
-**Errors,** besides those about `angle`, `bands` and `axis`, which are the same as for the shape:
+The errors about `angle`, `bands` and `axis` are the same as for the shape. The other errors are these:
 
 | Message | What to do |
 |---|---|
@@ -392,10 +392,10 @@ An error stops the run, and there is no building. The message names the node, an
 | `roof.pitched` on a circle with 96 sides or more, or on more than 256 corners | Often an error, and always over 256 | 32 to 48 sides for a round tower |
 
 **No error, but not what was meant:**
-- **A door corner that doesn't exist** gives a building without a door. The wall then gets windows.
-- **Walls that are too short or too low** for a window get none.
+- If the door names a corner that doesn't exist, the building gets no door. The wall then gets windows.
+- A wall that is too short or too low for a window gets no window.
 - **An opening without a pane** joins its storey to the outside. The storey then isn't a room any more, which matters for sound and for volumes.
-- **Two buildings with the same seed** have the same windows at corners and storeys of the same name. Give each building a seed of its own.
+- If two buildings have the same seed, corners and storeys with the same names get the same windows. Give each building a seed of its own.
 - **A thickness of 0 or an empty material** means "not stated". The reveals of the examples have the thickness 0.
 - **Two buildings that touch** can't be one body. As two placed bodies they are fine.
 

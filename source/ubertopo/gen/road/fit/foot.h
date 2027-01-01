@@ -22,7 +22,7 @@ struct SlopeRule {
 
 enum class FootState : uint8_t {
   Found,
-  /** It is beyond the samples of the terrain. */
+  /** The foot lies beyond the samples of the terrain. */
   NoSamples,
   /** At the largest width it doesn't meet the ground. */
   TooFar

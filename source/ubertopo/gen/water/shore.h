@@ -43,7 +43,7 @@ struct WaterPlace {
 
 class Shore {
 public:
-  /** Both have to stay as long as this, and the water has to be the one of the terrain (Water::ground). */
+  /** @p terrain and @p water have to outlive the Shore, and @p water has to belong to @p terrain (Water::ground). */
   Shore(const terrain::Terrain &terrain, const Water &water);
 
   /** Whether there are more than kMostShoreCells. Nothing else may be called then. */
@@ -61,7 +61,8 @@ public:
 
 private:
   static constexpr int kSide = kParts + 1;
-  /* What a corner of a part is, if not the mark of a lake: above the level; below it, but the lake can't get there. */
+  /* A part's corner holds the mark of a lake or one of two values: kDry for a corner above the level, and kOther for a
+   * corner below the level that the lake can't reach. */
   static constexpr uint16_t kDry = 0, kOther = 0xffff;
   struct Cell {
     /* row * cell columns + column */

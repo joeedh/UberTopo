@@ -72,7 +72,7 @@ Background: [procedural-core.md](procedural-core.md), [procedural-decisions.md](
 ### G2. Barriers and power lines
 - **Output:** fences (sheets with a porosity attribute), noise and perimeter walls, rows of poles or simple
   towers, and catenary wires between them.
-- **Why it is in the set:** R13 (wires) and R1 (sheets and wires beside solids). Wires endanger drones, and
+- The set includes this generator because of R13 (wires) and R1 (sheets and wires beside solids). Wires endanger drones, and
   noise walls add diffracting edges. Poles are also places to mount sensors.
 - **Depends on:** stages 0 to 2. Ground height is an optional column, so it works on flat ground before G3
   exists. The column has a value for each station, so it is made from the line's own stations.
@@ -95,7 +95,7 @@ Background: [procedural-core.md](procedural-core.md), [procedural-decisions.md](
 ### G4. Vegetation stand
 - **Output:** trees and shrubs as instances of a few prototypes per species, plus a stand record with height,
   stem density and leaf-area profile for the simulations that treat vegetation as a volume.
-- **Why it is in the set:** forests, swamps and deserts are requirements; R9 is a "must" and asks for both
+- The set includes this generator because forests, swamps and deserts are requirements. R9 is a "must" and asks for both
   forms.
 - **Depends on:** stages 0 to 4.
 - **Proves:** that scatter is stable: changing a density mask adds or removes trees and renames none. Also
@@ -103,17 +103,17 @@ Background: [procedural-core.md](procedural-core.md), [procedural-decisions.md](
 - **Limits:** simple tree shapes (tapered trunk, crown hull). No branching growth model.
 
 ### G5. Small site
-- **Output:** a fenced compound: perimeter, a gate that opens, two or three buildings, a camera mast that pans
+- The generator outputs a fenced compound with these parts: perimeter, a gate that opens, two or three buildings, a camera mast that pans
   and tilts, lighting poles, a road to the gate and planting that keeps clear of all of it.
-- **Why it is in the set:** vulnerability surveys are about sites (R17), and R18 wants one generator's
+- The set includes this generator because vulnerability surveys are about sites (R17), and because R18 wants one generator's
   parameters exposed through another.
-- **Depends on:** stages 0 to 5 and G1 to G4.
+- The generator depends on stages 0 to 5 and on G1 to G4.
 - **Proves:** nested groups, per-instance seeds (PD-002), moving mates, and reuse of cached results. All hold ([results](../plans/2026-12-28-small-site-outcome/stage-5-site.md)).
 - **State:** built. The graph is `small_site.graph.txt` in `source/ubertopo/tests/data/proc/`, and the [guide](procedural-sites.md) explains it. It differs from the description above:
   - four camera masts instead of one, each with its own direction (PD-042);
   - the road passes the gate, and a drive joins it;
   - buildings from a table were rectangles at first. Since [plan 10](../plans/2026-12-30-other-outlines/stage-3-table.md), each can have its own outline and a gable roof.
-- **Limits:** the drive joins the road as a part of its own ([guide](procedural-drive-joins-road.md)). A road that ends at the gate, or a real junction, isn't built.
+- **Limits:** the drive joins the road as a part of its own ([guide](procedural-drive-joins-road.md)). The generator can't build a road that ends at the gate, or a real junction.
 
 ### Left out, and why
 
@@ -164,7 +164,7 @@ Background: [procedural-core.md](procedural-core.md), [procedural-decisions.md](
   that.
 - A face lying in the mirror plane would end up inside the result, so it should be refused or removed on
   request.
-- It is exact only about axis-aligned planes at whole or half quanta.
+- Mirroring gives exact results only if the mirror plane is axis-aligned and lies at a whole or half quantum.
 
 ### 6.5 Ids inside groups and instances
 - Cached results can be shared between equal groups (PD-002) only if their ids don't contain the caller's
@@ -179,7 +179,7 @@ Background: [procedural-core.md](procedural-core.md), [procedural-decisions.md](
 - **The evaluator can't know geometry types.** `proc/` may link only litestl and `ident/`, so geometry
   operators and value types register from their own target. The spike does this, and it works. Collections, columns
   and placements are in `proc/nodes/`, since they need no geometry.
-- **Generalising the road** is the largest single item. The test code assumes one road and a fixed grid of
+- The largest single task is to generalise the road code. The test code assumes one road and a fixed grid of
   blocks.
 - **Instances don't touch the ground topologically.** A pole and its wire meet by position, not by a shared
   vertex, and a building isn't joined to the terrain. An analysis that needs contact must realize them first.
@@ -201,7 +201,7 @@ Answered on 2026-12-20: yes to every recommendation below (PD-003 to PD-008).
    Solid blocks are simpler, but an open window would lead nowhere. It can't be left unstated (DEC-028).
 3. **May operators that make a new body use the builder instead of the editor?** Recommended: yes. It changes
    the wording of the rule in `CLAUDE.md`. Operators that change a body stay on the editor.
-4. **Is the straight skeleton part of the minimum?** Recommended: no, but first after it. Without it, pitched
+4. Is the straight skeleton part of the minimum? Recommended: no, but add the straight skeleton first after the minimum. Without it, pitched
    roofs work only on rectangles, and other footprints get flat roofs.
 5. **Is water part of the minimum?** Recommended: no, second after it. It is in the requirements, so this is a
    real gap until then.

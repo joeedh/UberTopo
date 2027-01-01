@@ -79,8 +79,8 @@ public:
   ProcBridge(const coredcc::Library &lib, const proc::OpTable &table, const ProcSnapshots &snapshots,
              const proc::Limits &limits = proc::Limits());
 
-  /** Brings the result up to date with the document. Any graph may be the root, and another one than
-   * last time; what only the last one used is forgotten. */
+  /** Brings the result up to date with the document. Any graph may be the root, including a different
+   * graph from the last call. The bridge then forgets whatever only the previous root used. */
   bool translate(coredcc::BlockHandle root);
 
   /** The result. Only valid when the last translate() returned true. */

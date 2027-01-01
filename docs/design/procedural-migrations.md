@@ -60,13 +60,13 @@ An op that is split into two:
  }},
 ```
 
-- **The table has only today's defaults.** If a step needs an old one, it says it itself: `n.param("times", 2.0)`.
-- **If an op becomes another one, look at every default.** Say `place.joint` becomes `place.mate`. A `type` that was never set meant `revolute` in the first and would mean `fastened` in the second, so the step needs `set_param_if_unset("type", "revolute")`. No test finds that this is missing.
-- **In a split, the node that makes the faces should be the old one.** Faces that a new node makes get new ids.
+- The table records only the current defaults. A migration step that needs an old default must state that value directly, as in `n.param("times", 2.0)`.
+- When a migration turns one op into another, check every default. For example, suppose that `place.joint` becomes `place.mate`. A `type` that was never set meant `revolute` in the first and would mean `fastened` in the second, so the step needs `set_param_if_unset("type", "revolute")`. No test finds that this is missing.
+- When you split a node, let the old node keep making the faces, because faces from a new node get new ids.
 - **A step sees one node.** It can't look at the nodes around it.
 - **Steps use today's names of enum items,** also for old nodes. If an item is renamed, look for its old name in the steps.
 - **Rows are kept forever.** A step isn't changed when the op changes again. That gets a row of its own.
-- **Add an old document** to the kept ones for a step that does more than rename. The tests don't notice a step that does the wrong thing with the right names.
+- If a migration step does more than rename, add an old document to the set of documents that the tests keep. The tests don't notice a step that does the wrong thing with the right names.
 
 ## Enum items and fields of lists
 
@@ -78,7 +78,7 @@ compare_op.former = {{"less", "less_than"}};
 ```
 
 - **The first item stays the first,** under its old or a new name, because a value that was never set means it.
-- **An item that is removed** gets the one that replaces it as its successor. It needs one even if every op that used it has a step, because it may also be the value of a graph's input.
+- When you remove an enum item, name the replacement item as its successor. The removed item needs a successor even if every op that used it has a step, because it may also be the value of a graph's input.
 - **A former name always leads to a name of today.** If `less_than` is renamed again, the entry changes too. A former name can't be used for something else.
 - **Fields of a list** have former names in `ListDef::former`. They also apply to the inputs and parameters of the op `NAME.add`.
 - **`NAME.add` has the version `ListDef::version`.** It goes up with every change of a field.
@@ -113,4 +113,4 @@ compare_op.former = {{"less", "less_than"}};
 
 - `test_op_history` and `test_dcc_proc_old_ops` make such mistakes on purpose, to check that they are found.
 - **They can't find** a value with another meaning, a default that makes no sense for old graphs, a step that does the wrong thing with the right names, code that names an op, and a line of `all_ops.txt` that somebody edits by hand together with the op.
-- **`old_ops.txt` is never edited by hand,** except to join two branches: keep the blocks of both. If two branches raise the same op to version 2, the second one to be merged takes version 3.
+- Only edit **`old_ops.txt`** by hand when you join two branches, and then keep the blocks of both. If two branches raise the same op to version 2, the second one to be merged takes version 3.

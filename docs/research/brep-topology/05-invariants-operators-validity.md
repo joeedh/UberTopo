@@ -15,21 +15,21 @@ V − E + F − (L − F) − 2(S − G) = 0
 
 Here V, E, F count vertices, edges, and faces. L is the number of loops (so L − F is the
 number of inner loops, or "rings"), S is the number of shells, and G the total genus.
-This is a **necessary, not sufficient** condition: a zero value does not guarantee a
+Every valid solid satisfies the equation, but the condition is **necessary, not sufficient**: a zero value does not guarantee a
 valid solid.
 
 ### 1.2 Non-manifold cell complexes: derive it, don't memorize it
 
 The cleanest way to get the right formula for *any* complex is through the **Euler
-characteristic with compact support** of each open cell, χ_c. It is additive over a
+characteristic with compact support** of each open cell, χ_c. The measure χ_c is additive over a
 partition into cells:
 
 ```
 χ(X) = Σ_cells χ_c(cell)            and            χ(X) = b0 − b1 + b2 − b3
 ```
 
-Here b_i are the Betti numbers of the whole complex X, and b3 = 0 for anything
-embedded in R³ that is not all of space. The χ_c values are:
+In this formula, b_i denotes the i-th Betti number of the whole complex X. Every
+complex embedded in R³ that does not fill all of space has b3 = 0. The χ_c values are:
 
 | Open cell | χ_c |
 |---|---|
@@ -173,8 +173,8 @@ Validity has three layers, with very different costs.
 | Layer | Checks | Cost | When |
 |---|---|---|---|
 | **Combinatorial** | §1.3 local invariants; index ranges; no dangling references; generations match | O(n), trivially parallel | Debug: after every operator. Release: after import and at commit |
-| **Embedding consistency** | Vertex lies on its edges' curves within tolerance. Edge curve lies on its coedges' face surfaces (pcurve ↔ 3D curve "same parameter" within tolerance). Loops are oriented consistently with the face normal. Tolerance nesting tol(V) ≥ tol(E) ≥ tol(F) | O(n) evaluations, parallel | After geometric edits, import, and healing |
-| **Global geometric** | Loops are not self-intersecting and nest correctly in parameter space. Faces intersect only along shared edges or vertices (no interpenetration). Radial order matches geometry. Shell nesting matches region assignment | O(n log n) with a bounding volume hierarchy (BVH) and exact predicates. Expensive | After Booleans and arrangements, on import, and as a test oracle |
+| **Embedding consistency** | Vertex lies on its edges' curves within tolerance. Edge curve lies on its coedges' face surfaces (pcurve ↔ 3D curve "same parameter" within tolerance). Loops are oriented consistently with the face normal. Tolerances nest so that tol(V) ≥ tol(E) ≥ tol(F) | O(n) evaluations, parallel | After geometric edits, import, and healing |
+| **Global geometric** | No loop intersects itself, and loops nest correctly in parameter space. Faces intersect only along shared edges or vertices (no interpenetration). Radial order matches geometry. Shell nesting matches region assignment | O(n log n) with a bounding volume hierarchy (BVH) and exact predicates. Expensive | After Booleans and arrangements, on import, and as a test oracle |
 
 The last layer is the one classic kernels most often skip, and the cause of most "bad
 B-rep" failures downstream. For simulation-grade correctness (BEM, FDTD
@@ -215,8 +215,8 @@ cell adjacency and region assignment to the stored topology.
    records any tolerance growth. Avoid a global epsilon.
 5. **Degeneracy policy is declared per operator**: what happens with coplanar faces,
    coincident edges, or touching vertices. Use symbolic perturbation only where it
-   cannot create topology the user did not intend. For architectural data, coplanarity
-   is the *normal* case, not a degeneracy. So prefer exact coplanarity detection and
+   cannot create topology the user did not intend. Architectural data contains coplanar
+   faces *normally*, so the kernel must not treat coplanarity as a degeneracy. So prefer exact coplanarity detection and
    merging over perturbation.
 
 ### 4.2 Operator catalogue (for the domain)

@@ -11,8 +11,9 @@ not design values.
 
 ## 1. Why infrastructure is central for drone defense
 
-Infrastructure is both the **protected asset** (substations, refineries, airports, dams, telecom)
-and the **environment that constrains drones and sensors**:
+Infrastructure matters in two ways. Substations, refineries, airports, dams and telecom sites are
+**protected assets**. Infrastructure also forms the **environment that constrains drones and
+sensors**:
 
 - **Thin, high obstacles** (wires, guy-wires, masts, cranes) are collision hazards for drones,
   hard to detect for cameras, and usually missing from photogrammetry and DSMs.
@@ -37,9 +38,9 @@ and the **environment that constrains drones and sensors**:
   the parabola y ≈ x²/(2a) is accurate. The sag for span L is D ≈ wL²/(8H).
 - **Inclined spans** (supports at different heights) use the same catenary with shifted x0. Solve
   for a from the span length, height difference and either sag or conductor length.
-- **Sag depends on temperature, ice and wind** (thermal elongation, creep). Sag at max operating
-  temperature is the clearance-critical state. A *ruling span* simplifies multi-span sections.
-  For our purposes, sag is a scenario parameter (summer hot sag vs. winter).
+- **Sag depends on temperature, ice and wind** (thermal elongation, creep). Clearance is most
+  critical when a line sags at its maximum operating temperature. A *ruling span* simplifies
+  multi-span sections. For our purposes, sag is a scenario parameter (summer hot sag vs. winter).
 - **Wind blowout**: the conductor swings out of plane under wind load. This matters for drone
   collision volumes.
 - **Representation**: each conductor is an **exact space curve** (catenary, a transcendental
@@ -103,7 +104,8 @@ and the **environment that constrains drones and sensors**:
   important layer for drone-airspace work. ICAO eTOD (electronic terrain and obstacle data)
   equivalents exist elsewhere. OSM `man_made=mast|tower` + `tower:type=communication`.
   OpenCelliD (https://opencellid.org) gives cell IDs with approximate positions, not structures.
-- **Fibre/cable**: buried (not geometric except for manholes/cabinets) or aerial on poles.
+- **Fibre/cable** runs either underground or overhead on poles. Buried cable needs no geometry
+  apart from manholes and cabinets.
 
 ---
 

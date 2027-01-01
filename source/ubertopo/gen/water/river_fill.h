@@ -51,8 +51,8 @@ struct RiverFault {
     TooFar,
     /** The water beside the line jumps by `height`. */
     Jumps,
-    /** `source` is too close to `own`, which is the river or a water that belongs to it: `height` metres, and it has to
-     * be `other`. */
+    /** `source` is too close to `own` (the river, or a water that belongs to the river).
+     * `height` holds the distance between the two in metres, and `other` the distance that is required. */
     TooClose,
   };
   Kind kind = Kind::None;

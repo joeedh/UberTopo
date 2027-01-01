@@ -25,7 +25,8 @@ public:
   }
   /** Calls @p fn(uint32_t row, const double3 (&corners)[3]) for the triangles in the boxes that @p meets(const
    * spatial::Box &) accepts, which may be too many. `row` is the face's row in the body. The corners go round as they
-   * do in the body, also where the face is drawn the other way round (TurnedFaces). The order is the same for equal bodies, and isn't that of the rows. */
+   * do in the body, also where the face is drawn the other way round (TurnedFaces). Equal bodies yield the triangles in
+   * the same order, which differs from row order. */
   template <typename Meets, typename Fn> void for_each_triangle(Meets &&meets, Fn &&fn) const
   {
     using litestl::math::double3;

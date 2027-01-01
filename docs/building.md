@@ -84,8 +84,8 @@ libraries' debug info is written once and not into each test's PDB.
   or assert prints to stderr and fails the test instead of opening a modal box that hangs it
   (`debugging.md`).
 - **litestl:** the DLL needs litestl's per-module statics made one per process (the type key by
-  name, the task pool and its thread-locals, `attr::next_version`). That is a litestl change not
-  yet on litestl's master; until it is, the submodule pointer is at coredcc's unpushed draft.
+  name, the task pool and its thread-locals, `attr::next_version`). litestl's master does not have that change yet,
+  so for now the submodule pointer refers to coredcc's unpushed draft.
 
 ## coredcc (optional)
 
@@ -204,7 +204,7 @@ Both workflows compile through **ccache** (`CMAKE_<LANG>_COMPILER_LAUNCHER`):
 - **MSVC:** with a launcher, Debug and RelWithDebInfo embed debug info in each object (`/Z7`,
   policy CMP0141 in the top-level `CMakeLists.txt`). `/Zi`'s shared PDB can't be cached. Local
   builds without a launcher are unchanged.
-- **Reading it:** the "Compiler cache statistics" step prints the hit rate. A job whose cache
+- To read the cache's performance, open the "Compiler cache statistics" step, which prints the hit rate. A job whose cache
   was evicted, or a change to a widely included header, compiles from scratch: 10–20 minutes,
   over budget.
 

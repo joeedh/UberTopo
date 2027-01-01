@@ -116,7 +116,7 @@ template <geom::CoordType C> struct TessFace {
   std::span<const uint32_t> coedges;     /* per corner; NONE for interior points */
   /** The positions' box (both zero if there are none). */
   geom::Point<C> box_min{}, box_max{};
-  /** The area-weighted normal (see the header comment); zero if Unbuilt. */
+  /** The area-weighted normal that the header comment describes. It stays zero while Unbuilt. */
   litestl::math::double3 normal{0, 0, 0};
 
   /** The end of the loop corners: interior points, if any, follow. */
@@ -331,7 +331,7 @@ public:
   {
     return f < rows_ ? TessFaceStatus(slot_ref(f).status) : TessFaceStatus::Unbuilt;
   }
-  /** Why a NoTess face has no T(f); Ok otherwise. */
+  /** Says why a NoTess face has no T(f), and returns Ok for any other face. */
   TessStatus reason(uint32_t f) const
   {
     return f < rows_ ? TessStatus(slot_ref(f).reason) : TessStatus::Ok;

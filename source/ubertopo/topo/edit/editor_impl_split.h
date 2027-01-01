@@ -314,7 +314,7 @@ EditCode Editor<C>::split_core(FaceRef f,
     last.append(uint32_t(es.size()) - 1);
   }
   const uint32_t n = uint32_t(es.size());
-  /* x1[i]: W -> V on edge i (right child); x2[i]: V -> W (left) */
+  /* On edge i, x1[i] runs from W to V in the right child and x2[i] from V to W in the left. */
   litestl::util::Vector<uint32_t, 32> x1, x2;
   for (uint32_t i = 0; i < n; i++) {
     x1.append(alloc(Grp::Coedges));

@@ -8,7 +8,7 @@
 
 namespace ubertopo::csg {
 
-/** Output point = r * operand point + t, in the operands' quanta. */
+/** Maps an operand point to the output point r * operand point + t, measured in the operands' quanta. */
 struct RigidPlacement {
   double r[3][3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
   double t[3] = {0, 0, 0};

@@ -356,7 +356,7 @@ struct LayoutView {
   {
     return uv::uv_state((*coord)[c]);
   }
-  /** The UV is set (finite); false for unset and for a fault. */
+  /** Returns true for a set, finite UV, and false for an unset or faulty one. */
   bool has_uv(uint32_t c) const
   {
     return finite_uv((*coord)[c]);

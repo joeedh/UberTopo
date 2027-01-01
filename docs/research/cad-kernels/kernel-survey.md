@@ -24,8 +24,8 @@ All of the industrial kernels follow the same 1980s design:
 - **Trimmed parametric surfaces.** Each face is a carrier surface clipped by
   p-curves (2D curves in the surface's parameter space). Each edge also carries
   a 3D curve.
-- **Floating-point arithmetic with tolerances.** Two entities are "the same" if
-  they are within ε. Imported or sloppy geometry is handled with tolerant edges
+- The kernel uses floating-point arithmetic with tolerances, and treats two
+  entities as "the same" if they lie within ε of each other. Imported or sloppy geometry is handled with tolerant edges
   and vertices, sewing and healing.
 - **Hard algorithms.** Surface–surface intersection (SSI) by marching, offset
   surfaces, and the rolling-ball blend (fillet) engine.
@@ -39,7 +39,7 @@ All of the industrial kernels follow the same 1980s design:
 - **Users.** NX, Solid Edge, SolidWorks, Onshape, Shapr3D and Plasticity
   ([Engineering.com](https://mobile.engineering.com/amp/17309.html),
   [Plasticity wiki](https://wiki.privacytools.io/wiki/Plasticity_(software))).
-- **Numerical model.** Parasolid is unitless. It has a linear precision of
+- Numerical model: Parasolid stores lengths without a unit. It has a linear precision of
   **1e-8** and a **size box of 1000 units**, i.e. coordinates within ±500 of the
   origin ([Altair Feko docs](https://2021.help.altair.com/2021/feko/topics/feko/user_guide/cadfeko/model_extents_feko_c.htm),
   [Bentley MicroStation help](https://docs.bentley.com/LiveContent/web/MicroStation%20Help-v28/en/AdvancedUnitSettings.html)).
@@ -54,8 +54,9 @@ All of the industrial kernels follow the same 1980s design:
   curve ([Jackson 1995](https://ftp1.cs.wisc.edu/pub/users/prem/jackson-SM-95.pdf)).
   This is the core 90s pattern: the kernel stops trying to make geometry
   consistent and records how inconsistent it is.
-- **Strengths.** It is the most battle-tested blending, shelling and offsetting
-  engine in existence, after 35+ years of customer bug reports.
+- Strengths: 35+ years of customer bug reports have tested Parasolid's blending,
+  shelling and offsetting more thoroughly than those of any other engine in
+  existence.
 - **Weaknesses for UberTopo.**
   - Closed source and expensive per-seat or royalty licensing
     ([change.org petition on licensing barriers](https://www.change.org/p/open-parasolid-kernel-s-source-code-and-apis-under-a-free-license)).
@@ -80,18 +81,18 @@ All of the industrial kernels follow the same 1980s design:
   ([KeyCreator / ACIS tolerant modelling docs](https://help.kubotekkosmos.com/keycreator/2024SP1/A10196)).
   Tolerant bodies keep their gaps when exported to STEP or STL, so the
   inconsistency spreads downstream.
-- **Assessment.** Same architecture as Parasolid, generally considered somewhat
-  less robust, and commercially licensed. There is no reason to adopt it here.
+- Assessment: ACIS shares Parasolid's architecture but has a reputation for being
+  somewhat less robust, and Spatial sells it under a commercial licence. There is no reason to adopt it here.
 
 ### 1.3 CGM (Dassault) and Granite (PTC)
 
-- **CGM** is the CATIA V5/3DEXPERIENCE kernel. Spatial markets it as a
+- Dassault's CATIA V5 and 3DEXPERIENCE run on the **CGM** kernel. Spatial markets it as a
   licensable component
   ([Engineering.com: Spatial, ACIS, CGM](https://www.engineering.com/?p=129684)).
   It is rich in features, but kernels cannot be swapped: "you can't unbolt
   Parasolid or ACIS, and bolt in CGM"
   ([TransMagic](https://transmagic.com/which-geometric-modeling-kernel/)).
-- **Granite** is PTC's in-house kernel for Pro/ENGINEER and Creo. It is
+- PTC develops the **Granite** kernel in house and uses it in Pro/ENGINEER and Creo. It is
   effectively not available to third parties today
   ([Wikipedia: geometric modeling kernel](https://www.Wikipedia.org/wiki/CAD_kernel)).
 - Both are the same 1990s tolerance-based NURBS B-rep design. Neither is a
@@ -102,7 +103,8 @@ All of the industrial kernels follow the same 1980s design:
 - A commercial modeller, constraint solver and converter suite. It is used by
   nanoCAD, KOMPAS-3D and some Western CAM and EDA vendors
   ([TransMagic](https://transmagic.com/which-kernel)).
-- **Procurement risk.** C3D Labs is a Russian company (ASCON Group). For a
+- C3D carries a procurement risk because the Russian ASCON Group owns its
+  developer, C3D Labs. For a
   **drone-defense** program, supply-chain, sanctions and export-control rules
   probably rule out a Russian-origin kernel regardless of its technical merit.
   The project owner should confirm this with their compliance function.
@@ -118,8 +120,8 @@ All of the industrial kernels follow the same 1980s design:
   already exists ([solidcore wiki](https://github.com/bherbruck/solidcore/wiki)).
 - **Assessment.** This is now the most permissively licensed full NURBS solid
   kernel. It is new as an open-source project, and its robustness relative to
-  OCCT has not been independently shown. It is still a tolerance-based 90s
-  design. **Evaluate it as an adapter** for NURBS import, export and evaluation,
+  OCCT has not been independently shown. The design still relies on
+  tolerances, as 1990s kernels do. **Evaluate it as an adapter** for NURBS import, export and evaluation,
   not as the core. The release is about one month old at the time of writing,
   and I could not open the develop3d article (network-blocked), so details
   should be re-checked.
@@ -153,27 +155,26 @@ All of the industrial kernels follow the same 1980s design:
     ([OCCTSwift cookbook](https://gsdali.github.io/OCCTSwift/guides/cookbook/booleans.html)).
   - Mostly single-threaded algorithms (the Boolean has a parallel mode).
   - A dated API: custom handles, RTTI and collections.
-- **Assessment.** It is the only mature, *free*, full-featured NURBS kernel
-  besides the brand-new SMLib release. It is useful at the edges: STEP/IGES
+- Assessment: apart from the brand-new SMLib release, no other NURBS kernel is
+  mature, *free* and full-featured. It is useful at the edges: STEP/IGES
   import, analytic surface evaluation, and occasional exact-geometry jobs. It
   should not be the core. LGPL is manageable through dynamic linking, but it
   constrains static and embedded deployment.
 
 ### 1.7 Rhino / openNURBS (McNeel)
 
-- **openNURBS** is a free toolkit for reading and writing `.3dm` files and
-  evaluating NURBS. It does **not** include Rhino's Booleans or intersection
-  code.
+- The free **openNURBS** toolkit reads and writes `.3dm` files and evaluates
+  NURBS. Users of openNURBS do **not** get Rhino's Boolean or intersection code.
 - **Rhino** uses a per-document *absolute tolerance* (for example 0.001 units).
   Its Booleans are tolerance-driven and famously fail on "naked edges". Rhino 7
   added SubD as a first-class object *(prior knowledge)*.
-- **Takeaway.** Rhino shows that practitioners will accept a *non-solid*,
+- Rhino's success shows that practitioners will accept a *non-solid*,
   tolerance-based, "good enough" surface model if the UX is good. Downstream
   consumers that need watertightness (acoustic simulation) then suffer.
 
 ### 1.8 Cloud products built on kernels: Onshape, Plasticity, Zoo
 
-- **Onshape** and **Plasticity** both license Parasolid
+- **Onshape** and **Plasticity** run on licensed copies of the Parasolid kernel
   ([Onshape forum](https://forum.onshape.com/discussion/27002/plasticity-2025-1)).
   Their innovation is in the app layer: cloud/collaboration for Onshape,
   artist-friendly UX for Plasticity. The kernel is unchanged.
@@ -209,7 +210,7 @@ All of the industrial kernels follow the same 1980s design:
   ([GitHub](https://github.com/ricosjp/truck)).
 - The *monstertruck* fork adds STEP I/O, meshing and filleting
   ([docs.rs](https://docs.rs/monstertruck)).
-- **Assessment.** It is clean, modern Rust, but small. Its Booleans are
+- Assessment: Truck's code is clean, modern Rust, but the project is small. Its Booleans are
   tolerance-based. It is useful as a reference for NURBS evaluation in Rust. It
   is not a robust core for km-scale scenes.
 
@@ -234,8 +235,8 @@ All of the industrial kernels follow the same 1980s design:
   ([mailing-list reports](https://lists.openscad.org/empathy/thread/WC6UVRBYPBFHCXY5Z4BFBUOXWMTDSYAN)).
 - **CadQuery and build123d** are Python APIs over OCCT (via OCP). They inherit
   OCCT's strengths and its failure modes.
-- **Lesson.** A *programmatic, procedural* modelling front end, which is what
-  UberTopo's procedural core is, does not need a NURBS kernel to be useful.
+- UberTopo's procedural core is a *programmatic, procedural* modelling front end,
+  and such a front end can be useful without a NURBS kernel.
   OpenSCAD-style CSG on robust meshes covers a large share of building and
   infrastructure geometry.
 
@@ -256,14 +257,15 @@ All of the industrial kernels follow the same 1980s design:
     results, but orders of magnitude slow and memory-hungry.
   - **Polygon Mesh Processing corefinement.** Fast Booleans with exact
     predicates, but requires closed, non-self-intersecting inputs.
-  - **2D Arrangements and 2D Snap Rounding.**
+  - Planar (2D) arrangement and snap rounding algorithms.
   - Constrained Delaunay triangulation.
   - **3D Alpha Wrapping.** Produces a watertight, intersection-free 2-manifold
     wrap of *any* triangle soup or point set, with controllable cavity size
     (α) and tightness (offset)
     ([CGAL Alpha_wrap_3](https://doc.cgal.org/latest/Alpha_wrap_3/),
     [Portaneri et al. 2022](https://history.siggraph.org/?p=128496)).
-- **Assessment.** It is the reference for exact geometric computation (EGC).
+- Assessment: other work on exact geometric computation (EGC) takes CGAL as its
+  reference.
   The GPL licensing of the most useful packages is the main obstacle for
   defense use. Alpha wrapping is *directly* relevant to building coarse,
   watertight acoustic proxies (see [tessellation-lod](tessellation-lod.md)). A
@@ -312,15 +314,16 @@ All of the industrial kernels follow the same 1980s design:
   - Triangulating large polygons is O(n²).
 - **Extras.** It provides `LevelSet` (SDF to mesh), smooth/refine, and the
   CrossSection 2D Booleans.
-- **Assessment.** It is the best *drop-in* Boolean for closed triangle solids
-  today: fast, permissive licence, actively maintained. It is not exact, and it
-  is not designed for non-manifold or open surfaces. Terrain, roads and
+- Assessment: for closed triangle solids, Manifold offers the best *drop-in*
+  Boolean available today, with high speed, a permissive licence and active
+  maintenance. Manifold does not compute exact results, and its authors did not
+  design it for non-manifold or open surfaces. Terrain, roads and
   vegetation are open surfaces, which is most of UberTopo's world.
 
 ### 3.4 Blender's Booleans
 
-- Blender has three solvers. **Float** is the old BMesh solver: fast, and
-  fragile with coplanar faces. **Exact**, by Howard Trickey (2020), follows the
+- Blender has three solvers. The old BMesh solver, called **Float**, runs fast
+  but often fails on coplanar faces. **Exact**, by Howard Trickey (2020), follows the
   mesh-arrangements approach with exact rational arithmetic and float filters
   *(implementation details from prior knowledge)*. It handles self-intersecting
   inputs and has a "hole tolerant" mode, but it is slow. **Manifold** was added
@@ -345,7 +348,7 @@ and [Booleans](booleans-and-operations.md).
 - **EMBER (Trettner, Nehring-Wirxel, Kobbelt 2022).** Plane-based geometry with
   integer homogeneous coordinates. Exact and interactive on million-triangle
   meshes ([paper](https://www.graphics.rwth-aachen.de/publication/03339)).
-- **Geogram mesh CSG (Lévy 2024/25).** Exact predicates and exact
+- Geogram's mesh CSG (Lévy 2024/25) uses exact predicates and exact
   constructions. BSD-licensed
   ([arXiv 2405.12949](https://arxiv.org/abs/2405.12949v2),
   [geogram wiki](https://github.com/BrunoLevy/geogram/wiki/Exact)).
@@ -407,8 +410,8 @@ generation and GPU evaluation.
    inconsistent geometry, apart from survey data, which needs a separate path
    (see [representations](representations.md)). UberTopo can avoid healing
    altogether if it is consistent by construction.
-3. **Exact NURBS as the only first-class geometry.** It is ideal for mechanical
-   parts. It is mostly overkill for environments, where 95%+ of surfaces are
+3. **Exact NURBS as the only first-class geometry.** NURBS suit mechanical
+   parts very well. It is mostly overkill for environments, where 95%+ of surfaces are
    planar (buildings, roads in cross-section), heightfields (terrain), or
    statistical (vegetation, rubble).
 4. **Single-threaded, pointer-heavy, mutable object graphs.** These designs

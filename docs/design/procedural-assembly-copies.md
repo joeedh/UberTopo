@@ -57,9 +57,9 @@ Both leaves of a gate read one column, `open`, and the right one turns the other
 
 ## What moves, and what stays
 
-- **The part on the joint moves, and everything that hangs below it,** in all tables. That includes attached parts and parts that were only placed on a connector.
+- Setting a joint moves the part on the joint and all parts that hang below that part, in all tables. The moved parts include attached parts and parts that were only placed on a connector.
 - **Joints further down keep their values,** or get those of their own entries.
-- **Several joints can have one name.** All of them get the value. To set them apart, give them different names. `place.joint` takes one for each row in `names`.
+- Several joints can have one name, and all joints with that name get the value. To set the joints separately, give the joints different names. `place.joint` takes one for each row in `names`.
 - **A joint without an entry** keeps the value of the original. So does a joint without a name.
 - **To leave one copy as the original,** give its row the original's number.
 - **Limits** are those of the original's rows, for all copies. A value outside is an error that names the copy. One that is outside by at most 1e-9 becomes the limit.
@@ -127,7 +127,7 @@ For example tension towers among plain masts:
 2. Put the ends of both kinds together with [`merge`](#putting-two-tables-together). For three kinds, use it twice.
 3. Do steps 7 to 9 once, with the merged ends as `items` and as `from`. This makes the wires between all kinds.
 
-- **Merge the ends, not the insulators.** The ends always have the same columns from `place.connectors`. The insulators can differ, if they are attached on one kind of mast and only placed on the other.
+- Merge the tables of wire ends, not the tables of insulators. The wire ends always get the same columns from `place.connectors`. The insulator tables can have different columns if one kind of mast attaches the insulators and the other kind only places them.
 - **Look at `rest`.** If one kind has a misspelled `slot`, its wires are missing, and nothing reports it. Only ends without a next mast should be there.
 - **Without `merge`,** each pair of kinds needs its own join and its own `wire.span`, so four of each for two kinds. An older graph, `mast_line.graph.txt` in the same folder, does it that way. Its wires are the same.
 
@@ -204,7 +204,7 @@ If both tables have a column `frame`, some columns may be missing in one of them
 
 ## The whole line as one object
 
-A click selects an object. So if one click should select the whole line, all of it has to be in one assembly that one object shows. `assembly.merge` puts two assemblies together:
+A click selects an object. So if one click should select the whole line, the whole line has to be in one assembly that a single object shows. `assembly.merge` puts two assemblies together:
 
 | Input | What it takes |
 |---|---|
@@ -222,7 +222,7 @@ For the [line with two kinds of mast](#two-kinds-of-mast-in-one-line):
 - **The prefix is used as it is.** End it with a space, or `tower` makes `towerpoles`.
 - **For more than two assemblies,** use the result as `first` of the next `assembly.merge`. As `second` it would get two prefixes, as in `a b poles`.
 - **Later nodes need the new names,** for example `assembly.table` with `tower poles`.
-- **Tables are never joined into one.** That is what [`merge`](#putting-two-tables-together) does.
+- Putting assemblies together never joins two tables into one table. To join tables, use [`merge`](#putting-two-tables-together).
 - **A complete graph** is `source/ubertopo/tests/data/proc/mast_line_one.graph.txt`.
 
 ### Materials
@@ -230,9 +230,9 @@ For the [line with two kinds of mast](#two-kinds-of-mast-in-one-line):
 With an object for each kind, each kind can have the material of its object. In one object the parts need the column `material`:
 
 - **Set it on the poles** in the group that makes the mast, with `column.text` and `attr.set`, before `place.connectors`. Arms and insulators inherit it.
-- **Set it in every kind of mast.** If only one has it, the wire ends of the kinds have different columns, and `merge` stops.
+- Set the column in every kind of mast. If only one kind of mast has the column, the wire ends of the two kinds have different columns, and `merge` stops.
 - **Give `wire.span` a `material` too.** Otherwise the wires look like the insulators, whose column they inherit.
-- **Materials are found by their name.** If one is renamed in the document, it has to be renamed in the graph too.
+- The graph finds materials by name. If you rename a material in the document, rename the material in the graph too.
 
 ### When separate objects are better
 
@@ -255,7 +255,7 @@ With an object for each kind, each kind can have the material of its object. In 
 - **Draw key:** from the draw keys of the row in `frames` and of the part.
 - **Columns of the parts** are copied with them. A choice that `random.pick` made before the copying is the same in every copy.
 - **Refs** to a part of the assembly lead to that part of the same copy. All others stay.
-- **The column `copy_of`** is new in every table. It leads to the copy's row in `frames`, where its other columns are, such as the name of a mast. They aren't copied to the parts.
+- Every table gets a new column, `copy_of`. The column leads to the copy's row in `frames`, where its other columns are, such as the name of a mast. They aren't copied to the parts.
   - A click on a camera gives the id of that camera, and its `copy_of` says on which mast it is.
   - An own column with this name is replaced.
   - The id alone doesn't give the key of that row. A clicked face gives it as [`copyRowKey`](procedural-generated-block.md#the-row-of-a-part), and a program without a document can [ask the run](#for-programs-the-key-of-a-copys-row).
@@ -279,10 +279,10 @@ const string *key = result.copy_row_keys.find(placement); /* "north_east", or nu
 ```
 
 - **For a block in a document it is on,** and the faces have the key as [`copyRowKey`](procedural-generated-block.md#the-row-of-a-part).
-- **`placement`** is the id of the part in an output of the graph, and not the one in `copy_of`. Two `assembly.place` can get the same rows with other keys, and then `copy_of` is the same in both.
-- **The key is the one that `assembly.place` got.** Later changes to the table don't matter.
+- The `placement` value is the id of the part in an output of the graph. The value differs from the id in `copy_of`. Two `assembly.place` can get the same rows with other keys, and then `copy_of` is the same in both.
+- A copy keeps the key that `assembly.place` received. Later changes to the table don't affect the key.
 - **There is no key** for a part that isn't a copy, for a row without a text in `key`, for an output that failed, and for all parts if the run ended with an error. A copy from the state of an earlier run has one only if this run makes it again.
-- **The option changes nothing else:** results, hashes, statistics and the cache are the same.
+- The option changes nothing else. Results, hashes, statistics and the cache stay the same.
 - **It takes about 3 ms for 10,000 copied parts** with different keys, also if the cache has every result. 300 copies take less than 0.1 ms.
 
 ## What it refuses
@@ -298,7 +298,7 @@ const string *key = result.copy_row_keys.find(placement); /* "north_east", or nu
 | `the table … has a second column of frames` | Take it out with `attr.remove` |
 | `frames has the column "scale"` | An assembly can't change its size, because lengths such as gaps are in metres. The parts can have sizes of their own |
 
-- **Errors about names, columns and parents** also come if `frames` has no rows. A table of joints without rows is no error, because its names aren't known.
+- The op reports errors about names, columns and parents even if `frames` has no rows. A table of joints without rows is no error, because its names aren't known.
 - **Some names can't be a column of the frames,** because they mean something else there: `frame`, `scale`, `mirrored`, `key` and all that start with `mate_`. A joint can have such a name if its entry names another `column`.
 
 **Errors of the two ops for wires:**

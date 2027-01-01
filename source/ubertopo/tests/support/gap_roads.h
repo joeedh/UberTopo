@@ -7,7 +7,7 @@
 
 namespace ubertopo::test {
 
-/** The road of straight(), 3 m above level ground, with two gaps. Its cross section is the same everywhere. */
+/** The road of straight(), 3 m above level ground, with two gaps. The road has a constant cross section. */
 inline RoadCase straight_with_gaps(const GapsOf &gaps = {{"river", 100, 124}, {"path", 180, 190}})
 {
   RoadCase c = straight(13);

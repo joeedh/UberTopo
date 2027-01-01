@@ -142,9 +142,10 @@ struct CornerWay {
     /** All faces and chamfers that have this point as a corner, in order. No two points have the same ones, unless there
      * is a patch. */
     litestl::util::Vector<CornerPlane> planes;
-    /** Only from solve_corner_style(): the old edges and contact lines that end here, in order. Each is named by the two
-     * planes that it lies between, and ends at one point only. Every point has at least one. If an edge between two faces
-     * in one plane ends on a contact line, that line still counts as ending where it did before. */
+    /** Only solve_corner_style() fills this list of the old edges and contact lines that end here, in order. The two
+     * planes on either side of an edge or line name it, and each edge or line ends at one point only. Every point has
+     * at least one. If an edge between two faces in one plane ends on a contact line, that line still counts as ending
+     * where it did before. */
     litestl::util::Vector<CornerPlanePair> rays;
   };
   /** A face of the patch. */
@@ -184,7 +185,7 @@ struct CornerWay {
   /** The total length of the new edges. Edges that only divide neighbouring faces in one plane don't count, and neither
    * do the parts that they cut off from contact lines. */
   double length = 0;
-  /** The volume of the material, up to a constant that is the same for all ways of a corner. 0 for None. */
+  /** The volume of the material, offset by a constant. All ways of one corner share the constant. 0 for None. */
   double volume = 0;
   /** The largest distance of a point from the vertex. Edges between neighbouring faces in one plane don't count. */
   double reach = 0;
@@ -230,9 +231,9 @@ struct CornerSolution {
    * If the best of them reaches farther than kFarReach, those with an end face that reach less come before them all.
    * A chosen way that isn't one of these but is valid is added at the end. */
   litestl::util::Vector<CornerWay> ways;
-  /** The way to use. It is the first, unless another one was asked for. */
+  /** The way to use. `chosen` indexes the first way, unless the caller asked for another one. */
   uint32_t chosen = 0;
-  /** The way that was asked for isn't valid here, so `chosen` is the first one. */
+  /** The requested way isn't valid at this corner, so `chosen` fell back to the first way. */
   bool fell_back = false;
 
   bool ok() const

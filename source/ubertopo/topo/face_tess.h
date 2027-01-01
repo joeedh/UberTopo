@@ -201,8 +201,8 @@ template <geom::CoordType C> FaceFlatness face_flatness(const Complex<C> &k, Fac
   return face_flatness<C>(verts.view(), skel.view());
 }
 
-/** True if face @p f is bent: it is a projected face, and rounding isn't the
- * reason (flat_enough.h). One with a surface counts as bent, since its T(f) can
+/** Returns true if face @p f is bent, meaning that the face is projected for a
+ * reason other than rounding (flat_enough.h). One with a surface counts as bent, since its T(f) can
  * have points inside that follow the surface. */
 template <geom::CoordType C> bool face_is_bent(const Complex<C> &k, FaceRef f, Skeleton<C> &sk)
 {

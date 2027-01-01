@@ -29,7 +29,7 @@ template <geom::CoordType C> struct CrossingSheets {
   {
   }
 
-  /** Corners at the same place are one vertex if the @p part is the same. Returns the face's number. */
+  /** Coincident corners share one vertex when their @p part matches. Returns the face's number. */
   int face(int part, const std::vector<std::vector<I3>> &loops, bool marked = true)
   {
     std::vector<uint32_t> keys, sizes;

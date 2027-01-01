@@ -8,7 +8,7 @@ geometry suits simulation queries. Tiling and streaming are in
 
 ## 1. Two kinds of LOD
 
-1. **Representational (semantic) LOD.** *What* is modelled changes. CityGML LOD0
+1. **Representational (semantic) LOD.** Each level changes *what* the model contains. CityGML LOD0
    (footprint/roof-edge polygons) → LOD1 (block) → LOD2 (roof shapes, semantic
    surfaces) → LOD3 (openings, facade detail). Interiors exist at LOD0–3 in CityGML 3.0.
    A tree goes from point → crown ellipsoid → trunk+crown volumes → branches →
@@ -196,8 +196,8 @@ Rendering-style view-dependent selection is unsuitable for simulation because:
 
 * it depends on a camera that does not exist in a simulation;
 * streaming state changes which LOD is resident, so results become irreproducible;
-* **reciprocity** breaks: a path A→B and B→A should see the same geometry, but
-  per-ray LOD selection would differ by origin.
+* per-ray LOD selection also breaks **reciprocity**. The paths A→B and B→A should see the same
+  geometry, but the selected LOD would depend on the ray's origin.
 
 Recommended policy: before a simulation run, define a **simulation LOD field** ε(x)
 over space. Examples: fine near sensors, protected assets and drone paths, coarse
@@ -266,16 +266,15 @@ BLASes from per-cluster structures cheaply
 * **Quantisation.** Positions are typically quantised per cluster (Nanite, DGF), which
   is fine for rendering and generally fine within mm budgets, but must be accounted
   for in precision claims.
-* **Planarity is not a goal.** Simplified clusters are not planar polygons, so they
-  are bad inputs for image-source methods.
+* **Cluster simplification does not try to keep surfaces planar.** The simplified clusters are
+  therefore poor inputs for image-source methods, which need planar polygons.
 
 **Verdict:** a cluster DAG is a good **derived representation** for (a) visualisation
 and (b) bulk stochastic ray queries (diffuse acoustic tails, camera sensor
 simulation, LOS matrices) at a deterministic world-space ε-cut, provided that
 clustering and simplification are attribute- and boundary-aware and every triangle
-carries `src.face`/`sem.feature`. It is **not** a source of truth, and it is the wrong
-representation for image-source acoustics (use planar proxies) and for kernel
-operations (use the B-rep).
+carries `src.face`/`sem.feature`. Because of these limits, UberTopo should **not** treat the cluster DAG as authoritative geometry. Use planar
+proxies for image-source acoustics and the B-rep for kernel operations.
 
 ## 8. Validation of LODs
 

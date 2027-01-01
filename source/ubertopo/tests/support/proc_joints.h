@@ -26,13 +26,15 @@ inline Frame frame_of(const ConnectorEntry &c)
 }
 
 /** Whether the connector @p own of a part meets the connector @p there of its parent, with @p gap between them and the
- * part turned by @p degrees about the z direction of `there`. Only matrices, the flags, and sine and cosine of the
- * angle are used: a point beside the one connector has to be where the other one says that it is. */
+ * part turned by @p degrees about the z direction of `there`. The function compares positions computed from matrices,
+ * flags, and sine and cosine of the angle. Both connectors must give the same position for a test point beside one
+ * connector. */
 inline bool meet(const Placements &parents, int parent, const ConnectorEntry &there, const Placements &items, int row,
                  const ConnectorEntry &own, double gap, double most, double degrees = 0)
 {
   const double angle = degrees * (3.14159265358979323846 / 180), s = std::sin(angle), c = std::cos(angle);
-  /* the origin, a point along x and one along z; z is opposite, and so is y, which a mirror turns over again */
+  /* Points: origin, along x, along z. Connector z is reversed. Connector y is reversed too, and a mirror flips y
+   * back. */
   constexpr double kBeside[][3] = {{0, 0, 0}, {2, 0, 0}, {0, 0, 2}, {1, 0, -3}};
   for (const auto &p : kBeside) {
     const double from_parent[3] = {c * p[0], s * p[0], p[2] + gap}, from_part[3] = {p[0], 0, -p[2]};

@@ -136,7 +136,7 @@ struct BodyFace {
   std::string name, material;
   double thickness = 0;
   PersistentId draw_key;
-  /** The spaces that the face says are in front and behind. The null id is the outside. */
+  /** Returns the front and back spaces that the face records. The null id is the outside. */
   PersistentId space[2];
   /** The ids of the regions that are there. */
   PersistentId region[2];

@@ -105,7 +105,7 @@ template <geom::CoordType C> void RegionBuilder<C>::write_faces(const util::Vect
   }
 }
 
-/* generations: plan P3b §3.1; a shell is the same one if its first side is */
+/* generations (plan P3b §3.1): two shells count as equal when their first side is */
 template <geom::CoordType C>
 void RegionBuilder<C>::write_shells(const util::Vector<uint32_t> &shell_region, util::Vector<uint32_t> &region_first)
 {

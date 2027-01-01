@@ -9,8 +9,8 @@ namespace ubertopo::shape {
 /** For cells of a grid that has a corner at the origin. Rows have to be asked for from below to above, and the columns of
  * a row from left to right. Rows and cells may be left out.
  *
- * The sides form closed outlines. A point is in the area if they go round it, however often: with the inside on the left
- * of each side that is what a profile means, and an area that lies over itself has no hole there.
+ * The sides form closed outlines. The area contains every point with a nonzero winding of the outlines.
+ * A profile keeps the inside on the left of each side, so self-overlapping areas have no hole at the overlap.
  *
  * A side of the outline is only compared with points in cells that it may pass, and with those of the rows that it ends
  * in. For the others it is counted once, when the row has passed it. All decisions are exact. */

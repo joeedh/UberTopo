@@ -18,7 +18,7 @@ public:
 private:
   struct Node {
     double low[2], high[2];
-    /* the lines of a leaf; without any, the first child is the next node, and this is the second one */
+    /* A leaf holds lines [first, first + count). With count 0, the first child is the next node and second is the other. */
     int first = 0, count = 0;
     int second = 0;
   };

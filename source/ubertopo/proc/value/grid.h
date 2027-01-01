@@ -77,7 +77,8 @@ private:
 /** The hash of the grid without samples, which has 0 rows and 0 columns. */
 Hash128 empty_grid_hash();
 
-/** WrongType if a number is negative, or if only one of them is 0. TooLarge above kMaxGridSamples. */
+/** Returns WrongType for a negative number or for exactly one zero among the numbers. TooLarge above
+ * kMaxGridSamples. */
 ValueFault check_grid_size(int64_t rows, int64_t columns);
 /** Says what check_grid_size() found, for a message. */
 const char *grid_size_text(ValueFault fault);

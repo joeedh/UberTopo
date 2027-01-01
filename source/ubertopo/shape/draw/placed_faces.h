@@ -62,9 +62,9 @@ struct FaceFacts {
   std::string_view name;
   /** The face's own material, or else that of its placement. Empty if there is neither. */
   std::string_view material;
-  /** In square metres, without its holes, in the size in which the body stands there. From the exact corners. Of a
-   * face that isn't quite flat it is the area that is seen along `normal`. Of a face with a curved surface or edge it
-   * is the sum of its triangles, as drawn. */
+  /** In square metres, without its holes, in the size in which the body stands there. From the exact corners. For a
+   * face that is not quite flat, the value is the area projected along `normal`. Of a face with a curved surface or
+   * edge it is the sum of its triangles, as drawn. */
   double area = 0;
   /** In metres: what the body states, times the size of its placement. A number that a later step can use, and nothing
    * in the shape. 0 if nobody stated it. */

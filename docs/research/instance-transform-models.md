@@ -131,7 +131,8 @@
 - Order (row vectors, left first):
   - with `transform`: X * M * T
   - else with `orient`: X * S * (O * R) * T
-  - else: X * S * L * R * T, where L is the alignment from N or v and up.
+  - in every other case the transform is X * S * L * R * T, where L is the alignment from N or v
+    and up.
 - So precedence is: `transform`, then `orient`, then N/up, then v [R 27].
 
 ### Packed primitives
@@ -194,7 +195,7 @@
 
 ## What this suggests for a placement record
 
-**This whole section is my inference.** I read "a quaternion with no scaling to length 1" as: the stored quaternion is not normalised to unit length.
+Everything in this section is my own inference. I take the phrase "a quaternion with no scaling to length 1" to mean that nobody normalises the stored quaternion to unit length.
 
 ### What others have that the design lacks
 - **A pivot per instance.** Only Houdini has one, apart from ordinary node instances in Maya and 3ds Max. USD, Bifrost, MASH, the particle instancer and the CAD assemblies do without.
@@ -219,7 +220,7 @@
 ### Traps
 - **Nesting with per-axis size.** A parent's per-axis size over a rotated child gives shear, which position plus quaternion cannot hold. Choose one: uniform size only; per-axis size that does not pass to children as a transform; or size as a parameter the prototype is rebuilt from.
 - **Uniform size** composes cleanly: child position scales, child size multiplies.
-- **Negative size** would be a second way to mirror. Reject it and keep the flag.
+- A **negative size** could also mirror an instance, which duplicates the flag. Reject negative sizes and keep the flag.
 - **Non-unit quaternion.** The rotation formula must divide by the squared length, or q v q* also scales by it. USD expects unit quaternions, so normalise on export.
 - **Mirrored flag on export.** USD arrays have no flag: export needs a negative scale or a mirrored copy of the prototype. CAD assemblies tend to want a separate opposite-hand part.
 - **Precision.** USD positions are float and orientations often half; a double record loses precision on export.

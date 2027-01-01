@@ -82,8 +82,9 @@ struct CrossingLimits {
   static constexpr uint64_t kShort = 64;
 };
 
-/** Looks for faces of the new mesh @p k that cross, and appends what make says about them to @p out; nothing if none do.
- * The regions are current. @p tied: the edges with a RadialTie, which has a warning of its own. */
+/** Looks for faces of the new mesh @p k that cross, and appends the make command's messages about those faces to @p
+ * out. Appends nothing if no faces cross. The regions of @p k must be current. @p tied: the edges with a RadialTie,
+ * which has a warning of its own. */
 template <geom::CoordType C>
 void warn_of_crossing(const topo::Complex<C> &k, std::span<const uint32_t> tied, std::vector<std::string> &out,
                       const CrossingLimits &limits = {})

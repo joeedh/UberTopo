@@ -154,8 +154,8 @@ struct Generated {
 
   /** In memory only. Null before the first update. */
   std::shared_ptr<const GeneratedOutput> shown;
-  /** The faces that somebody asked for, by placement, face and nth. The datapath keeps pointers to them, so none is
-   * removed while the block is there. */
+  /** Caches every face requested so far, keyed by placement, face and nth. The datapath keeps pointers to the entries,
+   * so the block never removes an entry during its lifetime. */
   mutable std::map<std::tuple<ident::PersistentId, ident::PersistentId, uint32_t>, GeneratedFace> face_items;
 
   coredcc::BlockId graph() const;

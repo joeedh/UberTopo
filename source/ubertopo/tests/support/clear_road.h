@@ -24,8 +24,8 @@ struct ClearCase {
 };
 
 /** Without `keep` the outputs are 0 the ground with the road, 1 the corridor and 2 the ground alone, and
- * corridor.keep_clear doesn't run. With it, output 0 is what corridor.keep_clear gives, and 1 is what corridor.fit gave
- * it. */
+ * corridor.keep_clear doesn't run. With `keep`, output 0 holds the result of corridor.keep_clear, and output 1 holds
+ * the input that corridor.fit passed to corridor.keep_clear. */
 struct ClearBench : Bench {
   ClearBench(const ClearCase &c, bool keep)
   {
@@ -119,7 +119,7 @@ struct DrawnTop {
   };
   std::vector<Triangle> all;
 
-  /** Every material that isn't @p ground, or the block's "earth", is taken for the road. */
+  /** Every material other than @p ground (or the block's "earth") counts as road. */
   explicit DrawnTop(ObjectPtr body, bool only_road = false, const char *ground = "soil")
   {
     const shape::PlacedMesh m = mesh_of(std::move(body));

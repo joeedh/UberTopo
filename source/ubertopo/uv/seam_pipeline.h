@@ -22,13 +22,14 @@
  *     self-overlap is also left for feedback before step 4;
  *  4. a chart that ended (accepted at any step, or failed at step 5) is
  *     finished: its corner UVs are kept and its faces are never built or
- *     solved again. A piece laid out face by face (steps 4-5) has its chart
- *     edges added as seams (face_edges), so its faces are charts of the
- *     final set;
+ *     solved again. Steps 4-5 may lay out a piece face by face. The pipeline then adds the
+ *     chart edges of the piece as seams (face_edges), which makes each face a
+ *     chart of the final set;
  *  5. each chart left for feedback is split (plan_split, feedback.h) on the
- *     layout that sent it there (step 1's, or for a chart steps 2-3
- *     rejected only for the bound or a self-overlap, theirs: chain.h); the split's edges are added seams, and its faces go to
- *     the next round. A chart that can't be split gets no more feedback.
+ *     layout that sent it there (the layout of step 1, but the layout of
+ *     steps 2-3 if those rejected the chart only for the bound or a self-overlap; chain.h). The edges of the split
+ *     become added seams, and the faces of the chart go to the next round. A chart that can't be split gets no more
+ *     feedback.
  * The final set is built like round 0's (the caller's scope, Seams,
  * AllNearDegenerate excluded) with every added seam; each UV vertex takes
  * its corners' UV (corners that disagree are counted, `inconsistent`,
@@ -164,7 +165,7 @@ const char *charting_mode_name(ChartingMode m);
 struct AutoOptions {
   ChartingMode mode = ChartingMode::Auto;
   AutoChartOptions charting;
-  /* the merge pass after charting (chart/merge.h, W15b); on by default */
+  /* Controls the merge pass that follows charting (chart/merge.h, W15b), enabled by default. */
   MergeOptions merge;
   /* the pipeline's options; unwrap_auto sets initial_seams,
    * ignore_layout_seams and planar_fast_path itself for Auto and

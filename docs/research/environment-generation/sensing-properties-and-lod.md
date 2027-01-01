@@ -69,8 +69,8 @@ Rules:
 2. **Coarser levels are conservative or unbiased summaries of finer ones.** The LOD1 block
    height should be the mean roof height (unbiased for acoustics) or the max (conservative for
    LOS). Store both as attributes and let the consumer choose.
-3. **LOD is chosen per query and per region** (Fresnel-zone and pixel-footprint driven), not per
-   camera. Generators must be *lazy* and *local*.
+3. **The system chooses LOD for each query and region** (driven by Fresnel zone and pixel
+   footprint) and not for each camera. Generators must be *lazy* and *local*.
 
 ---
 
@@ -117,10 +117,10 @@ wet). **Season and moisture change σ by orders of magnitude.**
 ### 3.3 Volumes and media
 - **Vegetation**: stem density, DBH distribution, LAD profile, canopy height (see
   [vegetation-and-biomes.md](vegetation-and-biomes.md)).
-- **Atmosphere** (not generated geometry, but scenario state): wind and temperature profiles.
-  These dominate long-range outdoor propagation (refraction, shadow zones). Terrain and land
-  cover affect the near-surface profiles (urban heat island, cold air pooling in valleys, water
-  bodies).
+- The scenario state should include the **atmosphere**, as wind and temperature profiles. No
+  geometry is generated for the atmosphere. Wind and temperature dominate long-range outdoor
+  propagation (refraction, shadow zones). Terrain and land cover affect the near-surface profiles
+  (urban heat island, cold air pooling in valleys, water bodies).
 - **Interiors**: room volume, surface area, mean α per band.
 
 ### 3.4 Sources (ambient noise and confusers)
@@ -139,8 +139,8 @@ centreline) comes straight from the road generator.
   and water, emissive for lights (night scenes), retroreflective for signs. Optional
   thermal-infrared properties (emissivity, thermal mass) if IR cameras are in scope (open
   question).
-- **Thin-structure flags**: wires, fences, lattices, branches. The renderer must anti-alias them
-  correctly or use coverage-based models.
+- The model should flag thin structures such as wires, fences, lattices and branches. The renderer
+  must anti-alias flagged objects correctly or use coverage-based models.
 - **Dynamic elements**: foliage wind animation, water waves, moving cranes, turbines, traffic,
   flags. These are false-alarm sources.
 - **Sky/terrain boundary** accuracy (skyline) and **background class** per view direction (sky,

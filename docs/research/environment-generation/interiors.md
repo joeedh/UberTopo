@@ -9,20 +9,21 @@ Research status: November 2026, web search plus prior knowledge.
 
 ## 1. Why interiors at all?
 
-Interiors are **not** needed for most outdoor drone-defense scenarios. They matter in these cases:
+Most outdoor drone-defense scenarios do **not** need building interiors. Interiors matter in these
+cases:
 
 - **Acoustic coupling through openings.** An open window, door or loading dock connects the
   exterior field to a reverberant interior volume, and the interior re-radiates. Indoor drone
   incursions (warehouses, stadium concourses, atria, hangars) need a full interior.
-- **Camera views through glazing.** Behind glass, a camera sees interior clutter, not a black
-  void. A cheap interior-mapping shader is often enough. True geometry is needed when a drone can
-  be *inside* or *behind* the glass.
+- **Camera views through glazing.** A camera looking through glass sees the clutter of the room
+  behind it, so a plain black backing looks wrong. A cheap interior-mapping shader is often enough.
+  True geometry is needed when a drone can be *inside* or *behind* the glass.
 - **Vulnerability surveys of specific sites.** These need roof-access paths (stair cores, hatches),
   large open interior volumes (hangars, warehouses, atria) where drones can operate, and
   guard/sensor positions.
 - **Ground-truth scenes for indoor counter-drone tests** (e.g. arenas, airport terminals).
 
-**Recommendation:** model interiors at three tiers.
+**Recommendation:** UberTopo should model building interiors at three tiers.
 1. *None*: the interior is a single void cell with an aggregate absorption (an acoustic "room"
    with volume V and mean α), plus a shader-level interior for cameras.
 2. *Coarse (core + floors)*: floor slabs, stair/elevator cores, and major subdivisions (open plan
@@ -52,12 +53,12 @@ explicit volumetric cell complex.**
   method for procedural floor plan generation", GAME-ON): rooms grow from seeds on a grid
   until they fill the footprint, subject to adjacency.
 - **Merrell, Schkufza, Koltun 2010, "Computer-generated residential building layouts"** (SIGGRAPH
-  Asia, https://doi.org/10.1145/1882261.1866203). This is the key reference. A **Bayesian network**
-  trained on real architectural programs generates the *program*: room list, sizes and the
-  adjacency graph. **Stochastic optimisation** (Metropolis–Hastings) then lays out the rooms to
-  satisfy area, aspect ratio, adjacency and accessibility, across multiple storeys with stairs. The
-  output includes 3D models with windows and doors. The two-stage split, *program graph first,
-  geometry second*, is still the right architecture.
+  Asia, https://doi.org/10.1145/1882261.1866203). This paper is the key reference on layout. A
+  **Bayesian network** trained on real architectural programs generates the *program*: room list,
+  sizes and the adjacency graph. **Stochastic optimisation** (Metropolis–Hastings) then lays out
+  the rooms to satisfy area, aspect ratio, adjacency and accessibility, across multiple storeys
+  with stairs. The output includes 3D models with windows and doors. A layout generator should
+  still build the *program graph first and the geometry second*, as this paper does.
 - **Generalisations**: Bao, Yan, Mitra, Wonka 2013, "Generating and exploring good building
   layouts" (https://doi.org/10.1145/2461912.2461977), explores the space of valid layouts. Wu et
   al. 2018 use mixed-integer quadratic programming for building interiors
@@ -151,8 +152,8 @@ These are better built from **parametric templates** than from general floor-pla
 - **IFC/BIM** for real sites (see [real-world-data-sources.md](real-world-data-sources.md)): rich
   semantics (IfcSpace, IfcDoor, IfcWindow, IfcStair), but usually only for new-build or
   government sites, and often not shareable.
-- **OSM Simple Indoor Tagging** (https://wiki.openstreetmap.org/wiki/Simple_Indoor_Tagging):
-  sparse, mostly airports, malls and stations.
+- **OSM Simple Indoor Tagging** (https://wiki.openstreetmap.org/wiki/Simple_Indoor_Tagging) has
+  sparse coverage, and the mapped buildings are mostly airports, malls and stations.
 - Floor-plan datasets: RPLAN, CubiCasa5K (https://github.com/CubiCasa/CubiCasa5k), Structured3D
   (https://structured3d-dataset.org), MSD Swiss Dwellings (*verify current URL*). Good for priors
   on room sizes and adjacencies, and for validation.
@@ -161,9 +162,10 @@ These are better built from **parametric templates** than from general floor-pla
 
 ## 6. Recommendations
 
-1. Two-stage generation: **program graph** (rooms, areas, adjacency, typology rules or Bayesian
-   prior) → **geometric layout** (rule/optimisation solver in the footprint, aligned to
-   structural grid and facade bays so that exterior windows land in rooms sensibly).
+1. Interior generation runs in two stages. The first builds a **program graph** (rooms, areas,
+   adjacency, typology rules or Bayesian prior). The second computes the **geometric layout** with
+   a rule or optimisation solver that works inside the footprint and aligns rooms to the structural
+   grid and facade bays, so that exterior windows land in rooms sensibly.
 2. Facade and interior must **share opening entities**. The facade grammar proposes window bays.
    The interior layout either respects them (room boundaries fall on mullions/piers) or the
    facade is regenerated from the plan. Pick one direction per typology: residential is

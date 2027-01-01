@@ -28,7 +28,7 @@ template <geom::CoordType C> geom::Point<C> pt(const I3 &v, int scale_log2 = 0)
                           geom::Lattice(v[2] << scale_log2));
   }
   else {
-    /* the same geometry: integer * 2^-8 is exact */
+    /* Builds identical geometry, since an integer times 2^-8 is exact. */
     return geom::Point<C>(C(std::ldexp(double(v[0]), scale_log2 - 8)), C(std::ldexp(double(v[1]), scale_log2 - 8)),
                           C(std::ldexp(double(v[2]), scale_log2 - 8)));
   }

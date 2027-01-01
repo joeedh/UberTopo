@@ -31,8 +31,8 @@ Buildings matter to us in three ways:
    placement also needs mounting points (roof edges, poles, facades) with power and line of sight.
 
 So a building generator must output **semantic B-rep** (faces tagged wall/roof/ground/window/door,
-with material and opening state) at **several LODs that stay topologically consistent**, so that
-one window is the same entity in LOD3 and in LOD4.
+with material and opening state) at **several LODs that stay topologically consistent**. Each
+window must then remain a single entity shared between LOD3 and LOD4.
 
 ---
 
@@ -83,7 +83,7 @@ For synthetic districts:
   Müller 2015) adds shape-to-shape queries and events.
 - **Zoning envelope**: FAR (floor area ratio), setbacks, height planes and sky-exposure planes
   (as in NYC zoning) define a max envelope. Massing is then a Boolean or offset of that envelope.
-  This is the right way to generate *plausible* high-rise forms per city.
+  Zoning envelopes give *plausible* high-rise forms for each city.
 - **Typology templates** (Section 7): parameterised archetypes (courtyard block, slab, point
   tower, shed, compound) placed on parcels from [urban-layout.md](urban-layout.md).
 
@@ -151,7 +151,7 @@ first-class:
 - **Rooftop access** (penthouse door, roof hatch, external ladder, fire escape) decides whether a
   drone operator or a counter-drone team can reach the roof.
 - **Cover**: parapets (height 0.3–1.2 m), equipment screens, tanks.
-- **Landing surfaces**: flat, unobstructed areas of at least about 2×2 m.
+- **Landing surfaces** matter as well, because a drone can set down on a flat, unobstructed patch of about 2×2 m or more.
 
 Generate these with rule-based placement on roof faces: an inset polygon, Poisson-disk placement,
 and type priors by building class. Commercial roofs carry HVAC on a grid near the core. Residential
@@ -208,7 +208,7 @@ Model openings as **real holes in wall faces** (inner loops) with these attribut
   drone *ghost images*.
 - Acoustic: closed glazing behaves like a rigid reflector at most drone frequencies, with
   mass-spring resonance in the 100–300 Hz range for double glazing. Open windows couple to interior
-  volumes. An open window is a hole in the reflector **and** a resonator.
+  volumes. An open window therefore interrupts the reflecting wall **and** acts as a resonator.
 
 ### 5.4 Balconies, arcades, colonnades, overhangs
 These are LOD3 elements, and they matter: balconies give cover and create flutter echoes;
@@ -257,11 +257,11 @@ Notes:
   (UFC 4-010-01) set standoff distances, controlled perimeters and parking exclusion zones. These
   are good generative constraints for plausible compound layouts.
   https://www.wbdg.org/ffc/dod/unified-facilities-criteria-ufc/ufc-4-010-01
-- **Informal settlements**: the procedural literature here is thin. A workable approach is an
-  agent-based incremental growth model on irregular parcels (accretion along paths, vertical
-  additions over time), calibrated against Google Open Buildings / Microsoft footprints, which
-  cover much of the Global South. The Google Open Buildings 2.5D Temporal dataset has heights for
-  2016–2023 at about 4 m effective resolution with about 1.5 m height MAE.
+- **Informal settlements** have received little attention in the procedural literature. A workable
+  approach is an agent-based incremental growth model on irregular parcels (accretion along paths,
+  vertical additions over time), calibrated against Google Open Buildings / Microsoft footprints,
+  which cover much of the Global South. The Google Open Buildings 2.5D Temporal dataset has heights
+  for 2016–2023 at about 4 m effective resolution with about 1.5 m height MAE.
   https://sites.research.google/gr/open-buildings/temporal
 - **Historic East Asian**: Teoh 2009, "Generalized descriptions for the procedural modeling of
   ancient East Asian buildings" (Computational Aesthetics) is a good example of encoding
@@ -272,10 +272,10 @@ Notes:
   GlobalBuildingAtlas (TUM, ESSD 2025) has 2.75B footprints and LoD1 heights at 3 m resolution,
   with continent-level RMSE of 1.5–8.9 m (https://arxiv.org/abs/2506.04106).
 
-**Recommendation:** treat a typology as a *data asset*, not code. Store a typology file
-(JSON/TOML) with parameter distributions keyed by region and era, and a small grammar library it
-references. Region priors come from the land-use and building-attribute data in
-[real-world-data-sources.md](real-world-data-sources.md).
+**Recommendation:** store each building typology as a *data asset* and keep typologies out of the
+code. A typology file (JSON/TOML) should hold parameter distributions keyed by region and era, and
+should reference a small grammar library. Region priors come from the land-use and
+building-attribute data in [real-world-data-sources.md](real-world-data-sources.md).
 
 ---
 

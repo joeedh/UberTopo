@@ -350,8 +350,8 @@ int radial_class(const Point<C> &v0, const Point<C> &v1, const HalfPlane<C> &ref
   return 0; /* unreachable for non-collinear ref.q */
 }
 
-/** -1 if @p a precedes @p b counter-clockwise from @p ref about v0 -> v1, +1 if
- * it follows, 0 if both have exactly the same angle. */
+/** Compares the counter-clockwise angles of @p a and @p b from @p ref about v0 -> v1.
+ * Returns -1 if @p a has the smaller angle, +1 for the larger angle, and 0 for exactly equal angles. */
 template <CoordType C>
 int radial_compare(const Point<C> &v0,
                    const Point<C> &v1,

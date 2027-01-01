@@ -357,8 +357,8 @@ private:
   }
 
   /** From the corners of @p in's loop but @p in to those of loop @p to, without
-   * a cut between them, shortest first. Two corners on one cut have a link if
-   * the way between them is free. */
+   * a cut between them, shortest first. The function links two corners on the
+   * same cut if the segment between the corners is unobstructed. */
   std::vector<Diagonal> diagonals_from(uint32_t in, uint32_t to) const
   {
     std::vector<Diagonal> out;

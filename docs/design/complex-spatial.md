@@ -110,14 +110,14 @@
   `Invalidation` (`invalidate` drops the cache). Registered in `dcc/complex_spatial.h`: `registerAdaptor`
   for Spatial, then Invalidation, under `complex_type_name<C>()`. One bind function binds all four
   slots, since coredcc keeps one descriptor per name. Only `C = double` is registered.
-- **Not a layout wrapper:** a wrapper like testapp's `BoxShape` would be unsound, because
+- We rejected a layout wrapper. A wrapper like testapp's `BoxShape` would be unsound, because
   `ComplexBlock` is not standard-layout.
 - **Elements are rows** of their group (vertex, edge or face). A hit names the row as the complex
   was at the last `evaluateScene`. Rows are reused after a delete, and compact renumbers them.
   Rows past `INT32_MAX` are not reported. Persistent IDs are not reported; read them through the
   datapath. (Open: OQ-S1, in todos.md.)
-- **Space** is tile-local (`geom::to_double3` of stored points). The frame origin is **not** added
-  anywhere in UberTopo; the object transform carries it.
+- **Space** is tile-local (`geom::to_double3` of stored points). UberTopo does **not** add the frame origin
+  anywhere, because the object transform carries the origin.
   - `ubertopo.complex.newObject` (`dcc/complex_object.h`) sets `location` to the origin, no rotation,
     unit scale. A host that calls `core.object.new` itself must do the same.
   - coredcc's reserved `dataMatrix` takes the origin when it is built, so children are not shifted.
@@ -164,7 +164,7 @@
   | refill after one vertex moved (3 curved edges, 2 faces) / after its undo | 1.6 / 1.5 |
   | unbounded nearest Point / Edge / Face (before the face tree) | 0.011 / 0.28 / 4.5 |
 
-- **Notices** (EditCommand; coredcc's evaluator needs them, see below):
+- **Notices** (EditCommand). coredcc's evaluator needs the following notices (see below):
   - The evaluator keeps a box only for a type with `Invalidation`, and drops it only on a ChangeBus
     notice of the block with Topology or Positions aspects. So every change to a held complex must
     notify.

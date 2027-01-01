@@ -13,7 +13,7 @@ namespace ubertopo::uv {
 
 enum class FaceUvs : uint8_t {
   All,
-  Unset, /* every point is a vertex, and one has no UV (or a fault) */
+  Unset, /* All points are vertices, but some vertex has no UV (or a fault). */
   Inner, /* a point isn't a vertex */
 };
 

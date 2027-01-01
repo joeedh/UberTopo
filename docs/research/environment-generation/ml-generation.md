@@ -75,8 +75,8 @@ learned model emit final kernel geometry directly.**
   industrial zones are underrepresented. These are exactly the high-value cases for drone
   defense.
 - **Useful now:** footprint/height *extraction* from imagery at global scale (Google Open
-  Buildings, Microsoft, GlobalBuildingAtlas). This is ML used for *measurement*, not generation,
-  and it is mature enough to use with confidence attributes.
+  Buildings, Microsoft, GlobalBuildingAtlas). These products use ML for *measurement* and not for
+  generation, and the extraction is mature enough to use with confidence attributes.
 - **LLMs as program authors** (CityX, CityGenAgent, Holodeck for interiors) are a plausible
   front-end for scenario authoring ("a fenced substation next to a two-lane rural road in a pine
   forest"). This only works if our procedural core has a clean, documented, typed parameter
@@ -93,8 +93,8 @@ learned model emit final kernel geometry directly.**
   roof wireframes, but still miss edges and can produce invalid topology. **Use them as proposers
   feeding a PolyFit/KSR-style solver that guarantees watertight output.**
 - **Facade/texture generation**: FrankenGAN (2018) and successors; image diffusion now produces
-  plausible facade textures. For simulation, the only facade property that matters is the
-  **opening layout** (window grid, WWR, door positions) plus material. Facade parsing models
+  plausible facade textures. A simulation uses the facade material and the **opening layout**
+  (window grid, WWR, door positions) and can ignore other facade properties. Facade parsing models
   (segmenting windows in street-level imagery, e.g. from Mapillary or Street View, subject to
   licence) can extract real opening layouts to drive split grammars.
 - **Text/image → 3D asset generators** (e.g. TRELLIS, https://arxiv.org/abs/2412.01506; Hunyuan3D
@@ -112,8 +112,8 @@ Holodeck's LLM + solver are the pragmatic patterns.
 - Learned tree reconstruction from images/LiDAR and neural/Gaussian-splat vegetation exist, but
   procedural plant models (Weber–Penn, self-organising, SpeedTree) remain better for
   controllability, LOD and botanical plausibility.
-- **EcoLearn (Kapp et al. 2020)** is the useful ML direction: learn *placement statistics and canopy
-  height from real data*, not geometry.
+- **EcoLearn (Kapp et al. 2020)** points to the useful direction for ML. The method learns
+  *placement statistics and canopy height from real data* and does not learn geometry.
 - Global ML canopy-height products (Meta/WRI 1 m, ETH 10 m) are measurement data we should ingest.
 
 ## 7. Neural scene representations (NeRF, 3D Gaussian splatting)
@@ -135,7 +135,8 @@ physics and the splats for appearance. Watch the alignment and the lighting (bak
 3. Evaluate any generator, learned or procedural, with **domain metrics**: drainage statistics
    for terrain, morphometrics for cities, gap-fraction/stem-density distributions for forests,
    and the downstream acoustic/LOS metrics that matter.
-4. Do not depend on any single ML model in the core. Licences, weights and APIs churn yearly.
+4. Do not depend on any single ML model in the core. ML licences, model weights and APIs change
+   every year.
 
 ---
 

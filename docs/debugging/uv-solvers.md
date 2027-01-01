@@ -197,8 +197,8 @@ Part of [the UV debugging guide](../debugging-uv.md): LSCM, ABF++, ARAP and Tutt
   float is rejected NotConverged. Its energy goes from 4.9·10⁻¹⁵ to 3.4·10⁻¹⁵, the same
   final energy the solve from Tutte's start reaches and accepts. Newton, L-BFGS and
   gradient descent all end Stalled.
-- **Cause:** float input makes the cone only nearly developable, so SD's minimum is
-  about 3·10⁻¹⁵, not 0, and lies above the absolute energy floor (`kNlEnergyFloor`
+- **Cause:** float input makes the cone only nearly developable. SD's minimum therefore stays
+  at about 3·10⁻¹⁵ instead of reaching 0, and that minimum lies above the absolute energy floor (`kNlEnergyFloor`
   times the weighted area). LSCM's layout is already at that minimum up to rounding,
   so the first gradient is tiny, and the relative test (`kGradRel`, 2⁻³⁰ of the first
   gradient) asks for a gradient below the rounding noise of its own evaluation. From
@@ -218,9 +218,9 @@ Part of [the UV debugging guide](../debugging-uv.md): LSCM, ABF++, ARAP and Tutt
   takes 8.1 s in place of 3.3 s, and the stage 13.2 s in place of 7.7 s.
 - **Cause (likely):** the orderings compress rows with identical patterns into
   supervariables. Without dropping, every vertex's u and v rows share a pattern (full
-  2 × 2 blocks). On the sphere only about a third of the u–v couplings are exact zeros,
-  so dropping them leaves u and v with different patterns: the compression is lost,
-  and the ordering works on twice the rows and finds a worse one. On the grid every
+  2 × 2 blocks). The sphere has exact zeros in only about a third of its u–v couplings. Dropping those
+  zeros gives the u rows and v rows different patterns. The orderings then lose the compression,
+  process twice as many rows and find a worse ordering. On the grid every
   interior coupling drops, which keeps the pairs alike and removes a third of A.
 - **Fix / technique:** compare `LinearStats::nnz_l` and the analysis time with and
   without the option (`bench_uv_xl --drop-zeros`). W9b step 6 leaves it off for LSCM.

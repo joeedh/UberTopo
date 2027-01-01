@@ -20,8 +20,8 @@ how they handle dynamic procedural edits. Query *types* and the API layer are in
 | Embedded curves on faces (2D) | Per-face **2D R-tree / BVH** over curve-span boxes | Small, local. |
 | Volumetric occupancy (air-space voxels for coverage maps) | **VDB** or sparse voxel octree / SVDAG | Sparse, compressible. |
 
-The main architectural point is that **no single structure serves everything**, but
-**one query front-end can dispatch to all of them** (see
+Architecturally, UberTopo needs several structures because **no single structure serves
+everything**, and **one query front-end can dispatch to all of them** (see
 [query-types-and-api.md](query-types-and-api.md)). BVHs dominate, and the rest are
 specialised companions.
 
@@ -194,7 +194,7 @@ size equal to a page.
 * **Guttman 1984** is the original; its quadratic split is mostly obsolete
   ([Guttman 1984](https://doi.org/10.1145/602259.602266)).
 * **R\*-tree** (Beckmann et al. 1990) minimises overlap, margin and area, and uses
-  forced reinsertion. It is the default for **dynamic** GIS indexes
+  forced reinsertion. GIS systems use the R\*-tree by default for **dynamic** indexes
   ([Beckmann et al. 1990](https://doi.org/10.1145/93597.98741)).
 * **Hilbert R-tree** (Kamel & Faloutsos 1994) orders by the Hilbert value of the
   centre. Packed Hilbert R-trees give near-optimal static indices; **flatbush** is a
@@ -283,7 +283,7 @@ routine.
 * **Implicits/SDFs:** bound with boxes and intersect via sphere tracing (needs a
   Lipschitz bound) or **Harnack tracing** for harmonic functions such as winding
   numbers ([Gillespie, Yang, Botsch, Crane 2024, *Ray Tracing Harmonic Functions*](https://www.markjgillespie.com/Research/harnack-tracing/index.html)).
-* **Points/discs/spheres:** native in Embree and OptiX. Useful for point-cloud
+* **Points/discs/spheres:** Embree and OptiX support these primitives natively. Useful for point-cloud
   scenes and sensor visibility checks.
 * **Hardware RT custom primitives** use intersection shaders (DXR/Vulkan) or custom
   primitive programs (OptiX). They are much slower than built-in triangles, so

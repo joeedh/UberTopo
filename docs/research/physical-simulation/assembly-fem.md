@@ -35,13 +35,14 @@ Challenge](https://www.osti.gov/servlets/purl/2475739). The object was a thin pl
 supports that bend it slightly. Eight research groups predicted its lowest mode before the results of the test were
 known. Two results matter here:
 
-- **Frequency at small amplitude.** Without two outliers, the predictions lie within ±4 % of each other. That is
-  agreement among the groups, not accuracy. Read off the paper's plot, those six groups gave 111 to 120 Hz against a
-  measured mean near 105 Hz, so they were 6 to 14 % too high. Since frequency goes with the square root of stiffness,
-  their models were roughly 20 % too stiff (our calculation). The outliers were about 28 % low and 21 % high. The
-  authors put the common offset down to differences between the drawing and the plate as made.
-- **Damping.** The measured damping ratio was about 0.3 to 0.7 %. Predictions ran from about 0.002 % to 1.5 %, and
-  many groups predicted none at small amplitude.
+- **Frequency at small amplitude.** Without two outliers, the predictions lie within ±4 % of each other. The close
+  spread shows that the groups agreed with one another and says nothing about their accuracy. Read off the paper's
+  plot, those six groups gave 111 to 120 Hz against a measured mean near 105 Hz, so they were 6 to 14 % too high.
+  Since frequency goes with the square root of stiffness, their models were roughly 20 % too stiff (our
+  calculation). The outliers were about 28 % low and 21 % high. The authors put the common offset down to
+  differences between the drawing and the plate as made.
+- **Damping.** The test specimens showed damping ratios of about 0.3 to 0.7 %, while the groups predicted values from
+  about 0.002 % to 1.5 %. Many groups predicted no damping at small amplitude.
 
 These were specialists working on one joint. The hardware itself varies too. Taking a plate of that design apart and
 reassembling it changed the frequency [by less than 2 %](https://arxiv.org/abs/2403.07438), under laboratory care. In
@@ -192,7 +193,7 @@ solids are trimmed surface patches, not volumes. Trimming
 so the promise of using the CAD model directly holds for shells more than for solids. UberTopo has no spline
 surfaces yet.
 
-**Commercial tools sold as meshless** are of both kinds. Altair SimSolid approximates the field
+**Commercial tools sold as meshless** include both approaches described above. Altair SimSolid approximates the field
 [over whole parts, each part acting as one "element"](https://help.altair.com/ss/en_us/topics/simsolid/get_started/background_theoretical_r.htm).
 Intact.Simulation uses [a background grid with ordinary finite elements and special quadrature](https://intact-solutions.com/immersed-method-of-moments-imm/).
 The accuracy comparisons we found come from the vendors, and none covers a large contact assembly.
@@ -363,17 +364,18 @@ LE10, a thick plate with a target stress of 5.38 MPa, COMSOL's example
 [is about 6 % off on a coarse mesh](https://doc.comsol.com/6.4/doc/com.comsol.help.models.sme.thick_plate/thick_plate.html):
 correct code, poor mesh.
 
-**Is the mesh fine enough?** Refine and compare. At a sharp inner corner this never settles, because the exact elastic
-stress there is infinite: [the reported value just grows as the elements shrink](https://help.solidworks.com/2017/english/solidworks/cworks/r_assessing_stress_hot_spots.htm).
+To check **whether the mesh is fine enough**, refine the mesh and compare the results. At a sharp inner corner the
+comparison never settles, because the exact elastic stress there is infinite:
+[the reported value just grows as the elements shrink](https://help.solidworks.com/2017/english/solidworks/cworks/r_assessing_stress_hot_spots.htm).
 Such corners also slow convergence elsewhere, unless
 [the mesh is graded towards them](https://arxiv.org/html/2407.03303v1). A kernel knows where its sharp inner edges are.
 It can mark them, refuse to report a peak there, and offer the stress a set distance away or a fillet.
 
-**Is the model like the real thing?** Only tests answer this, and blind ones are the most honest. In Sandia's first
-fracture challenge, [the predictions of thirteen teams varied widely, with a "striking lack of
+Engineers can learn **whether the model behaves like the real thing** only from tests, preferably blind ones. In
+Sandia's first fracture challenge, [the predictions of thirteen teams varied widely, with a "striking lack of
 consistency"](https://link.springer.com/article/10.1007/s10704-013-9904-6). In the second, [eight of fourteen teams
 came within 10 % of the experimental scatter up to the peak load](https://www.osti.gov/servlets/purl/1346780), and the
-onset of cracking stayed hard to predict. These were single metal parts studied by experts.
+onset of cracking stayed hard to predict. Experts studied these tests, and the specimens were single metal parts.
 
 The percentages below are our judgement for metal parts with known properties and a converged mesh. They are informed by
 the sources above but are not measured limits.

@@ -2,8 +2,8 @@
 
 `ut_uvlab` runs UV methods over the pathological cases and the local .blend meshes, and
 writes a static HTML report for people to read. It is plan 2026-12-02-uv-generation §6.4,
-work item W6; the Blender comparison is W7. It is a tool, not a ctest: tests assert on
-metrics, and uvlab shows them.
+work item W6; the Blender comparison is W7. ctest does not run uvlab. Tests assert on
+metrics, and people use uvlab to look at the metrics.
 
 ## Building and running
 
@@ -166,8 +166,8 @@ phase-3 stages (`uv::find_method`), the pipeline methods `unwrap` and `auto`
 Each seam chart is projected along its area-weighted normal, in double, and stored as
 float.
 
-- **The normal.** n is the sum of (p1 − p0) × (p2 − p0) over the chart's judge
-  triangles, on the centred positions.
+- **The normal.** The method adds up (p1 − p0) × (p2 − p0) over the chart's judge
+  triangles, using the centred positions, and calls the sum n.
 - **Refusals.**
   - A chart whose summed |cross| is 0 is refused: "chart has no area".
   - A chart with |n| ≤ 2⁻⁴⁰ of that sum is refused: "area-weighted normal vanishes".
@@ -177,10 +177,10 @@ float.
   - e1 = normalize(a − (a·N)N), and e2 = N × e1.
   - The frame is right-handed, so front-facing triangles get positive UV area. For
     N = +z, e1 = +x and e2 = +y.
-- **The UVs.** u = (p·e1, p·e2), where p is the vertex's offset from the chart's centre.
-  Every chart's centre maps to the UV origin.
-- **Unpacked.** Charts are not packed, so they overlap one another at the origin. For
-  this method only overlaps within a chart count.
+- **The UVs.** Each vertex gets u = (p·e1, p·e2), where p is the vertex's offset from the
+  chart's centre. Every chart's centre maps to the UV origin.
+- **Unpacked.** The method does not pack the charts, so the charts overlap one another at
+  the origin. For this method only overlaps within a chart count.
 - **Exact or folded.** The projection is exact (an isometry) on a planar chart. A curved
   chart folds where it turns more than 90° from its mean normal. Because one tangent
   direction always keeps its length, angle and area distortion are equal for `planar`.
@@ -197,7 +197,8 @@ Blender's Angle Based, Conformal and Minimum Stretch unwraps, made offline and s
 - **Comparison.** On the islands where L's input UVs follow Blender's, the report gives
   the RMS distance between them after the best similarity, as for `planar`. On the .blend
   meshes this shows whether the artist used Blender's unwrap.
-- **No data.** A run without Blender's UVs is Refused, and every chart with it:
+- **No data.** uvlab marks a run without Blender's UVs as Refused, along with every chart in
+  the run. The reason is one of these:
   - "no Blender data": no results directory, case, layout or method;
   - "stale Blender data": the case's mesh hash or counts changed since the results were
     made, so they must be regenerated;

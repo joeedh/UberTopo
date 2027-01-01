@@ -89,7 +89,7 @@ public:
 
 private:
   double height_ = 0;
-  /* going up; the last one begins at the top and has only the whole volume */
+  /* Ordered bottom to top. The last entry starts at the top and holds only the total volume. */
   Vector<Piece, 1> pieces_;
 };
 

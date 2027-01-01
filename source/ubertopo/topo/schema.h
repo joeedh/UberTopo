@@ -70,7 +70,7 @@ template <litestl::util::StrLiteral Name>
 struct Flags8 : AttrDef<Name, attr::Column<uint8_t>, ColumnFlags::Topo> {};
 template <litestl::util::StrLiteral Name>
 struct Container : AttrDef<Name, attr::Column<ident::ContainerRef>, ColumnFlags::Topo> {};
-/** A geometry store ref (plan P4a §4.1); kNoRef = straight / planar. */
+/** A reference into the geometry store (plan P4a §4.1), where kNoRef means straight or planar. */
 template <litestl::util::StrLiteral Name>
 struct Geom : AttrDef<Name, attr::Column<GeomRef>, ColumnFlags::Topo> {};
 /** Formats 1 and 2 (io_legacy.cc only). */

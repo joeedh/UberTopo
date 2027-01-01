@@ -57,8 +57,8 @@ template <geom::CoordType C> void Editor<C>::swap_side_regions(FaceRef f)
 }
 
 /* A new face has no region, so it has no vote in the next rebuild. An operator that removes a face and makes another in
- * its place reads .f.region first and gives it to the new one. Otherwise a body whose faces are all made again would
- * forget that it is solid.
+ * its place reads .f.region first and gives it to the new one. Without that step, a body loses its solid state
+ * when an operator remakes all of the body's faces.
  *
  * NONE means that a side has no vote. Without the occupancy column nothing is written or journaled. Refused:
  *  - DeadElement: the face, or a region that is neither NONE nor live;

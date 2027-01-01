@@ -15,8 +15,8 @@ bool add_water_ops(proc::OpTable &table, string &why);
 
 /** Fills lakes. Each row of `places` is one: its frame says where the water begins, of which only x and y count, and
  * `levels` has the height of its surface in metres. A lake has all the ground below its level that the water can get to
- * from there. Lakes with one level may lie next to each other, but two rows may not fill the same one. Lakes with different
- * levels need a strip of land between them (kLeastGap).
+ * from there. Lakes with one level may lie next to each other, but two rows may not fill the same lake. Lakes with
+ * different levels need a strip of land between them (kLeastGap).
  *
  * With `closed`, a lake has to end inside the tile. With `before`, the new lakes come after those of an earlier water
  * on the same terrain, which can't have a river. The sizes are those in the tile, without its margin. */
@@ -31,7 +31,7 @@ void water_river(proc::OpCall &call);
 
 /** Says for each row of `at` how deep the water is there, how far the nearest shore is in plan, and how high the water
  * stands. The distance is 0 in the water. One of more than `farthest` becomes the next number above it, as in
- * query.distance. The places have to be on the samples of the terrain. */
+ * query.distance. Each point in `at` has to lie within the samples of the terrain. */
 void water_at(proc::OpCall &call);
 
 /** The ground with the water as its highest surface, for the heights of roads: a line on it stays above the water. In all
@@ -59,9 +59,9 @@ void water_body(proc::OpCall &call);
  * `deepest_cut` is how much lower a sample is at most. */
 void terrain_channel(proc::OpCall &call);
 
-/** Finds the stretches of a road that are over water, for the input `gaps` of corridor.fit. The slopes beside the road
- * count too (crossings/road_over_water.h). `curve` is the line of the road with the heights that it would have without
- * water, and `terrain` is the ground that the road is fitted to.
+/** Finds the stretches of a road that are over water, for the input `gaps` of corridor.fit. A stretch also counts when
+ * only the slopes beside the road are over water (crossings/road_over_water.h). `curve` is the line of the road with
+ * the heights that the road would have without water, and `terrain` is the ground that the road is fitted to.
  *
  * Each row has its `key` (crossings/crossing_keys.h), where the stretch begins and ends (`from` and `to`, along the
  * curve), the `level` of the highest water in it, and the `height` that the line has to have there: then all lanes are

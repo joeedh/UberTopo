@@ -50,7 +50,7 @@ The road and the ground stay one body. The drive and the closing piece are parts
 
 ## `terrain.level_mouth`
 
-- **Below the piece** the ground lies `below` metres under its surface.
+- Under the piece, the ground lies `below` metres below the surface of the piece.
 - **Beside it** a sample moves only if the ground would rise or fall by more than 0.5 m for each metre. If the piece itself is steeper than that somewhere, the limit is as steep as needed there.
 - **Without this op** the ground comes through the piece as soon as the road climbs: 22 cm on a road of 10%.
 
@@ -63,12 +63,12 @@ The road and the ground stay one body. The drive and the closing piece are parts
 
 ## `corridor.apron`
 
-- **At the drive** the piece is level across, and begins with the grade of the drive.
-- **At the road** it has the slope of the lane, and is 8 mm higher than the lane's edge. This lip grows smoothly from 0 at the drive.
+- Where the piece meets the drive, the piece is level from side to side and starts with the same grade as the drive.
+- Where the piece meets the road, the piece has the slope of the lane and sits 8 mm higher than the edge of the lane. This lip grows smoothly from 0 at the drive.
   - The gravel of a shoulder rises to the lane, so it can be a few millimetres higher than the piece near the edge. Without the lip it showed there as a light line.
-- **Behind the edge** it goes on for 5 cm and falls to 2 cm below the lane's surface. It goes under the lane about 1.5 cm behind the edge, and up to 4 cm in a tight bend of a steep road. So both sides of the visible join are asphalt, and there is no gap in a bend.
-- **Its sides are upright,** and it goes down by `thickness`. The lower part has to be in the ground.
-- **The result is a `shape`.** Its faces have the classes `top`, `bottom` and `side`. The number of a face is its row, from the drive to the road.
+- The piece continues for 5 cm behind the edge of the lane and drops to 2 cm below the surface of the lane. The piece passes under the lane about 1.5 cm behind the edge, and up to 4 cm in a tight bend of a steep road. So both sides of the visible join are asphalt, and there is no gap in a bend.
+- The sides of the piece are vertical and extend downward by `thickness`. The lower part has to be in the ground.
+- The op returns a `shape`. The faces of the `shape` have the classes `top`, `bottom` and `side`. The number of a face is its row, from the drive to the road.
 - **Some of its faces are bent.** `body.finish` takes them, also with its full check.
 - **Ids:** they depend only on the rows and columns, and these only on `width` and `apron_length`. So a face stays selected when the road or the drive moves.
   - A column is at most 0.25 m wide.
@@ -96,7 +96,7 @@ The road and the ground stay one body. The drive and the closing piece are parts
 
 ## Steep roads and hillsides
 
-The ground can only follow the piece as closely as its samples allow. **If the piece is steep, make it longer:** a larger `apron_length` helps, and a larger `below` doesn't.
+The ground can only follow the piece as closely as its samples allow. If the piece is steep, make the piece longer. Increasing `apron_length` helps, but increasing `below` doesn't.
 
 | Where, with samples 2 m apart | Most ground through the piece with `apron_length` 4 | 5, the default | 6 |
 |---|---|---|---|
@@ -115,7 +115,7 @@ These are measured on the triangles that are drawn, with the other sizes at thei
 - **What still misses the goal with the default:** hillsides of 20% across the road. There, gravel can also show at the join: 1 mm on a level road, and 20 mm on a road of 10%.
 - **What cures it:** `apron_length` 6.
 - **Tight bends of steep roads** are refused earlier, by `terrain.level_along`: a radius below 12 m at 15%, and below 18 m at 25%.
-- **Beside the piece** the ground is up to 0.3 m lower than its upper edge, and mostly 0.15 to 0.2 m.
+- Next to the piece, the ground is up to 0.3 m lower than the upper edge of the piece, and usually 0.15 to 0.2 m lower.
 
 ## Samples that are far apart
 
@@ -140,7 +140,7 @@ With samples 5 m apart the ground follows the piece less closely. On roads up to
 
 ## For code
 
-- **`gen/road/mouth/`** has all of it. `mouth.h` is the value, `find_mouth.h` finds it, and `apron_surface.h` has `ApronSurface`, the surface that both `terrain.level_mouth` and `corridor.apron` use.
+- All of the code for the drive's mouth is in `gen/road/mouth/`. `mouth.h` is the value, `find_mouth.h` finds it, and `apron_surface.h` has `ApronSurface`, the surface that both `terrain.level_mouth` and `corridor.apron` use.
 - **`terrain.level_mouth`** is registered with the ops of roads, because `gen/terrain` doesn't know roads.
 - **Tests:** `test_road_mouth` and `test_road_apron`. `test_road_apron --lie` prints how each piece lies in its ground. `tests/support/road_join.h` checks what is seen at the join, from above and with low rays, for these roads and for the plans of `small_site`.
   - By default `test_road_apron` has 15 of the 62 roads in `tests/support/road_apron_lie.h`, on a tile of 140 m instead of 240 m, and `test_small_site_checks` has 5 of 18 sites and 2 of 15 moved roads and drives. They are chosen by hand, and are always the same.

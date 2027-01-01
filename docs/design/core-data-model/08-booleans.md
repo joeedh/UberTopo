@@ -9,8 +9,8 @@
 
 ## 1. Model
 
-- **The CSG tree is what is stored and edited** (`CsgTree`, a value). A solid is always derived
-  from it by `evaluate`, all at once, and is never an operand itself. So rounding doesn't
+- The model stores the **CSG tree** (`CsgTree`, a value), and users edit that tree. The function
+  `evaluate` always derives a solid from the whole tree at once, and no solid ever serves as an operand. So rounding doesn't
   accumulate, and names don't depend on nesting.
 - **Operands** are immutable `Complex<Lattice>` in an `OperandStore`, by `content_hash`. They may have
   several regions, thin walls, sheets, projected faces and curved edges (as their skeletons).
@@ -42,8 +42,9 @@
 
 - **All or nothing.** A failed edit of a tree, or a failed `evaluate`, changes nothing. The code says
   why, and `BoolReport::node` says where, if it is one node's fault.
-- **Exact until the result is complete.** Then each point is placed (one rotation and translation for
-  the whole result) and rounded once, independently of how it was computed.
+- The evaluator computes in **exact arithmetic until the result is complete.** The evaluator then applies
+  one rotation and translation to the whole result and rounds each point once. The rounded position of
+  a point does not depend on how the evaluator computed the point.
 - **Checked after rounding:** positions are distinct, the radial order about every edge is the exact
   one, every region has one solid label, `validate(Global)`.
 - **If the check fails:** first a finer quantum, if `max_quantum_shift` allows one, then repair
@@ -62,11 +63,11 @@
     unless a rule says otherwise, so a house's rooms would be filled by default.
   - To keep rooms, give the leaf `occupancy_rules(operand)` as its rules. A building with one-face walls
     needs `thin` as well, or it has no faces in the result.
-  - **Limit:** only the label that wins is looked at. Without the rules, a block intersected with an
+  - **Limit:** the rules examine only the winning label. Without the rules, a block intersected with an
     `Empty` room is `Solid` if the block comes first in the tree, and `Unknown` if the house does.
 - **Deterministic.** The bytes of a result depend on the tree and the options only (`evaluation_key`).
-- **Local.** A leaf that adds no face and meets no other leaf changes no byte of a result. One that
-  meets others can change names at what it touches, if it comes before them in the tree. Repair keeps
+- **Local.** A leaf that adds no face and meets no other leaf changes no byte of a result. A leaf that does meet other leaves can change the names of the elements it touches, if the leaf
+  comes before those leaves in the tree. Repair keeps
   names, positions and attributes away from the trouble, with one exception: if `attempts > 0`, all
   points were rounded with other thresholds, so points that aren't integers can be one quantum off
   from where they would be, anywhere in the result.
@@ -74,7 +75,7 @@
 ## 4. Names
 
 - **Vertex:** the operand's own vertex, or the two or three source elements that meet there.
-- **Face:** its source face, if it is the only or the primary piece; else with an anchor.
+- **Face:** a piece takes the name of its source face if it is the only or the primary piece. Any other piece also gets an anchor.
 - **Region:** its label's name; further parts of one label have an anchor.
 - **After a repair** what was there keeps its name. A face in pieces has its name on one of them, and
   a new point is named by what meets there.

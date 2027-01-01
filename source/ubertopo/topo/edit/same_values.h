@@ -4,9 +4,9 @@
  * Whether a write would leave everything as it is. A command that finds this
  * writes nothing and adds no undo step (EditSession::changed_nothing).
  *
- * Bits are compared, not numbers: -0 in place of 0 is a change, and a NaN is
- * the same as itself. Each function stops at the first difference, so a real
- * edit pays for the values before it only.
+ * The functions compare bit patterns instead of numeric values. Writing -0 over 0
+ * therefore counts as a change, and a NaN with identical bits counts as unchanged. Each function stops at the first
+ * difference, so a real edit pays for the values before it only.
  */
 
 #include "ubertopo/topo/complex.h"

@@ -55,10 +55,10 @@ template <geom::CoordType C> bool round_point(const litestl::math::double3 &x, g
   return true;
 }
 
-/** rounding_C(p): a bound, per axis, on how far the exact point stored as p
- * may lie from it: half a quantum for Lattice; one ulp of the largest
- * coordinate for double and float (one ulp, not half: the exact value may
- * lie in the binade above). */
+/** rounding_C(p) bounds, per axis, the distance between the stored point p and
+ * the exact point that p represents. Lattice coordinates have a bound of half a quantum. For double and float, the
+ * bound equals one ulp of the largest coordinate. A full ulp (instead of half) allows for an exact value in the binade
+ * above. */
 template <geom::CoordType C> double rounding_of(const geom::Point<C> &p)
 {
   if constexpr (std::is_same_v<C, geom::Lattice>) {

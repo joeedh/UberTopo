@@ -65,7 +65,7 @@ public:
   util::Vector<Poly, 4> theta;        /* theta_i(sigma), with error bounds */
   util::Vector<uint32_t, 4> seg_piece; /* first piece of each segment (n + 1 entries) */
   util::Vector<CesaroPiece, 8> pieces;
-  /* per segment, P_k = A_k + i B_k for k = 0..5, r^(k+1) = P_k e^{i theta} */
+  /* Per segment, the complex polynomial P_k (pa + i pb) gives r^(k+1) = P_k e^{i theta} for k = 0..5. */
   util::Vector<Poly, 24> pa, pb;
   util::Vector<uint8_t, 4> join_cont; /* continuity at the joins (n - 1 entries) */
   double eval_err = 0;                /* whole curve */

@@ -13,9 +13,9 @@
  * packed: overlaps between islands count.
  *
  * planar: each seam chart projected onto the plane of its area-weighted
- * normal, in double, stored as float. It is exact (an isometry) on a planar
- * chart, and folds where a curved chart turns away from its mean normal: that
- * is what it is for. It reads no pins and doesn't pack:
+ * normal, in double, stored as float. The projection is exact (an isometry) on a planar
+ * chart and folds where a curved chart turns away from the mean normal. This
+ * baseline exists to show that behavior. It reads no pins and doesn't pack:
  *  - n is the sum over the chart's judge triangles of (p1 - p0) x (p2 - p0),
  *    in their fixed order, on the chart's centred positions (ChartSet::uv_pos).
  *    The triangles are wound with the chart's front, so n points to it.

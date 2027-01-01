@@ -126,7 +126,7 @@ template <geom::CoordType C> Named name_of(const topo::Complex<C> &k, const topo
       face = face_of_shell(k, i.index);
       break;
     case ElemKind::Region:
-      /* RegionsStale names no region: it is about all of them */
+      /* RegionsStale names no region, because the code applies to all regions */
       if (i.code != topo::ValidateCode::RegionsStale && k.regions.live(i.index)) {
         face = face_of_shell(k, k.regions.template get<".r.shell">()[i.index]);
       }

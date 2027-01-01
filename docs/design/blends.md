@@ -58,7 +58,7 @@ context has reviewed it. A plan written from it must be pressure-tested first (`
 - **`sphere`, `torus`, `cone`:** as the names say.
 - **`corner`:** a smooth patch over a loop of boundary curves, tangent to the neighbouring faces
   (§5.4).
-- **`blend`** (later): the two support surfaces, the radius and the side of each. Its contact and
+- The **`blend`** entry (later) will store the two support surfaces, the radius and the side of each surface. Its contact and
   centre curves are computed, like `ssi3` edges. The hard part is certified derivative bounds.
 
 ### 3.3 Editable features
@@ -139,8 +139,7 @@ conic cuts at a corner.
 
 - **A chamfer's plane** is fixed by its two distances on the edge's own two original faces. Other
   chamfers never change it, so there is no order of chamfers.
-- **A corner** joins the planes around the vertex, each used once. This is the same for convex, concave
-  and mixed corners. If several ways are valid, the one with the shortest new edges is taken
+- **A corner** joins the planes around the vertex, each used once. Convex, concave and mixed corners all follow the same rule. If several ways are valid, the one with the shortest new edges is taken
   (owner, 2026-12-30), and the user can choose another. The
   [chamfer plan](../plans/2026-12-30-chamfers.md) has the rules.
 - **At the rim of an open sheet,** a chamfer ends on the rim edges. They get shorter or longer, and a new
@@ -156,7 +155,7 @@ conic cuts at a corner.
   plane, and the corner is then made of triangles. The chamfers end at the patch, so they can't cut
   its points away. If the patch doesn't fit, the corner uses the `point` style, and the operator
   reports it.
-- **Where convex and concave edges are chamfered,** `flat` is the default (owner, 2026-12-30). The
+- **Where convex and concave edges are chamfered,** the operator uses `flat` unless told otherwise (owner, 2026-12-30). The
   [corner styles](../plans/2026-12-30-chamfers/corner-styles.md) have the rules and a third style, `square`.
 
 ### 5.2 Fillets with closed forms
@@ -216,13 +215,13 @@ conic cuts at a corner.
 | Booleans on surfaced faces | refused (`csg/`) | none, but see below |
 | Smooth normals for drawing | special code for roads | fillets that look round |
 
-- **Parametric faces** ([NURBS design §6](nurbs-surfaces.md)) are the largest prerequisite, and
-  blends now give a reason to build them early. A quarter cylinder on an axis-aligned box edge
+- Blends depend more on **parametric faces** ([NURBS design §6](nurbs-surfaces.md)) than on any other
+  prerequisite, and blends now give a reason to build parametric faces early. A quarter cylinder on an axis-aligned box edge
   works without them, with thin triangles along one side.
 - **Booleans** are polyhedral (DEC-022), so a filleted body can't be an operand. Generators cut
   openings first and fillet last.
-- **Flatness.** Graph bodies use `Lattice` coordinates, so new vertices are rounded and a slanted
-  face may not stay exactly flat. Those bodies allow projectable faces (`shape/body/body.cc`), so
+- **Flatness.** Graph bodies use `Lattice` coordinates, so the operator rounds new vertices, and a slanted
+  face may then deviate from exact flatness. Those bodies allow projectable faces (`shape/body/body.cc`), so
   such a face is valid if it projects along an axis. A `Lattice` mesh without that opt-in has to
   take the face as triangles.
 - **Planar faces with arcs.** The validator doesn't check a planar face's curved edges against its
@@ -253,7 +252,7 @@ conic cuts at a corner.
 
 ## 9. Open questions
 
-- **OQ-2:** is the Gregory patch of §5.4 accepted? It waits on the prototype, and on the patent
+- **OQ-2:** do we accept the Gregory patch of §5.4? It waits on the prototype, and on the patent
   noted in the research (US 11,907,617).
 
 Closed:

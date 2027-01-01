@@ -13,11 +13,11 @@ namespace ubertopo::implicit {
  *
  * - `mark` gives its own part, unless its argument has an owner already. So a name for the whole keeps those of the parts.
  * - `min`, `max`, `smooth_union` and `where` have the owner of the operand that decides the value. If both operands are
- *   equal, that is the first one.
- * - **A cut by something without a mark belongs to the part that was cut.** A node acts as a cut if it is a `max` under an
+ *   equal, the first operand decides.
+ * - The part that was cut owns a cut made by an unmarked shape. A node acts as a cut if the node is a `max` under an
  *   even number of minus signs, or a `min` or `smooth_union` under an odd number. If the deciding operand has no owner,
- *   the other one is asked for the part that was cut. Marks under an odd number of minus signs don't count for that,
- *   since they belong to tools.
+ *   the function takes the owner of the part that was cut from the other operand. Marks under an odd number of minus
+ *   signs don't count for that, since they belong to tools.
  * - In other calculations the first operand that has an owner counts.
  *
  * A minus sign is the second operand of `sub`, a factor that is a negative constant, or division by one. "Constant" means

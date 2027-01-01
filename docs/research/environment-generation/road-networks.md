@@ -17,8 +17,8 @@ Research status: November 2026, web search plus prior knowledge.
 - **Street canyons** create multi-reflection paths and flutter echoes, so localisation by TDOA
   (time difference of arrival) suffers. The canyon geometry (width/height ratio) is the main
   parameter.
-- Roads are **access and approach corridors** for vehicles that launch drones, and **open sky
-  corridors** that drones follow at low altitude to avoid rooftops and trees.
+- Vehicles that launch drones use roads for **access and approach**. Drones also follow roads at
+  low altitude, because the **open sky above a road** lets a drone avoid rooftops and trees.
 - Bridges, overpasses and tunnels create **occluded volumes** and are critical-infrastructure
   targets in their own right.
 - Parking lots are large open surfaces (launch sites, sensor sites).
@@ -56,8 +56,8 @@ the **primary synthetic method for local/collector streets** in UberTopo.
   (with imagery).
 - Nishida, Garcia-Dorado, Aliaga 2016, "Example-driven procedural urban roads" (CGF,
   https://doi.org/10.1111/cgf.12728): extracts patch statistics from real OSM networks and grows
-  new ones that match a city's style. **This is the natural way to make "a town like X"**,
-  and it pairs well with OSM.
+  new ones that match a city's style. **Example-driven growth is the natural way to make "a town
+  like X"**, and the method pairs well with OSM.
 - Yang, Wonka, Mitra et al. 2013, "Urban pattern: layout design by hierarchical domain
   splitting" (https://doi.org/10.1145/2508363.2508405): splits the domain recursively (streamline
   and template splits) into blocks. Blocks come out well shaped.
@@ -157,9 +157,9 @@ Junctions are the hardest part of road geometry, both procedurally and from OSM.
 ### 4.3 Tools and references
 - **osm2streets** (A/B Street, https://github.com/a-b-street/osm2streets): turns OSM ways into
   lane-level road segments and intersection polygons. It infers lanes from tags (`lanes`,
-  `turn:lanes`, `sidewalk`, `cycleway`, `width`, `parking:*`). It is the best open reference for
-  OSM → junction geometry. Its maintainers say intersection polygons are guessed from road width,
-  and snapping parallel cycleways/sidewalks is incomplete.
+  `turn:lanes`, `sidewalk`, `cycleway`, `width`, `parking:*`). We found no better open reference
+  for deriving junction geometry from OSM. Its maintainers say intersection polygons are guessed
+  from road width, and snapping parallel cycleways/sidewalks is incomplete.
 - Wilkie, Sewall, Lin 2012, "Transforming GIS data into functional road models for large-scale
   traffic simulation" (TVCG, https://doi.org/10.1109/TVCG.2011.116): fits arcs/clothoids to GIS
   polylines and builds junctions.
@@ -194,9 +194,10 @@ Junctions are the hardest part of road geometry, both procedurally and from OSM.
 - **Bridges are non-manifold-relevant**: the deck sits above terrain and water, the volume under
   the deck is an occluded region (a drone can hide there), and the underside is an acoustic
   reflector that forms a "ceiling" over the road below.
-- **Tunnels**: portal geometry + bored/cut-and-cover profile swept along the alignment; the
-  terrain surface is unchanged except at portals. **Terrain with tunnels is not a heightfield**,
-  so it needs volumetric or B-rep terrain locally (see [terrain.md](terrain.md)).
+- **Tunnels** need portal geometry and a bored or cut-and-cover profile swept along the alignment.
+  The terrain surface is unchanged except at portals. **A heightfield cannot represent terrain
+  with tunnels**, so such terrain needs a local volumetric or B-rep model (see
+  [terrain.md](terrain.md)).
 - **Cuttings/embankments, retaining walls**: retaining walls are acoustic barriers.
 
 ---

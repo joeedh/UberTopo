@@ -52,8 +52,8 @@ affected cells.
   jobs and real-estate developers on parcels. Coupled to 3D geometry by Vanegas et al. 2009,
   "Interactive design of urban spaces using geometrical and behavioral modeling" (SIGGRAPH Asia,
   https://doi.org/10.1145/1618452.1618457): behavioural simulation sets land value and use, and
-  geometry follows. UrbanSim is overkill for scenario generation, but it is the reference if
-  "plausible economic structure" ever matters.
+  geometry follows. Scenario generation does not need a model as heavy as UrbanSim, but UrbanSim
+  is the reference if "plausible economic structure" ever matters.
 - **Agent-based procedural cities**: Lechner, Watson, Wilensky 2003, "Procedural city modeling"
   (agents for developers and road extenders); Weber et al. 2009 (4D cities, see roads).
 
@@ -94,7 +94,8 @@ Müller; CGF/Eurographics 2012, https://doi.org/10.1111/j.1467-8659.2012.03034.x
    depth.
 
 Both methods take user parameters (target area, width, irregularity), and they reproduce real
-parcel statistics. Note the reuse: **the same straight-skeleton code serves roofs and parcels.**
+parcel statistics. UberTopo can reuse one implementation of the straight skeleton to generate
+**both roofs and parcels.**
 
 ### 4.2 Other approaches
 - **Template tilings**: Peng, Yang & Wonka 2014's deformable templates

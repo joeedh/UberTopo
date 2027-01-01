@@ -17,10 +17,10 @@ struct PlacedMesh;
 struct TessellatedBody;
 
 /**
- * What build_placed_mesh() can take over.
+ * Stores per-body triangle data so that later build_placed_mesh() calls can reuse the work.
  *
  * - **A body is the same if it is the same object in memory.** Nobody changes a value once it is made, and each entry
- *   holds its body. So the address can't belong to another body while the entry is there. An equal body that was made
+ *   holds its body. While the entry exists, no other body can occupy that address. An equal body that was made
  *   again is split into triangles again.
  * - An entry has what follows from the body alone (TessellatedBody). Places, sizes, names and copies are worked out for
  *   each mesh.

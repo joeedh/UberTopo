@@ -47,7 +47,7 @@ Research for [plans/2026-12-22-clearance-overlap-thickness.md](../../plans/2026-
 - **Volumes must be robust.** Creo 2 and 3 reported volumes larger than the parts until a fix
   ([PTC community](https://community.ptc.com/t5/3D-Part-Assembly-Design/Interferance-Report-Error/m-p/429503)).
 - (derivation) Touching against overlapping can't be decided on facets of curved faces whose facets
-  differ. On UberTopo's T(f), where the solid *is* T(f) (DEC-020), it can be decided exactly, but only
+  differ. DEC-020 defines the solid on UberTopo as T(f), so a test can decide flushness exactly there, but only
   for points that aren't moved. Objects placed by matrices are rounded, so flush faces can come out
   crossing by the rounding plus their surface gaps; a slack of that size is still needed.
 - (derivation) A perturbed segment–triangle test (as in `geom/segment_tri.h`) counts crossings right
@@ -84,10 +84,10 @@ Research for [plans/2026-12-22-clearance-overlap-thickness.md](../../plans/2026-
 ### 3.2 No FEM
 
 - **Every tool found measures thickness geometrically:** rays, rolling or maximal balls, voxels (§3.1).
-- **Moldflow is the only FEM setting,** and there thickness is an input the flow solver consumes. It is
+- **Only Moldflow works in an FEM setting,** and its flow solver takes thickness as an input. It is
   measured by matched skins or maximal balls, not computed by the solver (§3.1).
-- **The academic definitions are geometric:**
-  - Hildebrand and Rüegsegger 1997: local thickness at a point is "the diameter of the largest sphere
+- **Academic authors define thickness geometrically:**
+  - Hildebrand and Rüegsegger 1997 define local thickness at a point as "the diameter of the largest sphere
     that contains the point and lies completely inside the structure", from a distance transform
     ([PMC](https://pmc.ncbi.nlm.nih.gov/articles/PMC6042828));
   - the maximal-sphere radius of the medial axis
@@ -102,7 +102,7 @@ Research for [plans/2026-12-22-clearance-overlap-thickness.md](../../plans/2026-
 - **Ray:** jumps at sharp corners; the far end has no relation to the near surface, so a narrow slot
   with an open line of sight reads thick; some points get no value; depends on the normal (Onshape,
   VGStudio above).
-- **Sphere:** reads too thin at convex edges and corners, and zero at a sharp one. SolidWorks makes
+- **The sphere method** reads too thin at convex edges and corners, and reads zero at a sharp edge or corner. SolidWorks makes
   this an option ("treat corners as zero thickness"); Moldflow documents it. A round boss reads as its
   diameter, not as a wall.
 - (derivation) At a point on a face at distance δ from a sharp convex edge, a ball tangent there must
@@ -112,8 +112,8 @@ Research for [plans/2026-12-22-clearance-overlap-thickness.md](../../plans/2026-
 - (derivation) This holds at every convex crease, also between two triangles of one faceted face, however
   small the crease angle. So "near an edge of another face" isn't the right test for a corner. A better
   one is the separation angle ∠pcq: the angle at the ball's centre c between p and the contact q that
-  limits the ball. Near 180° means a wall (a knife edge, or the material above a V-notch's apex, stays a
-  wall); much less means a corner. For q inside a face it equals the angle between the normals at p and q,
+  limits the ball. An angle near 180° indicates a wall (so a knife edge, or the material above a V-notch's apex, still counts as a
+  wall), and a much smaller angle indicates a corner. For q inside a face it equals the angle between the normals at p and q,
   but unlike that angle it is defined when q is on an edge. It is used to filter shrinking-ball medial
   points; it isn't part of Ma et al. 2012, and we haven't traced it to a paper.
 - (derivation) A shrinking ball stopped early overestimates the radius (each step's radius is an upper
@@ -153,7 +153,7 @@ Research for [plans/2026-12-22-clearance-overlap-thickness.md](../../plans/2026-
 
 ### 4.3 Inscribed balls
 
-- **Shrinking ball** (Ma, Bae and Choi 2012, Vis. Comput. 28:7–19): start with a large ball tangent at
+- In the **shrinking ball** method (Ma, Bae and Choi 2012, Vis. Comput. 28:7–19), you start with a large ball tangent at
   p with centre p − r n; take the point q of the surface nearest the centre; if it is inside the ball,
   shrink r to the ball tangent at p through q, r = |p − q|² / (2 (q − p)·n_in); repeat until none is
   inside. A few nearest-point queries per sample. Used by TU Delft and Unreal's `FShrinkMedialBall`
@@ -167,6 +167,6 @@ Research for [plans/2026-12-22-clearance-overlap-thickness.md](../../plans/2026-
   maximal surface-to-surface spheres, then edge-to-surface where a contact leaves the trim.
 - **On voxels:** distance transform, ridge, sphere filling (Hildebrand and Rüegsegger; Dahl and Dahl 2023,
   [paper](https://openaccess.thecvf.com/content/CVPR2023W/CVMI/papers/Dahl_Fast_Local_Thickness_CVPRW_2023_paper.pdf)).
-  Limited by voxel size; the definition is the largest ball *containing* a point, not tangent at it.
+  The voxel size limits the accuracy. The method defines thickness by the largest ball that *contains* a point, rather than by a ball tangent at that point.
 - **Sphere tracing** (Hart 1996, [paper](https://link.springer.com/doi/10.1007/s003710050084)): march a
   ray by steps of the distance to the surface. It speeds up the inward ray of the ray method.

@@ -3,7 +3,7 @@
 /* Conservative coverage of a chart for packing (plan 2026-12-02-uv-generation
  * §4.7; W16, docs/plans/2026-12-08-uv-w16-packing.md).
  *
- * Pixel (i, j) is the square [i, i + 1) x [j, j + 1). A triangle covers it
+ * Each pixel (i, j) covers the square [i, i + 1) x [j, j + 1). A triangle covers it
  * when the square, grown by e on every side, meets the triangle with strict
  * inequalities: a triangle that only touches the grown square's edge doesn't
  * cover it. Per row, the triangle is clipped to the grown row's slab and its

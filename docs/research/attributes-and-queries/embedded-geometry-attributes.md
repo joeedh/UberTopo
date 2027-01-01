@@ -26,7 +26,7 @@ consistently ([OCCT Modeling Data user guide](https://dev.opencascade.org/doc/ov
 
 Observations relevant to a new design:
 
-1. **This is already an attribute system,** just a hard-coded one. The edge's "3D
+1. **OCCT's geometry binding already works as a hard-coded attribute system.** The edge's "3D
    curve" and the coedge's "pcurve" are attributes on the edge and coedge domains,
    and the per-edge representation list is an untyped multi-valued attribute.
 2. **Polymorphism through class hierarchies.** `Handle(Geom_Curve)` points to a
@@ -54,9 +54,9 @@ Observations relevant to a new design:
   should keep **both**: the *defining* curve (exact parameters, used for station
   computation, regeneration and LOD) and the *approximant* (B-spline with a certified
   error bound ε, used for intersection, imprinting and meshing).
-* **Curves on faces that are not edges.** Lane markings, kerb lines, contour lines,
-  property boundaries, planned paths and drone corridors live *on* a terrain face but
-  should not necessarily split it. Splitting a large terrain face by every lane
+* UberTopo also has to store curves that run *on* a terrain face without being edges. Examples are
+  lane markings, kerb lines, contour lines, property boundaries, planned paths and drone corridors,
+  which should not necessarily split the face. Splitting a large terrain face by every lane
   marking explodes the topology.
 * **Structured road geometry.** A road is a plan-view curve plus an elevation
   profile z(s), a superelevation/crossfall profile, lane width functions w_i(s) and
@@ -89,8 +89,8 @@ Benefits:
 
 * One mechanism for COW, serialisation, propagation policies and introspection.
 * A pure mesh is the same structure with `geom.curve`/`geom.surface` absent (straight
-  edges, planar facets), so meshes and exact B-reps share a data structure. That is
-  the "BMesh with holes" idea from the requirements, extended to exact geometry.
+  edges, planar facets), so meshes and exact B-reps share a data structure. This shared structure
+  extends the "BMesh with holes" idea from the requirements to exact geometry.
 * Alternate representations become additional columns: `geom.curve_exact` (the
   clothoid) next to `geom.curve` (its B-spline approximant), and `geom.tess` for a
   cached polyline/triangulation at a tolerance.
@@ -164,7 +164,7 @@ geom.embedded on face F:
   breaklines ([Shewchuk, *Triangle*](https://www.cs.cmu.edu/~quake/triangle.html);
   [CGAL 2D Triangulations, constrained](https://doc.cgal.org/latest/Triangulation_2/index.html)).
   Tessellation inserts them on demand, and the B-rep topology need not change.
-* **Markings and annotations** never split topology. Renderers draw them as
+* When a user adds **markings and annotations**, UberTopo leaves the topology unchanged. Renderers draw them as
   decals/textures, and queries can find them through a per-face 2D index.
 * **Boundaries** that carry semantics (lane boundaries, land-parcel boundaries) can
   be promoted to real edges by an explicit `imprint` operation when an algorithm needs
@@ -304,8 +304,8 @@ attributes, invalidated on topology change.
 
 ## 10. Summary
 
-1. Make geometry binding (point, curve, pcurve, surface) **reserved attributes** in
-   the general system, so meshes and exact B-reps share one structure.
+1. Store the geometry bindings (point, curve, pcurve, surface) as **reserved attributes** in the
+   general system, so that meshes and exact B-reps share one structure.
 2. Store geometry objects **in immutable per-type SoA arenas**, referenced by
    tag+index. Avoid polymorphic heap objects.
 3. Keep **exact defining curves alongside certified approximants**, with explicit

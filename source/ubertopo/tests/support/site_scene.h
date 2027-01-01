@@ -268,8 +268,8 @@ inline double plan_distance(double x, double y, const Box &b)
 {
   return std::hypot(std::max({b.lo[0] - x, x - b.hi[0], 0.0}), std::max({b.lo[1] - y, y - b.hi[1], 0.0}));
 }
-/** The same for a whole body. Not looked at any closer if it is farther than
- * @p farthest, which is the result then. */
+/** The same for a whole body. A body farther than @p farthest gets no closer
+ * look, and the result is then @p farthest. */
 inline double plan_distance(double x, double y, const Piece &piece, double farthest)
 {
   if (x < piece.box.lo[0] - farthest || x > piece.box.hi[0] + farthest || y < piece.box.lo[1] - farthest ||

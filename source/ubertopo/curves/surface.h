@@ -25,8 +25,8 @@ struct ParamBox {
   Interval u, v;
 };
 
-/** A point of a surface's own sample grid (heightfield): grid indices (i, j)
- * and the point, in the frame. */
+/** Holds one sample of a surface's own sample grid (heightfield), as grid
+ * indices (i, j) and the point's position in the frame. */
 struct SurfaceSample {
   uint32_t i = 0, j = 0;
   Vec<3> p;

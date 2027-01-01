@@ -22,8 +22,8 @@ Three directions matter: 1 along the bead, 2 across the bead within the layer, a
 with different properties along three perpendicular axes is called orthotropic. Its elastic behaviour takes nine
 constants: three stiffnesses E, three shear stiffnesses G and three Poisson's ratios.
 
-**Direction.** Unfilled plastic is only mildly directional in stiffness and strongly directional in strength. The
-strengths below are in MPa.
+**Direction.** The stiffness of unfilled plastic depends only mildly on direction, but its strength depends strongly
+on direction. The strengths below are in MPa.
 
 | Material and source | Along the bead, or in plane | Across the bead, in plane | Through the layers |
 |---|---|---|---|
@@ -163,7 +163,7 @@ comments, written [only when a value
 changes](https://github.com/prusa3d/PrusaSlicer/blob/version_2.9.8/src/libslic3r/GCode.cpp), and append their
 settings, which name the infill pattern. CuraEngine writes elapsed time for each layer instead. The file lacks:
 
-- the temperature the plastic actually had, and the air around it;
+- the system should record the actual temperature of the plastic, and of the air around the plastic;
 - the true flow, bead shape and voids, since it holds commands and not measurements;
 - what the firmware does with it, such as its own speed limits and pressure compensation;
 - the filament's batch, age and moisture;
@@ -206,9 +206,9 @@ code into UberTopo would make a combined work that must be distributed under com
 Foundation says that programs communicating through command-line arguments, pipes or sockets are [normally separate
 programs](https://www.gnu.org/licenses/gpl-faq.html), though exchanging complex internal data can change that. Running
 the user's own installed copy and reading its files is about as arm's-length as this gets, and it fits DEC-002.
-Shipping a slicer with UberTopo, or hosting a modified one, adds obligations, and [OrcaSlicer's
-README](https://github.com/OrcaSlicer/OrcaSlicer/blob/main/README.md) reads the licence very broadly. Take legal
-advice before doing either. Write the G-code reader from the format, not by copying slicer source.
+Shipping a slicer with UberTopo (or hosting a modified one) adds obligations. [OrcaSlicer's
+README](https://github.com/OrcaSlicer/OrcaSlicer/blob/main/README.md) also reads the licence very broadly. Take legal
+advice before shipping or hosting a slicer. Write the G-code reader from the format, not by copying slicer source.
 
 ## From toolpath to material
 
@@ -273,11 +273,11 @@ ABS found [considerable interaction between
 stresses](https://www.researchgate.net/publication/333047433_Validating_a_Failure_Surface_Developed_for_ABS_Fused_Filament_Fabrication_Parts_through_Complex_Loading_Experiments),
 so checking each stress on its own isn't enough.
 
-We recommend two separate checks. The first treats each layer interface as a weak plane. Take the pull σ₃ and the
-shear τ acting on it, count σ₃ only when it is tensile, and require (σ₃/Z)² + (τ/S)² < 1, where Z and S are the
-measured interlayer tensile and shear strengths. For PLA, one study measured [S = 18 MPa between layers, against 35
-MPa within a layer](https://github.com/nickalma/laminax/blob/main/materials/pla.json). The second applies Tsai-Wu or
-Hashin within the layer. Reporting them separately tells the user whether to turn the part or thicken it.
+We recommend two separate checks. The first treats each layer interface as a weak plane. The check takes the pull σ₃
+and the shear τ on the interface, counts σ₃ only when it is tensile, and requires (σ₃/Z)² + (τ/S)² < 1, where Z and S
+are the measured interlayer tensile and shear strengths. For PLA, one study measured [S = 18 MPa between layers,
+against 35 MPa within a layer](https://github.com/nickalma/laminax/blob/main/materials/pla.json). The second applies
+Tsai-Wu or Hashin within the layer. Reporting them separately tells the user whether to turn the part or thicken it.
 
 **Sharp corners.** In a linear model the stress at a perfectly sharp inner corner grows without limit as the mesh gets
 finer, so comparing peak stress with strength gives an answer that depends on the mesh. This matters more here than
@@ -361,9 +361,9 @@ above. [calibration.md](calibration.md) explains how to measure them.
 5. The layer time and settings of those coupons, so the software knows the range they cover.
 6. The service temperature and the filament's HDT, used as a limit.
 
-**Better**, for a decision with a margin:
+**A better set of measurements**, for a decision with a margin, adds the following:
 
-7. E₂ and E₃, and the shear stiffnesses G₁₂ and G₁₃. Essential for fibre-filled grades.
+7. Fibre-filled grades require E₂, E₃, G₁₂ and G₁₃ (two more stiffnesses and two shear stiffnesses).
 8. Y, strength across the bead; S₁₂, shear strength within the layer; S₁₃, shear strength between layers.
 9. Compressive strengths, at least in direction 3.
 10. Z at three or more layer times or interface temperatures, covering the parts to be printed.

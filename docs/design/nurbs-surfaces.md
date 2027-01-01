@@ -30,7 +30,7 @@ STEP and IGES readers, which come last (§10).
 1. **Topology is certified once; evaluation only refines.** No tolerance changes the number of
    branches.
 2. **Definitions are stored and hashed. Approximations are cached and aren't.**
-3. **Unproved means refused**, with a named reason. Nothing guesses.
+3. The code refuses any result that it can't prove, and names the reason. No step guesses.
 4. **Strict determinism.** The same inputs give the same bits on any machine and thread count,
    with no dependence on what was evaluated earlier.
 5. **Unattended use is the normal case.** Generators run on worker threads and can't ask a user.
@@ -99,8 +99,8 @@ the validator all read `T(f)`.
 
 Consequences:
 
-- **Exact predicates decide about `T(f)`, not about S.** That is already true of curved
-  faces, but the differences now matter more.
+- Exact predicates decide about `T(f)`, not about S. Curved faces already have the same
+  limit, but the differences between `T(f)` and S now matter more.
 - **Two faces closer together than the tolerance can cross in `T(f)`.** The validator
   refines both before reporting a contact. If they still cross at the refinement limit, it
   reports that the geometry is unresolved at this tolerance, not that the topology is wrong.
@@ -125,7 +125,7 @@ A new curve kind, `ssi3`, whose entry holds:
 - the **certificate**: proved, or declared by construction (§7.5).
 
 - The entry's size depends on the shape of the branch, never on a requested precision.
-- One entry is **one branch arc with no singular point inside it**. Singular points and branch
+- Each entry holds one arc of a branch, and the arc has no singular point inside. Singular points and branch
   ends are vertices, so which branch an edge lies on is fixed by its own boxes.
 - **Cuts** are not stored in the entry. They are the edge's `.e.range` on the arc, so splitting
   an edge shares the entry, as curved edges do now.
@@ -148,7 +148,7 @@ intersect(surface A, box A, surface B, box B, options) -> status, branches, vert
 3. Find the points where each patch's boundary crosses the other surface, and prove each is
    unique with a Krawczyk test.
 4. Connect them in order of x·P, and join segments across neighbouring pairs.
-5. A pair that still fails at the depth limit makes the whole call **unresolved**.
+5. If any pair still fails at the depth limit, the intersection call reports an **unresolved** status.
 
 The subdivision order and the choice of P are fixed rules, so the entry is bit-reproducible
 and interns correctly.
@@ -163,7 +163,7 @@ and interns correctly.
   as they do for every curve kind. So no new interface is needed.
 - **Derivatives:** r′ = T / (T·P) with T = n_A × n_B; higher orders by implicit
   differentiation.
-- **Pcurves** are the same solve read in (u, v). A coedge on an `ssi3` edge stores none. This
+- The code gets pcurves by reading the (u, v) values of the same solve. A coedge on an `ssi3` edge stores no pcurve. The design thereby
   extends `implicit_pcurves` from a property of the surface kind to a property of the
   surface and curve pair.
 - **Validation:** the edge lies on both surfaces by construction, so the check is that the
@@ -246,8 +246,8 @@ Both do their 2D work in (u, v), so the `SurfacedFace` refusals of `split_face`,
 7. STEP and IGES readers, gap repair and stitching.
 
 Steps 3 and 4 reverse earlier advice against a general intersector
-([cad-kernels/representations.md](../research/cad-kernels/representations.md)). The owner's
-two requirements, import and procedural intersection, are the reason. A decision entry belongs
+([cad-kernels/representations.md](../research/cad-kernels/representations.md)). The design reverses the advice because of the owner's
+two requirements, import and procedural intersection. A decision entry belongs
 in `decisions.md` when the owner approves this design.
 
 ## 11. Testing
@@ -266,7 +266,7 @@ in `decisions.md` when the owner approves this design.
 - **OI-NS-2:** IDs and attributes when branches change.
 - **OI-NS-3:** explicit rounding allowances or interval arithmetic for the normal-cone and
   Krawczyk tests? Interval arithmetic would go into litestl.
-- **OI-NS-4:** how to prove a patch is regular and doesn't intersect itself.
+- **OI-NS-4:** the design has no method yet to prove that a patch is regular and doesn't intersect itself.
 - **OI-NS-5:** `CurveEval` allows derivatives to order 6. How many does `ssi3` have to give?
 - **OI-NS-6:** which generators need intersection first? Fillet systems are one that will need
   its feedback (§7.8).

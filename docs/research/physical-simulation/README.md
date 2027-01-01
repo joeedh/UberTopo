@@ -10,8 +10,8 @@ the user print and test a few small beams so that the numbers fit their own prin
 parallel sparse solver good enough for this. In a test on a plastic bracket, about fifty dense lines on top of it
 matched the established open-source program CalculiX to six digits.
 
-**The solver is not what limits accuracy.** The joints between parts and the strength between printed layers are,
-and both have to be measured. We therefore recommend putting more effort into calibration and into honest ranges
+**Accuracy depends far more on the joints between parts and on the strength between printed layers than on the solver.**
+Users have to measure both. We therefore recommend putting more effort into calibration and into honest ranges
 than into numerics.
 
 **The link between slicer, calibration and assembly model is the part that other tools lack.** We found no current
@@ -44,9 +44,9 @@ The user picks a filament and a print profile. The system generates small test b
 and tells the user what to do with them. Three levels of effort make sense:
 
 1. **Nothing measured.** The system uses published ranges and shows wide results.
-2. **An evening at home.** The user prints nine beams, weighs and measures them, taps them near a phone microphone
-   and hangs a weight from one. This gives stiffness. Breaking about fifteen more gives a first value for strength,
-   including the strength between layers.
+2. **An evening of home testing.** A user at home can measure stiffness with nine printed beams. The user weighs and
+   measures the beams, taps them near a phone microphone and hangs a weight from one. Breaking about fifteen more beams
+   gives a first value for strength, including the strength between layers.
 3. **A laboratory.** This gives strength with a proper statistical margin, creep, and behaviour when hot or moist.
 
 The slicer makes this work in two ways. It tells the model where walls, infill and beads really are, so that the fit

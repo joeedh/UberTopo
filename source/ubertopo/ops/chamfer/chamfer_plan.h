@@ -136,8 +136,8 @@ struct PlanCornerRing {
   PersistentId id;
   /** There are other fans at the vertex. */
   bool several = false;
-  /** The old vertex stays, because a fan without a chamfered edge uses it, or a fan has a point in the same place. It is the
-   * same for all fans at the vertex. */
+  /** The old vertex stays, because a fan without a chamfered edge uses it, or a fan has a point in the same place. All
+   * fans at the vertex have the same value of `stays`. */
   bool stays = false;
   /* the ring as ChamferCorner has it */
   std::vector<uint32_t> faces; /* indices of Plan::faces, or NONE for the gap at a rim */
@@ -156,7 +156,7 @@ struct PlanCornerRing {
   CornerMisfit why = CornerMisfit::None;
   /** For a style with a patch, its corner is the only way in here. */
   CornerSolution solution;
-  uint32_t first_vert = 0; /* point i of the way is Plan::verts[first_vert + i] */
+  uint32_t first_vert = 0; /* index in Plan::verts of the way's point 0; the other points follow */
 
   const CornerWay &way() const
   {

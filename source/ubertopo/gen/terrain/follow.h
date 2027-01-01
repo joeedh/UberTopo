@@ -13,8 +13,8 @@ struct HalfTile {
   double x = 0, y = 0;
 };
 HalfTile half_tile(const Terrain &terrain);
-/** The same in steps. It is a whole number, rounded towards the middle, and exactly where the sides of terrain.body
- * are. */
+/** Half the tile's size in steps, as whole numbers rounded towards the middle. The values match the positions of the
+ * sides of terrain.body exactly. */
 HalfTile half_tile_steps(const Terrain &terrain);
 
 /** `412.35 m`, for a message. */

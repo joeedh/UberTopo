@@ -225,8 +225,8 @@ inline constexpr double kSoftPinWeight = 1.0;
  * isn't an energy's and LDLT can't solve it directly. It is solved by
  * restarted GMRES, preconditioned on the right by the LDLT of the
  * symmetrized system (weights (w_ij + w_ji) / 2, an SPD Laplacian with the
- * boundary fixed). With uniform weights the preconditioner is the system
- * itself, and the first iterate is the solution. */
+ * boundary fixed). Uniform weights make the preconditioner equal to the
+ * system, so GMRES reaches the solution in the first iterate. */
 
 /** GMRES stops, per coordinate, when ||b - A x|| <= kTutteResidualRel ||b||
  * or the componentwise backward error, max_i |r_i| / ((|A| |x|)_i + |b_i|),

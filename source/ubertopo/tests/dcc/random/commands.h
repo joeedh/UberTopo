@@ -184,9 +184,9 @@ struct WorldCommands : WorldBase {
     st.layout_active += was == name;
   }
 
-  /* ubertopo.complex.setOccupancy on a random side. The box's faces have four
-   * vertices and point outwards; a sheet's have three, and the outside on both
-   * sides. */
+  /* ubertopo.complex.setOccupancy on a random side. Box faces have four
+   * vertices and point outwards. Sheet faces have three vertices and have the
+   * outside on both sides. */
   void mark(cd::BlockHandle h, int i)
   {
     const Complex<C> &k = r.data(h).complex();

@@ -129,10 +129,10 @@ queries research set: the spatial index must support **lazy nodes** that expand 
 - **CityGML 2.0** (2012): LOD0 (footprint/roof-edge polygons, 2.5D), LOD1 (block model, flat
   roofs), LOD2 (roof shapes, thematic surfaces: wall/roof/ground), LOD3 (architectural detail:
   openings, balconies), LOD4 (interiors).
-- **CityGML 3.0** (OGC standard 2021): **LOD4 removed**; LOD0–3 remain; **interior and exterior
-  can be modelled at different LODs** (e.g. LOD1 shell with LOD2 interior); **thematic surface
-  semantics allowed at every LOD**; core model reorganized around **Space** and **Space
-  Boundary**, easing mapping to IndoorGML
+- **CityGML 3.0** (OGC standard 2021) drops LOD4 and keeps LOD0–3. An author can give the
+  **interior and exterior of a building different LODs** (e.g. LOD1 shell with LOD2 interior),
+  and can attach **thematic surface semantics at every LOD**. The standard reorganizes the core
+  model around **Space** and **Space Boundary**, which eases mapping to IndoorGML
   ([OGC CityGML 3.0 conceptual model](https://docs.ogc.org/is/20-010/20-010.html) †,
   [Kutzner, Chaturvedi, Kolbe 2020](https://doi.org/10.1007/s41064-020-00095-z) †,
   [GIM International](https://www.gim-international.com/content/news/citygml-3-0-conceptual-model-approved-as-official-ogc-standard)).
@@ -158,16 +158,17 @@ Lessons:
 ### 3.2 Consistency requirements across LODs
 
 1. **Identity**: the same element ID at every LOD (see the determinism file).
-2. **Decision consistency**: every discrete decision (roof type, number of floors, use, window
-   rhythm, species, lane count) is made **once**, at the coarsest level where it is needed, and
-   inherited by finer LODs. Never re-decided per LOD — that is how LOD popping and inconsistent
-   ground truth arise.
+2. **Decision consistency**: the generator makes every discrete decision (roof type, number of
+   floors, use, window rhythm, species, lane count) **once**, at the coarsest level that needs the
+   decision, and finer LODs inherit the result. A generator that decides again at each LOD
+   produces LOD popping and inconsistent ground truth.
 3. **Geometric conformance**: LOD n+1 approximates LOD n within a declared tolerance (same
    footprint; same reference heights; roof volume within tolerance), and coarser LODs are valid
    low-passes of finer ones (for terrain: finer LODs add band-limited detail octaves on top of
    the coarse surface).
-4. **Monotone refinement**: finer LODs add, never contradict (windows at LOD3 sit where the LOD2
-   facade texture/attributes say the bays are).
+4. **Monotone refinement**: a finer LOD may add detail to a coarser LOD but must never contradict
+   the coarser one. For example, windows at LOD3 sit where the LOD2 facade texture/attributes
+   place the bays.
 5. **Interface consistency between neighbours at different LODs**: building ground-floor
    elevation vs terrain, road surface vs terrain, bridge decks vs abutments — anchored by
    shared design values decided at coarse level, so mixed-LOD scenes have no gaps or

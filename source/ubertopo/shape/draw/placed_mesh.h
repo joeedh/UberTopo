@@ -6,11 +6,11 @@
  * - The mesh is in metres. A body has whole steps of 2^-13 m. Its placement moves it, and the result is a float. 1 km
  *   from the origin that is right to about 0.06 mm, and at 10 km to about 1 mm.
  * - Every face has its own vertices, each with a normal. In a flat face all have the same one, which comes from the
- *   exact coordinates. On a curved surface each is the surface's own, so that no line shows where two blocks of ground
- *   or two pieces of a road meet (surface_normals.h).
+ *   exact coordinates. On a curved surface each vertex takes the normal of the surface, which hides the seam between
+ *   two blocks of ground or two pieces of road (surface_normals.h).
  * - A mirrored placement turns the triangles round, so that their front stays outside.
- * - A face with a solid in front of it and air behind it, such as the bottom of an extruded solid block, is drawn the
- *   other way round (TurnedFaces). So a solid is seen from every side.
+ * - Some faces have a solid in front and air behind (such as the bottom of an extruded solid block). The mesh draws
+ *   these faces reversed (TurnedFaces). So a solid is seen from every side.
  * - A body is split into triangles once, whatever sizes it has. In a flat face that makes no difference. On a curved one
  *   the distance between a triangle and the surface grows with the size, as every other length does.
  * - Wires have no faces, so they are only counted here. wire_list.h makes thin tubes of them.
@@ -49,7 +49,8 @@ struct PlacedBody {
   string material;
   /** Names the output that shows it, in its graph. It only goes into BodyCopy::key. */
   int64_t output = 0;
-  /** The key of its row, or empty. A mesh doesn't have it: a host that wants it keeps it beside the mesh. */
+  /** The key of its row, or empty. The mesh does not store the key, so a host that needs the key must keep its own
+   * copy. */
   string row_key;
   /** The table that it is in: the name in an assembly, or else the `name` that add_bodies() got. A mesh doesn't have
    * this either. */
@@ -113,8 +114,8 @@ struct PlacedMesh : DrawnFaces {
 
   /** Of all bodies, also of those that are copies. */
   Vector<Placement, 1> placements;
-  /** The names that faces in the arrays have, sorted by their bytes, each once. The empty name means that nobody stated
-   * one. */
+  /** The names that faces in the arrays have, sorted by their bytes, each once. An empty name marks faces with no
+   * stated name. */
   Vector<string, 1> materials;
   uint32_t faces = 0;
   /** Faces without triangles or without a normal. They have numbers. Those of copies aren't counted. */

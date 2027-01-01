@@ -44,7 +44,7 @@ bool read_model(std::string_view text, const ReadOptions &options, ModelText &ou
 
 /** The line whose calculation made the result not finite at a point, for the mesher's fault `not_a_number`, or 0 if the
  * result is finite there. @p model has to be built from the formula of @p text. If several lines have the same
- * calculation, it is the first of them. */
+ * calculation, the function returns the first of those lines. */
 int line_of_bad_value(const Model &model, const ModelText &text, const double (&at)[3]);
 
 } // namespace ubertopo::implicit

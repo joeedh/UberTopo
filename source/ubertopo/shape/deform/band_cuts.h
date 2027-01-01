@@ -1,7 +1,7 @@
 #pragma once
 
 /* Cuts the faces of a shape into equal bands along an axis, so that it has corners where a twist or a bend needs them
- * (docs/plans/2026-12-29-graph-bending/ops.md). Nothing moves here: that is move_bands.h. */
+ * (docs/plans/2026-12-29-graph-bending/ops.md). The cuts move no point; move_bands.h does the moving. */
 
 #include "ubertopo/proc/nodes/place/frame.h"
 #include "ubertopo/proc/run/op_call.h"

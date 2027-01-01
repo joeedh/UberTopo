@@ -35,10 +35,11 @@ session. Citations marked *(verify)* were not re-checked online.
 ## Key findings
 
 1. **Acoustic LOD can be much coarser than visual LOD.** Drone signatures sit at about
-   100 Hz–4 kHz (λ ≈ 3.4–0.09 m). Detail under about 0.1–0.3 m becomes a *scattering coefficient*,
-   not geometry. Large-face position accuracy, clean diffraction edges (wedge angles), ground
-   impedance and openings matter most. LOD should be selected **per query** (Fresnel zones for
-   acoustics, pixel footprint for cameras), not per viewer.
+   100 Hz–4 kHz (λ ≈ 3.4–0.09 m). A *scattering coefficient* can stand in for the geometry of
+   details under about 0.1–0.3 m. Large-face position accuracy, clean diffraction edges (wedge
+   angles), ground impedance and openings matter most. Select LOD separately **for each
+   query**, using Fresnel zones for acoustics and pixel footprint for cameras. A single choice
+   for each viewer is not enough.
 2. **A small set of geometric operators covers most generators**: the weighted straight skeleton
    (hip/gable roofs, *and* parcel subdivision), **sweep of a profile along an embedded curve**
    (roads, rail, rivers, canals, pipes, walls, fences, retaining walls, stadium bowls, quarry
@@ -47,12 +48,12 @@ session. Citations marked *(verify)* were not re-checked online.
    **least-cost routing over terrain** (roads, power lines, pipelines), and **point processes**
    (vegetation, furniture, rooftop equipment). Making these robust (exact predicates, stable IDs)
    is worth more than any single domain algorithm.
-3. **Real data is the skeleton; procedural is the flesh.** For site surveys, ingest
-   OSM/Overture (GERS stable IDs), ML footprints and heights (Google 2.5D, GlobalBuildingAtlas),
-   bare-earth DTMs (3DEP/national LiDAR > FABDEM > *never* raw Copernicus DSM as ground),
-   canopy height and land cover. Fill in roofs, facades, openings, interiors and species
-   procedurally, seeded by stable source IDs and tagged with provenance and confidence for
-   sensitivity analysis.
+3. **Take the site layout from real data and generate the detail procedurally.** For site
+   surveys, ingest OSM/Overture (GERS stable IDs), ML footprints and heights (Google 2.5D,
+   GlobalBuildingAtlas), bare-earth DTMs (3DEP/national LiDAR > FABDEM > *never* raw Copernicus
+   DSM as ground), canopy height and land cover. Fill in roofs, facades, openings, interiors and
+   species procedurally, seeded by stable source IDs and tagged with provenance and confidence
+   for sensitivity analysis.
 4. **Hydrology must be consistent**: generate terrain and rivers together (Génevaux 2013;
    uplift + stream-power, Cordonnier 2016 / Schott 2023), and condition every DEM
    (priority-flood). Noise-only terrain gives wrong valley networks, and valley networks are

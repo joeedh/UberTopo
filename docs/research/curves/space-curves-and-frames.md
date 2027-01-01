@@ -156,7 +156,7 @@ rational surfaces. Niche, but relevant if exact NURBS sweeps are ever needed.
 
 ### 5.3 Gravity-referenced (road/rail) frames — what alignments actually use
 
-Road and rail cross-sections are **not** placed with an RMF or Frenet frame. The
+Road and rail design places cross-sections with neither an RMF nor a Frenet frame. The
 standards (OpenDRIVE, IFC 4.3, LandXML corridor practice) use:
 
 * $\mathbf t_h = (\cos\theta,\sin\theta,0)$ — horizontal tangent of the plan curve,
@@ -186,8 +186,8 @@ Consequences:
   not change lane width but changes projected width).
 * Vertical objects (poles, signs, buildings) stay vertical — important; with an RMF
   on a 6% grade every pole would lean 3.4°.
-* The frame is defined pointwise from $\theta(s)$, $z'(s)$ is not involved, and it
-  never needs integration — no holonomy, no drift.
+* The formula defines the frame pointwise from $\theta(s)$ without using $z'(s)$. The frame
+  never needs integration, so it has no holonomy and no drift.
 * Bridges and tunnels follow the same frame (tunnel cross-sections are usually
   vertical sections, sometimes perpendicular-to-grade for TBM tunnels — a
   per-structure option).
@@ -196,7 +196,7 @@ Rail cant rotates about the **low rail** (or track centreline, by convention) by
 $\phi = \arcsin(c/G_{eff})$, $G_{eff}$ = rail head centre distance (~1500 mm for
 standard gauge).
 
-**Recommendation:** the frame is a property of the *sweep*, not of the curve:
+We recommend that the *sweep*, not the curve, should own the frame:
 `FrameMode = { Gravity(superelevation fn, pivot), RMF(initial normal), Frenet,
 Fixed(up vector), Custom(fn) }`.
 

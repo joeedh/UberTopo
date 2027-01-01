@@ -2,9 +2,10 @@
 
 Research, 2026-12-20. Not scheduled, and no decision has been taken.
 
-**The design being studied (owner's proposal):** a B-rep edge between two trimmed patches
-stores that it is the intersection of the two surfaces, plus whatever is needed to pick the
-right branch. The curve itself is computed only when asked for, to the precision asked for.
+This research studies a design that the owner proposed. A B-rep edge between two trimmed
+patches stores that the edge lies on the intersection of the two surfaces, plus whatever is
+needed to pick the right branch. The curve itself is computed only when asked for, to the
+precision asked for.
 
 ## 1. Conclusions
 
@@ -15,9 +16,9 @@ right branch. The curve itself is computed only when asked for, to the precision
 - **Transversal intersections can be certified with known methods.** A normal-cone test proves
   that a pair of sub-patches has no loop and no singular point, and it also yields a
   parameterization that doesn't depend on precision (§4).
-- **Tangential and singular contact is the hard part.** Recent work handles it by
-  implicitization and resultants, at a high computing cost. Refuse it at first, and cover
-  intentional tangency (fillets, smooth joins) by construction instead (§6).
+- Tangential and singular contact causes the most difficulty. Recent work handles such
+  contact by implicitization and resultants, at a high computing cost. Refuse it at first, and
+  cover intentional tangency (fillets, smooth joins) by construction instead (§6).
 - "Any precision" means down to what `double` supports at that point. The evaluator must
   report the bound it achieved.
 - No published method found here is at once certified, complete for all degeneracies and
@@ -64,7 +65,8 @@ Then (Hohmeyer 1992, theorem 4):
 - the intersection is a set of curves and points, never an area;
 - no curve closes into a loop or has a singular point;
 - isolated points lie only on patch boundaries;
-- with **P = P₁ × P₂**, the tangent T = n₁ × n₂ has T·P > 0 everywhere.
+- with **P = P₁ × P₂**, the tangent of the intersection curve, T = n₁ × n₂, satisfies
+  T·P > 0 everywhere.
 
 The last line is the useful one:
 
@@ -107,9 +109,10 @@ the step needs a certified check (§5).
 
 ## 5. Certifying points and arcs
 
-- **Interval Newton and Krawczyk tests** prove that a square system has exactly one solution in
-  a box. A point on the curve at parameter t is such a system (three equations from the two
-  surfaces and one from the plane, in four unknowns).
+- A square system has as many equations as unknowns. **Interval Newton and Krawczyk tests**
+  can prove that such a system has exactly one solution in a box. The tests apply to a curve
+  point at parameter t, because the two surfaces give three equations and the plane at t gives
+  a fourth, in four unknowns.
 - **Certified path tracking** repeats the test along the curve. Burr, Byrd and Lee (2025) build
   an isotopic approximation of one component of a smooth implicit curve, with a tube around it,
   and terminate on every regular curve. It does not find the other components.
@@ -132,14 +135,15 @@ the step needs a certified check (§5).
 | Near-tangency | Grazing surfaces | Succeeds in principle, but cost and error grow; cap the depth and refuse |
 | Self-intersecting patch | Offset past the radius of curvature | Refuse when the surface is accepted |
 
-- **These are common in designed models.** Perturbing them away is not an option, because a
-  designer chose them.
+- Designed models often contain these contacts. A designer chose them, so UberTopo cannot
+  perturb the geometry to remove them.
 - UberTopo already has a route for "true by construction": `SurfaceKindOps::structural_edge`
   (`curves/surface.h`), used for road borders.
 
 ## 7. Methods that handle singular cases
 
-- **Yang, Jia and Yan (2023)**, topology-guaranteed B-spline intersection:
+- Yang, Jia and Yan (2023) published a method for B-spline intersection with guaranteed
+  topology. The method:
   - Implicitizes one surface with moving planes and a Dixon matrix, determines the topology of
     the resulting plane curve from critical, boundary and auxiliary points, clips it to the
     patch domains, then traces.
@@ -148,7 +152,7 @@ the step needs a certified check (§5).
   - Compares against OpenCASCADE, ACIS and SISL.
   - The authors name computing cost as the limitation.
   - Read from the slides' text only; the paper and timing tables were not read.
-- **Hass, Farouki, Han, Song and Sederberg (2007)**:
+- Hass, Farouki, Han, Song and Sederberg published the following work in 2007.
   - Proves a topology resolution for two polynomial or rational patches, and splits both
     domains into paired rectangles, each pair holding one monotone segment.
   - The proof assumes that the lower-dimensional polynomial systems can be solved to any
@@ -190,8 +194,8 @@ This section is a proposal, not a finding from the literature.
 
 1. **Topology** (certified once): branches, end vertices, singular vertices.
 2. **Definition** (stored, hashed): see §10.2.
-3. **Approximations** (cached, never hashed): splines and polylines at a tolerance, much like
-   `curves::ApproxCache`.
+3. **Approximations** (cached, never hashed): the edge is approximated by splines and polylines
+   at a tolerance, much as `curves::ApproxCache` does for curves.
 
 ### 10.2 What an edge's curve entry stores
 
@@ -285,14 +289,14 @@ representations built before then should leave room for them.
 
 ## 11. Open questions
 
-- **OI-SSI-1:** which surface pairs do we actually need? NURBS import is expected (§10.7). Still
-  open: whether imported models must be re-trimmed or combined, or only viewed, queried and
-  simulated.
+- **OI-SSI-1:** which pairs of surface types does UberTopo need to intersect? The project
+  expects to import NURBS (§10.7). It has not yet decided whether imported models must be
+  re-trimmed or combined, or only viewed, queried and simulated.
 - **OI-SSI-2:** is refusing tangential contact acceptable to users of the trim operation?
 - **OI-SSI-3:** how much does certification cost per edge? Not measured, and no source read
   here gives figures we can reuse.
-- **OI-SSI-4:** how are rounding errors bounded in the normal-cone and Krawczyk tests? Our
-  curve code uses explicit rounding allowances, not interval arithmetic.
+- **OI-SSI-4:** how should the normal-cone and Krawczyk tests bound their rounding errors?
+  UberTopo's curve code uses explicit rounding allowances, not interval arithmetic.
 - **OI-SSI-5:** how does an edge behave when its surfaces move during interactive editing?
 
 ## 12. Sources and how far each was read

@@ -153,7 +153,7 @@ Part of [the debugging guide](../debugging.md): BVH and treelets, ray and neares
 - **Symptom:** `Skeleton::warm()` (or the first full pass of anything that reads every
   face through a skeleton: FaceBvh::build, the complex block's Spatial refill) takes ~1.6 s
   on the daylit road, a complex of only 2,073 vertices and 1,897 faces.
-- **Cause:** not the heightfield sampling it looks like. Flattening the 3,595 curved road
+- **Cause:** the time does not go into heightfield sampling, although the symptom suggests that. Flattening the 3,595 curved road
   edges takes 1.49 s (66k points); sampling the surfaced faces' interior points takes
   0.14 s (128k points); gathering every face's loops takes under 1 ms.
 - **Fix / technique:** time the parts on a bare skeleton: `sk.interior(e)` over the curved
@@ -303,7 +303,7 @@ Part of [the debugging guide](../debugging.md): BVH and treelets, ray and neares
   `Contact` with `low == 0` and a small `high`, not `Meeting`.
 - **Cause:** that is the definition: placing rounds the corners differently, so the triangles' exact test can
   find them apart by about 2⁻⁵² of their magnitude, while d_low, lowered by `place_eps`, is 0.
-- **Fix / technique:** none needed. `Apart` here would be a bug. To see where an interval came from, compare
+- **Fix / technique:** you don't need to change anything. A result of `Apart` for this case would indicate a bug. To see where an interval came from, compare
   `place_eps`, the faces' gaps (`SurfaceSet::gap`) and `tri_distance`'s `hi − lo`; the widest is the cause.
 
 ## thickness() takes many more samples than target_samples

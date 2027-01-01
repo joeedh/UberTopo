@@ -340,7 +340,7 @@ struct World {
     }
   }
 
-  /* a simple polygon that runs the right way round and never back along itself */
+  /* Requires a simple polygon with correct orientation that never doubles back on itself. */
   template <typename P> bool simple(const FaceIn<P> &f) const
   {
     const View s(about(f.plane));
@@ -1052,7 +1052,7 @@ private:
   }
 
 public:
-  /* the point of both planes that is closest to the vertex */
+  /* Find the point that lies on both planes and is closest to the vertex. */
   static bool nearest(const Plane &a, const Plane &b, Point &out)
   {
     const Big aa = big(dot(a.n, a.n)), bb = big(dot(b.n, b.n)), ab = big(dot(a.n, b.n));

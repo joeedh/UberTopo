@@ -22,8 +22,9 @@ struct Found {
 using Partition = Vector<Vector<int>>;
 
 /**
- * The corner of a body that is convex, or concave, as a whole: the points where three planes meet and that no other
- * plane cuts off. Any number of planes. False if the corner turns out not to be one of these.
+ * Finds the points of a corner whose body is wholly convex or wholly concave. Each such point lies where three planes
+ * meet, and no other plane cuts the point off. The ring may have any number of planes. Returns false if the corner
+ * turns out to be neither convex nor concave.
  */
 bool find_convex(const Ring &ring, Found &out);
 

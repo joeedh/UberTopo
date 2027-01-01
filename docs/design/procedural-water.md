@@ -58,21 +58,21 @@ These are the numbers that you will want to change. The root is `d6`, so `d6/23.
 | 10 | Ground, road, heights of plants | `terrain.body`, `corridor.fit`, `corridor.place`, `ground.height` | Of step 9 |
 | 11 | Places for plants | `water.at` with the ground of step 4, `corridor.clearance` | |
 
-- **The ground of step 4 is the one of the water.** Everything about water uses it, and everything that you see of the ground uses that of step 9.
+- **The water uses the ground of step 4.** All water steps read the ground of step 4, and all visible ground comes from step 9.
 - **Without a river,** leave out steps 3, 4 and 6. **Without a road,** leave out 8 and 9. The later steps then use the ground of the last step that is left.
 
 ## A lake
 
-1. **Find or dig a hollow.** `terrain.basin` takes an outline from `profile.make` and a frame that puts it on the ground. The floor is `depth` below the ground at the frame.
-2. **Name a place in the water** with `place.points`. Only x and y count, and any place in the lake gives the same lake.
+1. **Find or dig a hollow.** `terrain.basin` takes an outline from `profile.make` and a frame that puts it on the ground. The op digs the floor `depth` below the ground at the frame.
+2. Use `place.points` to name a place in the water. Only x and y count, and any place in the lake gives the same lake.
 3. **Give its level** with `column.by_text`, by the key of the place.
-4. **Fill it** with `water.lake`. The water goes everywhere that is below the level and that it can reach from the place.
+4. **Fill it** with `water.lake`. Starting at the place, the water spreads to every point that it can reach and that lies below the level.
 
-- **An island** is a hole in the outline of the basin: corners with ring 1. The ground there stays as it was. It is an island only as long as the level is below it.
-- **The level decides the shore,** and not the outline. Take a level about half a metre below the lowest place on the rim. If it is too high, the message names the highest level that works.
+- To make an island, cut a hole in the outline of the basin by adding corners with ring 1. The ground there stays as it was. It is an island only as long as the level is below it.
+- The water level that you choose determines where the shore lies, whatever the basin's outline. Take a level about half a metre below the lowest place on the rim. If the level is too high, the message names the highest level that works.
 - **A shallow bank** makes a wide shore, which moves far when the level changes. In the example, half a metre changes the area of the lake by about 15%.
 - **Several lakes** are several rows. Lakes with one level may lie side by side. With different levels they need land between them, 1.75 times the distance between two samples.
-- **A lake that ends at the edge of the tile** needs `closed` = false. The body is cut off there, 4 mm inside the edge ([why](#the-body)).
+- Set `closed` = false for a lake that ends at the edge of the tile. The tile edge cuts off the lake's body 4 mm inside that edge ([why](#the-body)).
 - **Sizes:** `areas`, `volumes` and `deepest` have a value for each row, for the part in the tile.
 
 ## A river
@@ -87,11 +87,11 @@ These are the numbers that you will want to change. The root is `d6`, so `d6/23.
 3. **Dig the bed** with `terrain.channel`. Its `width` is that of the water, and its `depth` that in the middle.
 4. **Fill it** with `water.river`.
 
-- **The river is as wide as you say,** and its banks are smooth. It needs a width of at least the distance between two samples. From twice that distance on, the shore is within a fifth of the distance from its place. Narrower than that, the banks get wavy.
+- The op builds the river at your chosen width and gives the river smooth banks. It needs a width of at least the distance between two samples. From twice that distance on, the shore is within a fifth of the distance from its place. Narrower than that, the banks get wavy.
 - **`terrain.channel` only digs.** Where the ground is already lower, such as in a lake, it changes nothing.
 - **Steep ground:** the line falls by at most 1 m in 6 m from one height to the next. Before a steeper place it goes down earlier, by at most 5 m. So a river can go down the bank of a lake.
 - **The river has to come from above the lake's level.** A lake backs up into the bed as far as its level reaches.
-- **Where a river flows into a lake,** both are one body without a step.
+- A river that flows into a lake forms one body with the lake, without a step.
 - **Several rivers can flow into one lake,** if their mouths are far enough apart. Each line has to be at the lake's level when it gets to the shore, or they may be refused as too close. Rivers can't meet each other, and can't flow out of a lake.
 
 ## Water and roads
@@ -104,15 +104,15 @@ A road stops at both banks, or it crosses on a dam. What goes into the gap is in
 
 - **In the order of the steps** they replace 8 to 10: `ground.follow` gets the ground of step 2, from before the river's bed. All later ops get that of step 4, and there is no dam.
 - **A natural hollow** has no ground from before. Then the line goes down into the lake, and `curve.raise` lifts it out again. If its ramps get too steep, use `water.cover` for `ground.follow`, as for a dam.
-- **The ground and the water stay as they are** between the banks, and nothing of the road stands in the water.
-- **A lake that only touches the slopes** of a road also makes a gap, of about 10 m to 50 m. Move the road a little if you don't want it.
+- **Between the banks, the road leaves the ground and the water unchanged,** and no part of the road stands in the water.
+- If a lake only touches the slopes of a road, the road still gets a gap of about 10 m to 50 m. Move the road a little if you don't want it.
 
 ### A road on a dam
 
 - **`water.cover`** gives the ground with the water as its highest surface. `ground.follow` on it keeps the road above both.
-- **`above` and `spacing` of `ground.follow`** decide how good the road is. In the example, a height every 10 m and 1 m above gave a road with a grade of up to 8.6% that is 0.9 m above the water. With a height every 5 m the road was 13.7% steep at the dam.
+- The `above` and `spacing` inputs of `ground.follow` strongly affect how steep the road is and how high it runs over the water. In the example, a height every 10 m and 1 m above gave a road with a grade of up to 8.6% that is 0.9 m above the water. With a height every 5 m the road was 13.7% steep at the dam.
 - **The dam** is `terrain.level_along` with the road's line, a little wider than the road and with `above` = 0.2.
-- **The water goes on inside the dam.** You don't see that, but a cut shows it. Water stands at the same height on both sides.
+- **The water continues inside the dam.** The dam hides this water, but a cut view shows it. Water stands at the same height on both sides.
 - **A road can cross a lake too.** The dam gets higher and the road steeper: 3.6 m and 19% in the example.
 
 ## Water and plants
@@ -126,18 +126,18 @@ A road stops at both banks, or it crosses on a dam. What goes into the gap is in
 5. Take the heights of the plants from the ground with the dam, step 9.
 
 - **Distances are measured on the map,** from the middle of the trunk.
-- **A limit above `farthest` leaves nothing.** Every place that is farther away than `farthest` gets the next number above it. So set `farthest`, which is 50 m, to at least your limit.
-- **For reeds or a jetty** use `depth`: for example places where it is more than 0 and less than 0.5.
+- **If your limit is above `farthest`, nothing passes it.** Every place farther away than `farthest` gets the value of the next number above `farthest`. So set `farthest`, which is 50 m, to at least your limit.
+- To place reeds or a jetty, use `depth`. For example, pick places where the depth is more than 0 and less than 0.5.
 - **To ask whether a place is in the water,** use `depth` or `distance`, and not the body. The body goes a little into the bank.
 
 ## The body
 
 `water.body` makes one solid with the material `water`. Place it like any body, with `proto.make.body` and `place.set`.
 
-- **Classes of its faces:** `water` is the surface, `water_bed` the bed, and `water_side` the upright sides.
+- The water body labels its surface faces `water`, its bed faces `water_bed` and its upright side faces `water_side`.
 - **It goes into the bank,** where the ground hides its edge. With samples 2 m apart it is at most 1.5 m, and with 5 m 3.6 m. So a cut shows a strip of water in the bank, and a list of overlapping parts has ground and water.
-- **It goes 10 cm into the ground** below the bed.
-- **At the edge of the tile it ends 4 mm inside** (1/256 m). In one plane with the side of the ground, the 10 cm of water in the ground would flicker. From very near, one sees a strip of the bed, 4 mm wide, in front of the water's end.
+- The water body extends 10 cm into the ground below the bed.
+- The water body stops 4 mm (1/256 m) inside the edge of the tile. If the body shared a plane with the side of the ground, the 10 cm of buried water would flicker. A viewer very close to the edge can see a 4 mm strip of bed in front of the end of the water.
 - **`steps` = 2** is for very large lakes: about four times as fast, but it goes twice as far into the bank, and gaps can show at steep shores.
 - **Names stay** when something changes elsewhere. A change at one lake leaves the ids of the others.
 
@@ -173,7 +173,7 @@ Lengths are in metres. A value without a default has to be given.
 | `water.body` | `steps` | 4 | Fineness: cells between two samples, 4 or 2 |
 | | `material` | "water" | Name of the material |
 
-- **All of them have an input `terrain`,** and the last four also one called `water`.
+- Each of these ops has an input `terrain`, and the last four ops also have an input called `water`.
 - **`terrain.level_along`** for the dam is in the [guide to level ground](procedural-level-ground.md#all-numbers).
 - **`terrain.channel` also gives `deepest_cut`,** how much lower a sample is at most.
 - **`water.river` also gives `widest`,** the width of the river where it is widest.
@@ -211,16 +211,16 @@ Lengths are in metres. A value without a default has to be given.
 | `water.body: steps is 1` | Take 4 or 2 |
 
 - **A river without a name:** messages about two rivers call each of them by its id, as a river has no key.
-- **What is empty after an error:** only the outputs that depend on the water. In the example the road, its ground and the trees do too, so nothing is left to see.
+- An error in the water empties only the outputs that depend on the water. In the example, the road, its ground and the trees depend on the water too, so you see nothing.
 
 ## How exact it is
 
 - **Distance to the shore** from `water.at`: within 13 mm with samples 5 m apart, and for half of the places within 1 mm.
 - **Area of a lake:** within 0.01%.
 - **Which places are wet** is decided on a grid 4 times as fine as the samples. A channel that is narrower than a quarter of the distance between samples lets no water through.
-- **The drawn ground** has flat triangles, so it differs a little from the ground of the calculation. In the example a tree stood 0.16 m too low. Let trunks and posts begin 0.3 m below the ground.
-- **Gaps at the shore,** where one sees the side of the water: none or up to 3 cm on gentle ground. Between hills there were gaps of up to 0.35 m at 1 place in 1,000, and on very rough ground up to 0.7 m at 5 in 1,000.
-- **The road stays above the water** by `above`, less what the smooth curve loses between two heights: 0.2 m in the example.
+- The renderer draws the ground as flat triangles, so the picture differs a little from the ground that the ops calculate with. In the example a tree stood 0.16 m too low. Let trunks and posts begin 0.3 m below the ground.
+- At the shore, a gap can show the side of the water. On gentle ground there are no gaps, or gaps of up to 3 cm. Between hills there were gaps of up to 0.35 m at 1 place in 1,000, and on very rough ground up to 0.7 m at 5 in 1,000.
+- The road clears the water by `above` minus the drop of the smooth curve between two heights. That drop was 0.2 m in the example.
 
 ## What it costs
 
@@ -239,8 +239,8 @@ Lengths are in metres. A value without a default has to be given.
 
 ## Limits
 
-- **Still water only.** Nothing flows, and nothing looks for where rain would collect.
-- **A river has one width of its bed** from start to end, and one depth.
+- The ops make only still water. They don't simulate flow or find the places where rain would collect.
+- Each river keeps a single bed width and a single depth from start to end.
 - **Two rivers can't join, and no river leaves a lake.** So there is no chain of lakes, and no river that splits.
 - **No waterfalls.** A river falls by at most 25%.
 - **Rough ground:** where the ground goes up and down by several metres within a few samples, most rivers are refused.

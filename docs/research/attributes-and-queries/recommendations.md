@@ -1,7 +1,7 @@
 # Recommendations: Attribute System and Query Architecture for UberTopo
 
 Part of [attributes-and-queries](README.md). This file synthesises the survey files
-into a concrete proposal. It is a research recommendation, not a plan. A plan
+into a concrete proposal. Treat the proposal as a research recommendation rather than a plan. A plan
 belongs in `docs/plans/` and should be pressure-tested per `CLAUDE.md`.
 
 ## 1. Design principles
@@ -224,13 +224,14 @@ Key decisions:
 
 ## 9. Large world
 
-* float64 **site ENU frame**. **Tile frames** are integer translations (tile size a
-  power of two, ≤ 8 km for mm-level float32). ECEF bridges sites. PROJ handles every
+* Use a float64 **site ENU frame**. Define each **tile frame** as an integer translation, with a
+  tile size that is a power of two and at most 8 km (for mm-level float32). ECEF bridges sites. PROJ
+  handles every
   CRS conversion. Vertical datum, CRS and epoch are recorded on imported data.
 * Site-frame **quadtree tiling** internally, **S2 cell IDs** for global keys, **H3**
   for analytics outputs only.
-* Simulation streaming is **footprint-driven and blocking**, with immutable
-  **content-addressed tile blobs**.
+* For simulation, stream tiles **according to each footprint and block until they load**. Store the
+  tiles as immutable **content-addressed blobs**.
 * **Tile-seam edges are flagged** (excluded from diffraction, locked in
   simplification), and seams are bitwise watertight within an LOD.
 * Export **3D Tiles 1.1** (`EXT_mesh_features` + `EXT_structural_metadata`) for
@@ -250,8 +251,8 @@ Key decisions:
   trunk cylinders. **Thin structures** (wires, fences, poles) are curve or instance
   primitives that never get simplified away.
 * A **cluster DAG** (Nanite-like) is a derived representation for visualisation and
-  bulk stochastic ray queries at a world-space ε-cut. It is never the source of truth,
-  and is not used for image-source acoustics.
+  bulk stochastic ray queries at a world-space ε-cut. The cluster DAG never serves as the source of
+  truth, and image-source acoustics does not use it.
 * **Validation suite** per LOD: Hausdorff, semantic closure, acoustic conservation,
   topological consistency, behavioural regression.
 
@@ -266,7 +267,7 @@ Key decisions:
 
 ## 12. Risks
 
-* **Complexity of policies.** Too many policy knobs means nobody sets them right.
+* **Complexity of policies.** Schema authors are unlikely to configure propagation correctly if UberTopo offers too many policy settings.
   Mitigation: derive defaults from `kind` (extensive/intensive/categorical/identity),
   so most schemas need only a kind.
 * **Persistent-ID discipline in generators.** If generators emit unstable semantic

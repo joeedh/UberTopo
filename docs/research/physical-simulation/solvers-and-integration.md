@@ -49,9 +49,9 @@ every printed digit. Setting `CCX_NPROC_EQUATION_SOLVER=1` avoids it.
 **[Code_Aster](https://gitlab.com/codeaster/src)**, from the French utility EDF, is the stronger second opinion.
 EDF publishes [the source, the test cases and more than 23,000 pages of
 documentation](https://www.edf.fr/groupe-edf/innover/rd-un-savoir-faire-mondial/nos-offres/nos-logiciels-et-codes-de-calcul/codeaster).
-Those test cases with known answers would be valuable even if we never ran the program. It is harder to install and
-to drive, and much of the documentation is in French. It is under the GPL version 3, and 18.2.2 was tagged this
-week.
+Those test cases with known answers would be valuable even if we never ran the program. Code_Aster takes more work to
+install and to drive, and much of the documentation is in French. The license is the GPL version 3, and EDF tagged
+release 18.2.2 this week.
 
 **[Elmer](https://github.com/ElmerCSC/elmerfem)** suits problems that couple heat, electromagnetics and mechanics,
 such as a motor. Its main library is LGPL, but [most physics modules are
@@ -377,8 +377,8 @@ general, so starting processes with limits probably belongs in litestl.
 ### Units, frames and size
 
 Decks carry no units. A model in metres with a modulus in megapascals runs without complaint and is wrong by a
-million. UberTopo works in metres, and SI throughout is the safest internal choice. FDM users and most published
-decks think in millimetres, newtons and tonnes. The writer should convert in one place, state the system in a
+million. UberTopo works in metres, so writing every deck in SI units is the safest internal choice. FDM users and most
+published decks think in millimetres, newtons and tonnes. The writer should convert in one place, state the system in a
 comment, and be tested by a cantilever with a known answer. Each mesh should be written relative to a local origin
 near the part.
 
@@ -410,10 +410,11 @@ order is a proposal.
    should move up to second place.
 6. **Size:** multigrid, and only then our own mesher or a GPU, if measurements ask for them.
 
-The main alternative is to stop after a good exporter and leave analysis to other tools. It costs least and is
-honest about where the expertise lies. It gives up quick feedback while designing, and it gives up the link with
-slicer and calibration, which is the part that other tools don't offer. The opposite, building the in-house solver
-first, would delay everything we can only learn from real parts. An external solver is needed as a check anyway.
+The main alternative is to stop after a good exporter and leave analysis to other tools. Exporting alone costs the least
+and honestly admits that the expertise lies in those tools. The alternative gives up quick feedback while designing, and
+it gives up the link with slicer and calibration, which is the part that other tools don't offer. The opposite, building
+the in-house solver first, would delay everything we can only learn from real parts. We need an external solver as a
+check anyway.
 
 The owner has decided that external solvers and meshers may be used if the user installs them, and that mechanical
 parts are a supported scale (DEC-030). The limits and the grid step for such parts are still to be chosen.

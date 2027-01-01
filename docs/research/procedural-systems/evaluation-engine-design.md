@@ -49,8 +49,9 @@ without changing results beyond declared tolerances.
 
 ## 2. Evaluation strategy: lazy, eager, demand-driven
 
-- **Eager push** (Grasshopper, Dynamo): any change re-runs everything downstream. Simple, but
-  wastes work on outputs nobody is looking at and forces whole-world evaluation.
+- **Eager push** (Grasshopper, Dynamo): any change re-runs everything downstream. Eager push
+  needs little machinery. However, the evaluator computes the whole world, including outputs that
+  the user is not viewing.
 - **Demand-driven pull with dirty flags** (Houdini, Excel-like): only requested outputs are
   computed; edits mark downstream nodes dirty.
 - **Lazy functional evaluation** (Blender lazy-function graphs, APEX partial evaluation): a node
@@ -276,9 +277,9 @@ ordering by canvas position):
 ## 9. Undo, persistence, serialization
 
 - **Source of truth = the document**: graph(s), parameters, external input references (by
-  content hash/version), override layers, seeds. Generated geometry is **cache**, never
-  authoritative — except where the user explicitly **bakes/freezes** an element, which
-  promotes it to authored data with recorded provenance.
+  content hash/version), override layers, seeds. The system may discard and rebuild generated
+  geometry, because the geometry is only a **cache**. When the user explicitly **bakes/freezes**
+  an element, the element becomes authored data with recorded provenance.
 - Store the document as a **persistent (immutable, structurally shared) data structure**. Undo/
   redo are pointer swaps; because caches are keyed by content, undo instantly reuses earlier
   results (an advantage no current DCC fully exploits; Blender's undo re-evaluates).
