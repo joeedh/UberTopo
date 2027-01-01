@@ -1,6 +1,7 @@
 # Measurements for the plan about sharp edges
 
 These files belong to the [plan](../2026-12-31-implicit-edges.md). The code is throwaway.
+The two diffs are for the mesher at commit `35149021`, before this change. The tools also work with the finished mesher, which ignores the variables. The numbers in the plan's outcome come from them.
 
 - **`prototype.diff`** changes the mesher for the experiment. Environment variables choose the variant:
   - `UT_LEAVE`: how many cells a vertex may lie outside its cell. Without it, the mesher works as before.

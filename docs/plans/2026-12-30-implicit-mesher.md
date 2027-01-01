@@ -135,6 +135,7 @@ bool make_mesh(const Model &, const MeshOptions &, TriangleMesh &, MeshReport &,
 
 - **Cycles** follow the rule in `mdc.py`, as a table with 256 × 64 entries that is calculated once. The correction of the 36 cases looks at the neighbors across a face, and repeats until nothing changes.
 - **Placement:** the point nearest to the tangent planes at the cycle's crossings, solved from their mean. Eigenvalues below 0.05 of the largest are left out. The vertex stays 2 % inside its cell.
+  Changed on 2026-12-31: it may lie up to a cell outside, and [goes back](2026-12-31-implicit-edges.md) where that can't be repaired. That plan also changed the choice of diagonals.
 - **The solver is our own,** for symmetric 3 × 3 matrices, with Jacobi rotations in a fixed order. So every compiler gives the same bits.
 
 ### 4. Triangles

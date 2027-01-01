@@ -25,7 +25,8 @@ Problems in `implicit/eval/` (values, intervals and shortened graphs of distance
 - **Symptom:** after rounding to the grid of 2⁻¹³ m, dual contouring gives many touching or crossing triangles on one grid position, and few on another. Moving the grid by part of a cell changes their number a lot.
 - **Cause:** a flat face lies right at the border between two layers of cells. The surface switches between the layers, and vertices of both are kept only 2 % of a cell from the border. At 20 to 40 grid
   steps per cell that is about one step, so rounding puts them on the same points.
-- **Fix / technique:** place the grid so that large flat faces lie in the middle of a cell (not tried yet). Smaller cells make it worse, since they have fewer steps.
+- **Fix / technique:** since vertices may leave their cells, those of such a face lie on it (`test_zero_at_grid_points`). In the mesh with the old places (`safe`) it still happens. Smaller cells make it
+  worse there, since they have fewer steps.
 - **How to spot it:** express the places of the bad pairs in cells. If one coordinate is nearly the same whole number for most of them, this is the cause.
 
 ## A model that is minus infinity inside gets vertices far from its surface
@@ -40,7 +41,7 @@ Problems in `implicit/eval/` (values, intervals and shortened graphs of distance
 
 - **Symptom:** the vertices of two implementations are equal to 1e-11 cells, but a few quads at straight edges have the other diagonal.
 - **Cause:** three corners of such a quad lie on a straight edge of the shape. One diagonal gives a triangle without area. Its normal is only rounding error, and so is the answer to whether it is folded.
-- **Fix / technique:** none needed. One implementation gives the same answer every time, and later steps have to expect triangles without area anyway.
+- **Fix / technique:** a triangle without area counts as folded, in the mesher and in `mdc.py`. So the other diagonal is taken, and both give the same triangles for all test shapes.
 - **How to spot it:** calculate the areas of the triangles that differ.
 
 ## A thin sheet of a contoured mesh can't be repaired
@@ -106,9 +107,18 @@ Problems in `implicit/eval/` (values, intervals and shortened graphs of distance
 
 ## Sharp edges at an angle to the grid are jagged
 
-- **Symptom:** the edges of a turned box or the ridge of a turned profile look like a saw, while a box along the axes is clean. Up to 0.45 cells of a 90° edge and 0.75 cells of a 62° ridge are missing, and
+- **Symptom:** the edges of a turned box or the ridge of a turned profile look like a saw, while a box along the axes is clean. Up to 0.6 cells of a 90° edge and 0.8 cells of a 62° ridge are missing, and
   smaller cells don't change that. Single vertices can also lie up to 0.3 cells beyond a flat face.
-- **Likely cause:** the mesher keeps each vertex 2 % inside its cell, also if the edge runs just outside. Not tested on these edges yet; the
-  [comparison of the meshers](../plans/2026-12-30-implicit-mesher-comparison.md) found that most of the method's error comes from this.
-- **Fix / technique:** none yet. Without that limit, ten times as many places of the mesh cross.
+- **Cause:** the mesher kept each vertex 2 % inside its cell, also if the edge runs just outside.
+- **Fix / technique:** vertices may lie up to a cell outside their own ([plan](../plans/2026-12-31-implicit-edges.md)). The mesher also makes a second mesh with the old places. Where the repair fails or
+  drops a piece, vertices go back towards them, and as a last resort the whole second mesh is used (`clean_mesh` with `safe` in `implicit/mesh/clean.cc`).
+- **If edges are still jagged:** the angle is under about 25° (`solve_planes` leaves out directions that the planes hardly say anything about), or the second mesh was used. Then `MeshReport::dropped_pieces`
+  is often more than 0.
 - **How to spot it:** measure the distance from points on the true edge to the mesh, in cells. Checking only the vertices hides it, because they lie near the surface on both sides of the edge.
+
+## A mesh depends on the number of threads only at equally long diagonals
+
+- **Symptom:** some quads of a mesh have the other diagonal with another number of threads, or from run to run. All vertices are the same.
+- **Cause:** if both diagonals are equally good and equally long, the keys of the vertices decide. The mesh had no keys, so the code read past the end of an empty `Vector`, whose `operator[]` doesn't check the index.
+- **Fix / technique:** both meshes use the keys of the first one (`QuadSplitter` in `implicit/mesh/contour.cc`).
+- **How to spot it:** print both diagonals' values for a quad that differs. If they are the same in both runs, the decision uses something else. AddressSanitizer finds it at once.

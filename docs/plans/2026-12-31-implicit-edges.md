@@ -1,6 +1,7 @@
 # Plan: clean sharp edges from the implicit mesher
 
-Status: **draft 2,** changed after a [review by a fresh agent](#review-of-draft-1). Nothing is built, and the owner hasn't decided yet.
+Status: **built** on 2026-12-31, after the owner agreed to draft 2. All limits hold, see the [outcome](#outcome). "Now" and "today" below mean the mesher before this change.
+Draft 1 was changed after a [review by a fresh agent](#review-of-draft-1).
 
 The [mesher](2026-12-30-implicit-mesher.md) makes sharp edges jagged if they lie at an angle to the grid. The [trial of the language](2026-12-31-implicit-language-trial.md) found this, and smaller
 cells don't help: the error stays the same share of a cell. This plan removes most of it.
@@ -104,7 +105,7 @@ Two steps, which can be merged one after the other.
 | `test_implicit_mesh`, threads | The same mesh with 1, 2 and 8 threads, with vertices outside their cells |
 | `test_implicit_repair` | A place that the repair can't solve at first. One that drops a piece. Edges further away don't change. A mesh that is made as today in the end |
 | `test_implicit_random`, whole | 3,600 random graphs: none fails or loses a piece that doesn't now |
-| Existing tests | `test_against_prototype` compares with the Python prototype. It gets a switch for today's places and diagonals, so this independent check stays |
+| Existing tests | `test_against_prototype` compares with the Python prototype. It gets a switch for today's places and diagonals, so this independent check stays. (Built without a switch: the mesher makes both meshes anyway, and both are compared) |
 
 ## When it is good enough
 
@@ -157,3 +158,33 @@ By an agent that hadn't seen how the plan came about. It built the plan as writt
 **A simpler way that it proposed:** no going back, only today's mesh after any failure. I measured it: 5 of 12 wedges of 40° and all stars then stay as jagged as now *. So going back stays, but as the last step of the work.
 
 **Not checked by anyone yet:** `check_body` on the results, other compilers, memory, and how the folded triangles look in a picture.
+
+## Outcome
+
+Measured with the finished code on Windows (clang-cl, Release). "Before" is the mesher without A and B.
+
+| | Limit | Before | After |
+|---|---|---|---|
+| E1. 99 % of the edges: box / L / wedge of 62° | 0.056 cells | 0.27 / 0.29 / 0.40 | 0.007 / 0.007 / 0.008 |
+| E1. Cylinder, radius 6 cells | 0.056 | 0.26 | 0.010 |
+| E2. 95 % of the star's edges | 0.15 | 0.41, and 1 of 12 stars failed | 0.11, none failed |
+| E3. New failures: 12 models, 60 shapes, 3,600 random graphs, 2,400 with 6 grid steps in a cell | None | | None, and one graph that failed before works |
+| E3. The same, with more dropped pieces than before | None | | None |
+| E3. The 22 test models on all five grids (`test_implicit_models`) | No failure, no piece lost | | Holds for all 110 |
+| E4. Folded triangles in the 12 models | A: 80, B: 150 | 124 | A: 66, B: 132 |
+| E5. Time of the 12 models, best of 5 runs | 5 % more | 6.44 s | 6.50 s (0.9 % more) |
+| E5. Time of the 3,600 random graphs, slowest | 30 % more, 10 s | 76 s, 3.5 s | 90 s (18 % more), 4.0 s |
+| E6. Largest distance of a vertex from the surface | 0.2 cells more | | At most 0.15 more (q1) |
+
+The wedge of 40° went from 0.53 to 0.07 for 99 % of its edges.
+
+**Changes to the design while building:**
+
+- **All rounds share one budget for the repair:** 300 changes and 100 tries that don't help. Without it the random graphs took more than twice as long, and one took 14 s. Its surface can't be repaired
+  anyway, and each round tried for 2 s. The first 1,200 graphs, which the draft was measured with, don't have such a case. The test models on all five grids need 112 changes at most.
+- **A triangle without any area counts as folded** when a diagonal is chosen. Before, only noise said whether it was.
+- **The Python prototype can do the same,** as options. The mesher agrees with it for both meshes of all eight shapes and of q6C. Two shapes needed a number of their own before.
+
+**Found while building:** in two of four positions, the grid cuts off the tip of the 62° wedge's corner as a piece of 12 triangles. The mesher did that before too, and this change doesn't affect it.
+
+**Not checked:** how folded triangles look in a picture, and memory. The second mesh needs 48 bytes more for each vertex and 24 for each triangle while the mesh is made, and the way back needs a copy of the rounded mesh.

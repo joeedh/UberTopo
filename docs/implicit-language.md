@@ -88,8 +88,11 @@ def sdf(p):
 The surface is built from small cells. Whoever builds the model chooses their size.
 
 - **Most points of the surface are less than a tenth of a cell off.**
-- **Sharp edges along x, y or z are clean.** At an angle to them, an edge is a little jagged: up to half a cell of it can be missing, and more if the edge is sharper than 90 degrees.
-- **A flat cut can have single points beyond its plane,** by up to a third of a cell. So a model that is cut at z = 0 can be reported to begin at z = −0.2 if the cells are 0.8 wide. The program
+- **Sharp edges are clean in any direction,** and smaller cells aren't needed for that. There are three exceptions:
+  - Edges sharper than about 25 degrees are jagged. Two cells or more of them can be missing.
+  - Where a wall is thinner than about 1.5 cells, or sharp edges lie within about 2 cells of each other, up to a cell of an edge can be missing.
+  - If the report says that small pieces were dropped, or the surface is very tangled, all edges at an angle to x, y and z can be jagged, by up to half a cell.
+- **A flat cut can have single points beyond its plane,** by about a tenth of a cell. So a model that is cut at z = 0 can be reported to begin at z = −0.08 if the cells are 0.8 wide. The program
   doesn't have to be changed for that.
 
 ## Names and materials

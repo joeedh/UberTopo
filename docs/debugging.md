@@ -285,3 +285,4 @@ moved there verbatim in W20 (2026-12-08). Add new UV entries there.
 - The names of two flush parts are speckled
 - A function of a program returns the value of another function
 - Sharp edges at an angle to the grid are jagged
+- A mesh depends on the number of threads only at equally long diagonals
