@@ -180,8 +180,9 @@ template <geom::CoordType C> coredcc::Status register_complex_chamfer_corners(co
       .description("Lists the shapes that each corner of a chamfer can have, for a tool that lets the user choose. Give it the "
                    "inputs of ubertopo.complex.chamfer. To choose a shape, give that command an entry in corners with the "
                    "vertex's key and the option's style and way. Changes nothing. Distances that are too long aren't an error "
-                   "here: then scale is below 1, and the corners are only as they would be if the edges were longer, so ask "
-                   "again with the distances times a little less than scale. Some problems are only found by the chamfer itself: faces that cross "
+                   "here: then scale is 1 or less, and the corners are only as they would be if the edges were longer, so ask "
+                   "again with the distances times a little less than scale. Some problems are only found by the chamfer "
+                   "itself: faces that cross "
                    "away from the corners, a mesh too far from its origin to tell what is solid, and keys that are taken")
       .flags(coredcc::CommandFlags::NoUndo)
       .input(PropertyDef::pointerProp("block", coredcc::StructId())
@@ -191,8 +192,8 @@ template <geom::CoordType C> coredcc::Status register_complex_chamfer_corners(co
   def.input(PropertyDef::listProp("vertexKeys", PropertyDef::stringProp("item"))
                 .access(PropAccess::Optional)
                 .access(PropAccess::NotRemembered)
-                .description("List only the corners at these vertices, ends of the edges. What is possible there still depends on all edges. "
-                             "Empty or left out: all corners"));
+                .description("List only the corners at these vertices, ends of the edges. What is possible there still "
+                             "depends on all edges. Empty or left out: all corners"));
   const PropertyDef option = PropertyDef::structProp(
       "option",
       {style_items(PropertyDef::enumProp("style"), false).description("The style to give ubertopo.complex.chamfer"),

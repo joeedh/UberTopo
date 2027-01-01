@@ -66,7 +66,7 @@ Usually the query takes a tenth to a half of the time of a chamfer. It takes lon
 
 ### What wasn't checked
 
-- The long sweep (`-DUT_WHOLE_SWEEPS=ON`) and the other `--long` tests.
+- The long sweep and the other `--long` tests. They [passed at the end](#the-long-tests).
 - Running with other compilers or sanitizers. With gcc, `ops/chamfer/` was compiled and its symbols were checked, and the two tests were only checked for errors.
 - A chamfer where no edge gets shorter, which gives the infinite scale. No random body had one.
 - The query on large meshes. [Step 3](#times-on-large-meshes) did that.
@@ -242,4 +242,10 @@ A throwaway program ran the commands on a closed mesh of triangles in the shape 
 ## What wasn't checked in steps 3 to 5
 
 - Running the new tests under sanitizers, with gcc or with MSVC. gcc 14 compiled both without errors, and without warnings in the new files.
-- The long tests of the full tier.
+- The `dcc` tests of the procedural graphs, which this stage doesn't change.
+
+## The long tests
+
+- **All passed** on the finished code, in Release with clang-cl (2026-12-31): the 16 parts of the long sweep, and the `--long` versions of `test_ops_chamfer_corner`, `fans`, `style_random`, `style_jumps`, `rim`, `in_line_random`, `lattice` and `csg`.
+- **Time:** 53 to 326 s for most of them, with 11 at a time.
+- **CI doesn't run them,** because `ci-full.yml` doesn't set `-DUT_WHOLE_SWEEPS=ON`.

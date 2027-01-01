@@ -229,7 +229,8 @@ template <geom::CoordType C> coredcc::Status register_complex_chamfer(coredcc::R
       .description("Cuts off straight edges between flat faces: each edge is replaced by a flat face, the chamfer. Give the "
                    "edges, and either distance or distances. Where chamfers meet, style says how, and corners can change that "
                    "for single vertices. It changes all edges or none. The chamfered edges are gone afterwards, and the "
-                   "vertices at their ends usually too. Islands of UV layouts stay apart. To try other values, undo and run it again, or run the last command "
+                   "vertices at their ends usually too. Islands of UV layouts stay apart. To try other values, undo and run "
+                   "it again, or run the last command "
                    "again with new inputs. Leave out expectVersion for that")
       .input(PropertyDef::pointerProp("block", coredcc::StructId())
                  .access(PropAccess::NotRemembered)
