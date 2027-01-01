@@ -8,6 +8,7 @@
  *   nodes of the grid. The surface of a lake is flat. That of a river, and of a lake that it flows into, is a smooth
  *   surface through the heights of the water at the same nodes.
  * - Upright sides join them, one for each straight piece of the outline between two corners of faces.
+ * - At the edge of the tile the body ends kEndInside before the sides of the ground.
  * - Every piece of water is a solid space. */
 
 #include "ubertopo/gen/water/body_cells.h"
@@ -19,6 +20,9 @@ namespace ubertopo::water {
 inline constexpr const char *kSurfaceClass = "water";
 inline constexpr const char *kBedClass = "water_bed";
 inline constexpr const char *kSideClass = "water_side";
+/** How far inside the edge of the tile the water ends, in steps: 1/256 m, about 4 mm. In one plane with the side of the
+ * ground, the part of its end that is in the ground would flicker. */
+inline constexpr double kEndInside = terrain::kSteps / 256;
 
 /** The ids of the elements, for water_parts(). Nodes and lines of the grid count from the south-western corner of the
  * tile in gaps of the fine grid, whatever the size of the cells is. */
