@@ -1,6 +1,7 @@
 /* Texts of procedural graphs that give the same results as before: buildings, power lines, barriers, ground with a road,
- * plants, a fenced site, three lines of masts with wires, a road with a crash barrier, and a lake with a river
- * (docs/design/procedural-ir-text.md, "Old texts"). The texts are in data/proc/kept/. No program writes that folder.
+ * plants, a fenced site, three lines of masts with wires, a road with a crash barrier, a lake with a river, and a road
+ * with a bridge and a culvert (docs/design/procedural-ir-text.md, "Old texts"). The texts are in data/proc/kept/. No
+ * program writes that folder.
  *
  * Texts aren't migrated (PD-054). If an op of one gets a new version, the text is written again from the document of the
  * same name in data/proc/kept/documents/. If it can't be read for another reason, the code is wrong, and not the file.
@@ -87,6 +88,9 @@ constexpr Kept kKept[] = {
      "b64110af2b82a0e8c5c10a0d7f94fa85", "1(1)", true},
     {"lake-and-river-1", "f37298c8eb8229c57934bba1156bcd0e", "83318afd3b1b27982fa172f20cf7fa0e",
      "559dc83e886b3e062abfca9b1417cd2b", "1(1) 1(1) 50(2) 1", true},
+    {"bridge-and-culvert-1", "f2e7149d933e4f69697dd26da2f383b0", "3330277412a2edbce24db5144805b4de",
+     "39e259ba6331ae744e938456188aad2d",
+     "1(1) 1(1) 1(1) [deck 1(1) piers 1(1) left bar 1(1) left posts 9(1) right bar 1(1) right posts 9(1)] 2", true},
 };
 
 /* What is compared of a result, written by the tests alone, so that no format of a value is part of it. */

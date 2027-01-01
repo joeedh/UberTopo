@@ -1,0 +1,481 @@
+ubertopo-proc 1
+op assembly.add 1
+op assembly.merge 1
+op attr.get 1
+op attr.set 1
+op body.finish 1
+op column.frame 1
+op column.is 1
+op column.math 1
+op corridor.culvert 1
+op corridor.deck 1
+op corridor.edge 1
+op corridor.fit 2
+op corridor.place 1
+op corridor.supports 1
+op curve.alignment 1
+op curve.raise 1
+op curve.stations 1
+op extrude 1
+op filter 1
+op frame.make 1
+op ground.descend 1
+op ground.follow 1
+op math.mul 1
+op place.at 1
+op place.set 1
+op place.turn 1
+op profile.rect 1
+op proto.make.body 1
+op revolve 1
+op road.lane 1
+op row.number 1
+op section.make 1
+op select 1
+op series 1
+op shape.faces 1
+op shape.set_faces 1
+op sweep 1
+op terrain.body 1
+op terrain.channel 1
+op terrain.grid 1
+op vec.make3 1
+op water.body 1
+op water.crossings 1
+op water.river 1
+def d1 group
+  in 1 row "pier"
+  out 41 proto "prototype"
+  out 42 vec3 "corner"
+  node 101 row.number
+    param name "height"
+    row = in 1
+  node 102 row.number
+    param name "width"
+    row = in 1
+  node 103 profile.rect
+    width = value
+    depth = 102 value
+  node 104 series
+    first = value
+    count = value
+  node 105 attr.get
+    param name "number"
+    items = 104 items
+  node 106 column.math
+    param op add
+    a = 105 values
+    b = none
+    number = 101 value
+  node 107 attr.set
+    param name "height"
+    items = 104 items
+    values = 106 values
+  node 108 extrude
+    profile = 103 profile
+    storeys = 107 items
+    base = value
+    parapet = value
+  node 109 shape.faces
+    shape = 108 shape
+  node 110 attr.get
+    param name "class"
+    items = 109 faces
+  node 111 column.is
+    a = 110 values
+    text = value
+  node 112 select
+    choice = 111 flags
+    no = none
+    no_number = none
+    no_text = value
+    yes = none
+    yes_number = none
+    yes_text = value
+  node 113 attr.set
+    param name "material"
+    items = 109 faces
+    values = 112 values
+  node 114 shape.set_faces
+    shape = 108 shape
+    faces = 113 items
+  node 115 body.finish
+    shape = 114 shape
+    inside = value
+  node 116 proto.make.body
+    content = 115 body
+    before = none
+  node 117 math.mul
+    a = 102 value
+    b = value
+  node 118 vec.make3
+    x = value
+    y = 117 value
+    z = value
+  result 41 = 116 prototype
+  result 42 = 118 value
+def d2 group
+  in 1 curve "top"
+  in 2 curve "foot"
+  in 3 frame "origin"
+  out 41 assembly "railing"
+  node 101 section.make
+    before = none
+    closed = value
+  node 102 sweep
+    section = 101 section
+    curve = in 1
+    material = value
+  node 103 body.finish
+    shape = 102 shape
+    inside = value
+  node 104 proto.make.body
+    content = 103 body
+    before = none
+  node 105 place.set
+    prototype = 104 prototype
+    frame = in 3
+    mirrored = value
+    key = value
+  node 106 section.make
+    before = none
+    closed = value
+  node 107 revolve
+    section = 106 section
+    segments = value
+    material = value
+  node 108 body.finish
+    shape = 107 shape
+    inside = value
+  node 109 proto.make.body
+    content = 108 body
+    before = none
+  node 110 curve.stations
+    curve = in 2
+    spacing = value
+    anchor = value
+  node 111 place.at
+    frames = 110 items
+    prototype = 109 prototype
+    mirror = value
+  node 112 assembly.add
+    before = none
+    name = value
+    items = 105 items
+  node 113 assembly.add
+    before = 112 parts
+    name = value
+    items = 111 items
+  result 41 = 113 parts
+def d3 root
+  out 1 coll "tile"
+  out 2 coll "water"
+  out 3 coll "culvert"
+  out 4 assembly "bridge"
+  out 5 coll "crossings"
+  node 11 terrain.grid
+    spacing = value
+    margin = value
+  node 12 curve.alignment
+    before = none
+  node 13 curve.alignment
+    before = none
+  node 14 curve.alignment
+    before = none
+  node 18 frame.make
+    at = value
+    x = value
+    z = value
+  node 20 ground.descend
+    terrain = 11 terrain
+    curve = 12 curve
+    width = value
+    spacing = value
+    below = value
+    least_fall = value
+    lowest = value
+  node 21 ground.descend
+    terrain = 11 terrain
+    curve = 13 curve
+    width = value
+    spacing = value
+    below = value
+    least_fall = value
+    lowest = value
+  node 22 terrain.channel
+    terrain = 11 terrain
+    curve = 20 curve
+    width = value
+    depth = value
+    slope = value
+  node 23 terrain.channel
+    terrain = 22 terrain
+    curve = 21 curve
+    width = value
+    depth = value
+    slope = value
+  node 24 water.river
+    terrain = 23 terrain
+    before = none
+    curve = 20 curve
+    reach = value
+  node 25 water.river
+    terrain = 23 terrain
+    before = 24 water
+    curve = 21 curve
+    reach = value
+  node 30 ground.follow
+    terrain = 11 terrain
+    curve = 14 curve
+    spacing = value
+    above = value
+  node 31 road.lane
+    before = none
+    key = value
+    crossfall = value
+    class = value
+    material = value
+    widths_before = none
+  node 32 road.lane
+    before = 31 lanes
+    key = value
+    crossfall = value
+    class = value
+    material = value
+    widths_before = none
+  node 33 road.lane
+    before = 32 lanes
+    key = value
+    crossfall = value
+    class = value
+    material = value
+    widths_before = none
+  node 34 road.lane
+    before = 33 lanes
+    key = value
+    crossfall = value
+    class = value
+    material = value
+    widths_before = none
+  node 35 water.crossings
+    terrain = 23 terrain
+    water = 25 water
+    curve = 30 curve
+    lanes = 34 lanes
+    room = value
+    margin = value
+    ramp = value
+    cut = value
+    fill = value
+    verge = value
+    limit = value
+  node 36 attr.get
+    param name "key"
+    items = 35 items
+  node 37 column.is
+    a = 36 values
+    text = value
+  node 38 filter
+    items = 35 items
+    flags = 37 flags
+  node 39 attr.get
+    param name "height"
+    items = 38 match
+  node 40 curve.raise
+    curve = 30 curve
+    spans = 38 match
+    heights = 39 values
+    ramp = value
+  node 41 corridor.fit
+    terrain = 23 terrain
+    curve = 47 curve
+    lanes = 34 lanes
+    cut = value
+    fill = value
+    verge = value
+    limit = value
+    step = value
+    material = value
+    gaps = 45 items
+    wall_material = value
+  node 42 terrain.body
+    terrain = 23 terrain
+    block = value
+    material = value
+    depth = value
+    earth = value
+  node 43 corridor.place
+    ground = 42 body
+    corridor = 41 corridor
+  node 45 water.crossings
+    terrain = 23 terrain
+    water = 25 water
+    curve = 40 curve
+    lanes = 34 lanes
+    room = value
+    margin = value
+    ramp = value
+    cut = value
+    fill = value
+    verge = value
+    limit = value
+  node 46 attr.get
+    param name "height"
+    items = 45 items
+  node 47 curve.raise
+    curve = 40 curve
+    spans = 45 items
+    heights = 46 values
+    ramp = value
+  node 48 attr.get
+    param name "key"
+    items = 45 items
+  node 49 column.is
+    a = 48 values
+    text = value
+  node 50 filter
+    items = 45 items
+    flags = 49 flags
+  node 51 corridor.deck
+    corridor = 41 corridor
+    thickness = value
+    edge_width = value
+    edge_height = value
+    material = value
+    gap = value
+  node 52 body.finish
+    shape = 51 shape
+    inside = value
+  node 53 proto.make.body
+    content = 52 body
+    before = none
+  node 54 place.set
+    prototype = 53 prototype
+    frame = 18 frame
+    mirrored = value
+    key = value
+  node 55 corridor.supports
+    corridor = 41 corridor
+    terrain = 23 terrain
+    most_span = value
+    thickness = value
+    pier_length = value
+    below = value
+    gap = value
+  node 56 group d1
+    1 = 55 items
+  node 57 column.frame
+    at = 56 42
+    x = none
+    z = none
+    x_axis = value
+    z_axis = value
+  node 58 place.turn
+    items = 55 items
+    by = none
+    each = 57 values
+  node 59 attr.set
+    param name "prototype"
+    items = 58 items
+    values = 56 41
+  node 60 place.at
+    frames = 59 items
+    prototype = none
+    mirror = value
+  node 61 corridor.edge
+    corridor = 41 corridor
+    gap = value
+    beside = value
+    height = value
+  node 62 corridor.edge
+    corridor = 41 corridor
+    gap = value
+    beside = value
+    height = value
+  node 63 group d2
+    1 = 61 curve
+    2 = 62 curve
+    3 = 18 frame
+  node 64 corridor.edge
+    corridor = 41 corridor
+    gap = value
+    beside = value
+    height = value
+  node 65 corridor.edge
+    corridor = 41 corridor
+    gap = value
+    beside = value
+    height = value
+  node 66 group d2
+    1 = 64 curve
+    2 = 65 curve
+    3 = 18 frame
+  node 67 assembly.add
+    before = none
+    name = value
+    items = 54 items
+  node 68 assembly.add
+    before = 67 parts
+    name = value
+    items = 60 items
+  node 69 assembly.merge
+    first = 68 parts
+    second = 63 41
+    prefix = value
+  node 70 assembly.merge
+    first = 69 parts
+    second = 66 41
+    prefix = value
+  node 71 attr.get
+    param name "level"
+    items = 50 rest
+  node 72 column.math
+    param op add
+    a = 71 values
+    b = none
+    number = value
+  node 73 corridor.culvert
+    corridor = 41 corridor
+    gaps = 50 rest
+    roofs = 72 values
+    wall_height = value
+    most_width = value
+    material = value
+  node 74 body.finish
+    shape = 73 shape
+    inside = value
+  node 75 proto.make.body
+    content = 74 body
+    before = none
+  node 76 place.set
+    prototype = 75 prototype
+    frame = 18 frame
+    mirrored = value
+    key = value
+  node 81 proto.make.body
+    content = 43 body
+    before = none
+  node 82 place.set
+    prototype = 81 prototype
+    frame = 18 frame
+    mirrored = value
+    key = value
+  node 83 water.body
+    terrain = 23 terrain
+    water = 25 water
+    steps = value
+    material = value
+  node 84 proto.make.body
+    content = 83 body
+    before = none
+  node 85 place.set
+    prototype = 84 prototype
+    frame = 18 frame
+    mirrored = value
+    key = value
+  result 1 = 82 items
+  result 2 = 85 items
+  result 3 = 76 items
+  result 4 = 70 parts
+  result 5 = 45 items
+end
