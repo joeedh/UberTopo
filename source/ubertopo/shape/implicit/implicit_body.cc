@@ -16,7 +16,7 @@ using implicit::TriangleMesh;
 /* The id of a vertex, a triangle or a space. @p key is one of those in TriangleMesh. */
 static PersistentId id_of(const ImplicitBodyNames &names, std::string_view what, uint64_t key)
 {
-  return ident::derive_generator(names.id, what, key);
+  return names.make_id ? names.make_id(what, key) : ident::derive_generator(names.id, what, key);
 }
 
 /* One of the two texts of each part, for BodyParts: @p list gets those that are used, sorted and each once, and
@@ -58,7 +58,9 @@ static Vector<PersistentId> spaces_of(const TriangleMesh &mesh, const Pieces &pi
   return spaces;
 }
 
-static BodyParts parts_of(const TriangleMesh &mesh, const Pieces &pieces, const ImplicitBodyNames &names)
+/* @p face_ids gets those of the triangles. */
+static BodyParts parts_of(const TriangleMesh &mesh, const Pieces &pieces, const ImplicitBodyNames &names,
+                          Vector<PersistentId> &face_ids)
 {
   BodyParts out;
   const int triangles = int(mesh.triangle_count()), whole = int(names.parts.size());
@@ -88,6 +90,7 @@ static BodyParts parts_of(const TriangleMesh &mesh, const Pieces &pieces, const 
     out.vertices.append({id_of(names, "vertex", mesh.vertex_keys[v]), mesh.vertices[v]});
   }
   out.faces.reserve_exact(size_t(triangles));
+  face_ids.reserve_exact(size_t(triangles));
   out.loop_sizes.reserve_exact(size_t(triangles));
   for (int t = 0; t < triangles; t++) {
     const int piece = int(pieces.of_triangle[t]), around = pieces.list[piece].inside;
@@ -102,6 +105,7 @@ static BodyParts parts_of(const TriangleMesh &mesh, const Pieces &pieces, const 
     face.material = material[part_of(t)];
     face.draw_key = ident::derive(ident::tag::ProcDraw, "triangle", mesh.face_keys[t]);
     out.faces.append(face);
+    face_ids.append(face.id);
     out.loop_sizes.append(3);
   }
   out.corners = mesh.corners;
@@ -120,6 +124,7 @@ bool body_of_mesh(const TriangleMesh &mesh, const Pieces &pieces, const Implicit
     return false;
   };
   const int triangles = int(mesh.triangle_count());
+  Vector<PersistentId> face_ids;
   for (int t = 0; t < triangles; t++) {
     if (mesh.owner[t] >= int32_t(names.parts.size())) {
       return fail(t, "a part of the model has no name and no material");
@@ -127,7 +132,7 @@ bool body_of_mesh(const TriangleMesh &mesh, const Pieces &pieces, const Implicit
   }
   uint32_t bent = 0; /* always 0: triangles are flat */
   BodyFault refused;
-  if (!build_body(parts_of(mesh, pieces, names), out, bent, refused)) {
+  if (!build_body(parts_of(mesh, pieces, names, face_ids), out, bent, refused)) {
     return fail(refused.faces.size() ? int(refused.faces[0]) : -1,
                 refused.text.size() ? refused.text : string("the spaces of the body don't fit its faces"));
   }
@@ -135,7 +140,7 @@ bool body_of_mesh(const TriangleMesh &mesh, const Pieces &pieces, const Implicit
   if (full_check && !check_body(out, issue)) {
     int triangle = -1;
     for (int t = 0; t < triangles && triangle < 0 && issue.faces.size(); t++) {
-      triangle = id_of(names, "triangle", mesh.face_keys[t]) == issue.faces[0] ? t : -1;
+      triangle = face_ids[t] == issue.faces[0] ? t : -1;
     }
     return fail(triangle, issue.text);
   }

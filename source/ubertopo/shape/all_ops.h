@@ -8,8 +8,8 @@ namespace ubertopo::shape {
 
 /** Adds every op of proc/ and shape/ to @p table: those of proc/ (numbers, columns, collections, frames, prototypes,
  * placements, assemblies, noise, random numbers, spacing) and those of shape/ (outlines, shapes, bodies, roofs, paths,
- * sweeps, wires, body.realize, points in an outline), with their types. A program that needs only some of them calls the
- * add functions of the parts.
+ * sweeps, wires, body.realize, implicit surfaces, points in an outline), with their types. A program that needs only
+ * some of them calls the add functions of the parts.
  *
  * - The table may have other ops and types already, but none with a name that is added here. So a second call for the
  *   same table is refused.

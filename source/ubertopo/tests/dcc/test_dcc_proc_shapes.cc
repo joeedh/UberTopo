@@ -80,6 +80,7 @@ const struct {
             {"place.twist", 5, 2, 0},
             {"place.bend", 5, 2, 0},
             {"wire.span", 5, 1, 0},
+            {"body.implicit", 3, 2, 2},
             {"assembly.add", 3, 1, 0},
             {"switch.assembly", 3, 1, 0},
             {"body.realize", 1, 2, 0},

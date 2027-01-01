@@ -123,7 +123,7 @@ add_library(ubertopo_shape STATIC
   shape/draw/tessellated_body.cc
   shape/faces/extrude.cc shape/faces/openings.cc shape/faces/openings_check.cc shape/faces/roof.cc
   shape/faces/roof_slopes.cc shape/faces/shape.cc shape/faces/shape_faces.cc shape/faces/shape_maker.cc shape/faces/shape_ops.cc
-  shape/implicit/implicit_body.cc
+  shape/implicit/implicit_body.cc shape/implicit/implicit_ops.cc shape/implicit/implicit_report.cc
   shape/join/join_parts.cc shape/join/placed_part.cc shape/join/realize.cc
   shape/overlap/part_overlaps.cc shape/overlap/part_solid.cc
   shape/path/alignment_ops.cc shape/path/bends.cc shape/path/chords.cc shape/path/footprints.cc
@@ -138,7 +138,7 @@ add_library(ubertopo_shape STATIC
   shape/sweep/face_cross.cc shape/sweep/mirror.cc shape/sweep/revolve.cc shape/sweep/sweep.cc shape/sweep/sweep_ops.cc
   shape/wire/wire.cc shape/wire/wire_list.cc shape/wire/wire_tube.cc)
 target_link_libraries(ubertopo_shape PUBLIC ubertopo_proc ubertopo_topo ubertopo_curves ubertopo_csg
-                      ubertopo_implicit_mesh)
+                      ubertopo_implicit_mesh ubertopo_implicit_lang)
 
 # gen/: what makes one kind of thing for the ops of graphs, each in a target of its own and without coredcc (DEC-027).
 # ubertopo_generators has the table with all ops of the product.
@@ -254,7 +254,8 @@ if (UBERTOPO_COREDCC)
     dcc/proc/generated_commands.cc dcc/proc/generated_picking.cc dcc/proc/generated_faces.cc
     dcc/proc/generated_wires.cc dcc/proc/generated_copies.cc dcc/proc/generated_row_keys.cc
     dcc/proc/generated_tables.cc dcc/proc/generated_overlaps.cc dcc/proc/generators.cc
-    dcc/proc/height_block.cc dcc/proc/height_commands.cc dcc/proc/kit.cc
+    dcc/proc/height_block.cc dcc/proc/height_commands.cc
+    dcc/proc/kit.cc
     dcc/proc/migrations.cc dcc/proc/migrate.cc dcc/proc/migrate_names.cc dcc/proc/migrate_node.cc
     dcc/proc/node_types.cc dcc/proc/plugin_ops.cc dcc/proc/unused_values.cc
     dcc/plugin_nodes.cc)

@@ -3,6 +3,9 @@
 /** \file
  * From a model of an implicit surface to a finished body (docs/plans/2026-12-30-implicit-mesher.md, step 9). */
 
+#include <functional>
+#include <string_view>
+
 #include "litestl/util/span.h"
 #include "ubertopo/implicit/mesh/mesher.h"
 #include "ubertopo/shape/body/body.h"
@@ -22,6 +25,10 @@ struct ImplicitBodyNames {
   PartNames whole;
   /** By the number of the part, as in TriangleMesh::owner. */
   litestl::util::span<const PartNames> parts;
+  /** If given, all ids come from it, and `id` isn't used: an op of a graph has to make them with OpCall::make_id(). It
+   * is called once for each vertex, triangle and space, on the thread of the caller, with a word for what it is and a
+   * key that is different for each of them. */
+  std::function<ident::PersistentId(std::string_view, uint64_t)> make_id = {};
 };
 
 struct ImplicitBodyFault {
