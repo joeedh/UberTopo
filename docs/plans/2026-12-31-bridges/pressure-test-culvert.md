@@ -88,7 +88,8 @@ The head wall is high where the foot of the slope is far above the roof, as on a
 
 ### `water.crossings` can give a level that is too low
 
-- **This is a fault in stage 2.** It looks for water in rounds, while the slopes get wider. A place inside a stretch that is already found isn't looked at again. So `level` misses the higher water upstream that the wider slopes reach later.
+- **Repaired** on 2027-01-01 in stage 2 ([outcome](stage-2-crossings.md)). The rest of this section describes it as it was found.
+- **This was a fault in stage 2.** It looks for water in rounds, while the slopes get wider. A place inside a stretch that is already found isn't looked at again. So `level` misses the higher water upstream that the wider slopes reach later.
 - **A case:** a river with a bed 4 m wide goes square under a road that is 8 m above the ground. The ground falls along the river. `level` is too low by:
 
   | The ground falls by | 1% | 2% | 4% |
