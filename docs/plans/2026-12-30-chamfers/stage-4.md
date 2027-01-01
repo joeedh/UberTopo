@@ -1,6 +1,6 @@
 # Chamfers, stage 4: the command and the query
 
-Status: **draft 2, reviewed (2026-12-31).** Nothing in it is built. The findings are under [Review](#review), the numbers in
+Status: **draft 2, reviewed (2026-12-31).** [Step 1 is built](stage-4-as-built.md). The findings are under [Review](#review), the numbers in
 [the evidence file](stage-4-evidence.md).
 
 Stage 4 of [the chamfer plan](../2026-12-30-chamfers.md). The operator `ops::chamfer` is finished
