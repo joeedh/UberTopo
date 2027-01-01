@@ -177,7 +177,7 @@ op road.mouth 1 exact in lanes:lanes in road:curve in drive:curve in width:float
 op terrain.level_mouth 1 exact in terrain:terrain in mouth:mouth in drive:curve in below:float=0.15 out terrain:terrain
 op corridor.apron 1 exact in corridor:corridor in mouth:mouth in drive:curve in thickness:float=0.4 in material:string="asphalt" out shape:shape
 op corridor.deck 1 exact in corridor:corridor in thickness:float=0.8 in edge_width:float=0.4 in edge_height:float=0.3 in material:string="concrete" in gap:string="" out shape:shape
-op corridor.supports 1 exact in corridor:corridor in terrain:terrain in most_span:float=20 in thickness:float=0.8 in length:float=1 in below:float=0.3 in gap:string="" out items:coll
+op corridor.supports 1 exact in corridor:corridor in terrain:terrain in most_span:float=20 in thickness:float=0.8 in pier_length:float=1 in below:float=0.3 in gap:string="" out items:coll
 op corridor.edge 1 exact in corridor:corridor in gap:string in beside:float=0.2 in height:float=0.3 param side:road_side out curve:curve
 op water.lake 1 exact in terrain:terrain optional before:water in places:coll in levels:column in closed:bool=true out water:water out areas:column out volumes:column out deepest:column
 op water.river 1 exact in terrain:terrain optional before:water in curve:curve in reach:float=30 out water:water out widest:float

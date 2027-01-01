@@ -35,7 +35,7 @@ bool add_bridge_ops(OpTable &table, string &why)
   OpDef supports;
   supports.name = "corridor.supports";
   supports.inputs = {required("corridor", corridor), required("terrain", terrain), number("most_span", 20),
-                     number("thickness", 0.8),       number("length", 1),          number("below", 0.3),
+                     number("thickness", 0.8),       number("pier_length", 1),     number("below", 0.3),
                      text("gap", "")};
   supports.outputs = {OutputDef{"items", coll}};
   supports.fn = corridor_supports;

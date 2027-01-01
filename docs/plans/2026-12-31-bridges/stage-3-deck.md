@@ -26,7 +26,7 @@
 | No input for one gap | `gap` in `corridor.deck` and `corridor.supports` | Two bridges of one road can have different decks |
 | `inset` in `corridor.edge` | `beside`, which counts outwards from the lanes | The raised edges are outside, and the edge of the lanes doesn't depend on the deck's numbers |
 | `height` 0 | `height` 0.3 | The line then lies on the raised edge |
-| Only `most_span` and `thickness` in `corridor.supports` | `length` and `below` too | The lowest ground under a pier depends on its size |
+| Only `most_span` and `thickness` in `corridor.supports` | `pier_length` and `below` too | The lowest ground under a pier depends on its size |
 | A pier at each division | It is left out where the deck is almost on the ground, and narrower where the slab is steep across | Otherwise it would have no height, or its top would come out of the lanes |
 
 ## The prototype

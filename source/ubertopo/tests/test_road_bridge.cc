@@ -47,7 +47,7 @@ struct BridgeBench : RoadBench {
                                                           {"terrain", terrain},
                                                           {"most_span", number(n.most_span)},
                                                           {"thickness", number(n.thickness)},
-                                                          {"length", number(n.length)},
+                                                          {"pier_length", number(n.length)},
                                                           {"below", number(n.below)},
                                                           {"gap", text_value(n.gap.c_str())}});
     d.out("shape", shape);

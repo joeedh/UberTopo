@@ -63,7 +63,7 @@ group pier(row) gives prototype, corner
 
 - **The group runs once for each pier,** so each has its own height and width.
 - **The box begins at a corner,** but the frame of a pier is in its middle. The output `corner` moves it there.
-- **The 1 m in `outline`** is the length of a pier along the road. Use the same number as `length` of `corridor.supports`, and half of it in `corner`.
+- **The 1 m in `outline`** is the length of a pier along the road. Use the same number as `pier_length` of `corridor.supports`, and half of it in `corner`.
 - **The box has no material.** Set one with `shape.faces`, `attr.set` and `shape.set_faces` before `body.finish`, as for [buildings](procedural-buildings.md).
 
 ### The railings
@@ -128,7 +128,7 @@ group railing_left(row, corridor) gives prototype, origin
 | `terrain` | | The one that `corridor.fit` got |
 | `most_span` | 20 | The largest distance from pier to pier, 1 m to 1000 m. A gap is divided into equal parts, and one that isn't longer than this has no pier |
 | `thickness` | 0.8 | That of the deck |
-| `length` | 1 | Of a pier along the road, 0.05 m to 20 m |
+| `pier_length` | 1 | Of a pier along the road, 0.05 m to 20 m |
 | `below` | 0.3 | How far a foot goes below the lowest ground under the pier, 0 m to 100 m |
 | `gap` | empty | As for the deck |
 
