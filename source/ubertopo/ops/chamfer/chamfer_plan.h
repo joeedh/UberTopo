@@ -2,8 +2,8 @@
 
 /** \file
  * What a chamfer operation will do, worked out before anything changes. Used only inside ops/chamfer/: chamfer_read.cc,
- * chamfer_line.cc and chamfer_plan.cc make the plan, chamfer_follow.cc says which faces the new ones follow, chamfer_values.cc finds the
- * values of what is new, and chamfer.cc makes the edit. */
+ * chamfer_line.cc, chamfer_solve.cc and chamfer_plan.cc make the plan, chamfer_follow.cc says which faces the new ones follow,
+ * chamfer_values.cc finds the values of what is new, and chamfer.cc makes the edit. */
 
 #include <algorithm>
 #include <cmath>

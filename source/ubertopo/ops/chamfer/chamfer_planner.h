@@ -1,9 +1,9 @@
 #pragma once
 
 /** \file
- * Inside chamfer_plan: the class that makes a plan. Its members are in three files: chamfer_read.cc reads the body,
- * chamfer_line.cc finds straight edges with vertices in the middle, and chamfer_plan.cc solves the corners and does the
- * rest. */
+ * Inside chamfer_plan: the class that makes a plan. Its members are in four files: chamfer_read.cc reads the body,
+ * chamfer_line.cc finds straight edges with vertices in the middle, chamfer_solve.cc solves the corners and checks the
+ * lengths, and chamfer_plan.cc does the rest. */
 
 #include <limits>
 #include <map>
@@ -34,6 +34,16 @@ template <geom::CoordType C> double step_at(double size)
     const C s = C(size);
     return double(std::nextafter(s, std::numeric_limits<C>::infinity()) - s);
   }
+}
+
+inline uint32_t last_of(const litestl::util::Vector<uint32_t> &list)
+{
+  return list[list.size() - 1];
+}
+
+inline CornerPatchStyle patch_style(ChamferCornerStyle style)
+{
+  return style == ChamferCornerStyle::Square ? CornerPatchStyle::Square : CornerPatchStyle::Flat;
 }
 
 template <geom::CoordType C> class Planner {
@@ -123,7 +133,7 @@ private:
   static void join_distances(std::vector<double *> &distances, double close);
   bool distances_cross(const PlanCornerRing &r) const;
 
-  /* chamfer_plan.cc */
+  /* chamfer_solve.cc */
   double3 normal_in(const PlanCornerRing &r, size_t i) const;
   double3 edge_direction(const PlanCornerRing &r, const std::vector<double3> &normals, size_t i) const;
   bool straight_rim(const PlanCornerRing &r, double3 &line) const;
@@ -138,6 +148,8 @@ private:
   Shortest shortest() const;
   EditCode check_lengths();
   EditCode settle_choices();
+
+  /* chamfer_plan.cc */
   double from_chamfers(const PlanCornerRing &r, const CornerWay::Point &point, const double3 &x) const;
   bool in_place(const PlanCornerRing &r, const CornerWay &way, uint32_t point, const double3 &x) const;
   double along_edge(const PlanCornerRing &r, const CornerWay::Point &point, const double3 &along) const;
