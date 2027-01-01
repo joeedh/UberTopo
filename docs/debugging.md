@@ -165,12 +165,12 @@ moved there verbatim in W20 (2026-12-08). Add new UV entries there.
 - A small chamfer doesn't fit, but a slightly larger one does
 - Two faces cross after a chamfer where opposite faces lie in one plane
 - Two triangles of a corner patch lie on each other, and the solver says they only touch
-- A body far from the origin can't be built, or an edit ends in RegionsFailed
 - A chamfer leaves its plane beside a divided face
 - An unfolded face loses length beside a very short edge
 - A dividing edge ends in the wrong place after its neighbor was moved
 - A divided face makes the corner solver refuse an edge
 - A straight rim gives another chamfer on the lattice than with double
+- A body far from the origin can't be built, or an edit ends in RegionsFailed
 
 ## [Topology, attributes and editing](debugging/topology.md)
 
