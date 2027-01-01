@@ -377,6 +377,9 @@ struct GeneratedProvider {
       bytes += sizeof(GeneratedOutput) + g->shown->used.size() * sizeof(UsedGraph) +
                g->shown->heights.size() * sizeof(UsedHeights) + g->shown->failures.size() * sizeof(FailedOutput) +
                g->shown->warnings.size() * sizeof(ProcPlace);
+      for (const OutputText &one : g->shown->texts) {
+        bytes += sizeof(OutputText) + one.name.size() + one.text.size();
+      }
       bytes += g->shown->mesh ? uint64_t(g->shown->mesh->bytes()) : 0;
       bytes += g->shown->picking ? uint64_t(g->shown->picking->bytes()) : 0;
       bytes += g->shown->copies ? uint64_t(g->shown->copies->bytes(*g->shown->mesh)) : 0;
@@ -508,6 +511,23 @@ cd::ApiStruct generated_struct()
              "The outputs of the graph that can be drawn, as of the last update. One with an error is listed too.",
              [](const cd::Library &, const Generated &g) {
                return names_value(g.shown ? g.shown->outputs : Vector<string>());
+             });
+  Vector<cd::PropertyDef> text_fields;
+  text_fields.append(cd::PropertyDef::stringProp("name"));
+  text_fields.append(cd::PropertyDef::stringProp("text"));
+  add_reader(s, cd::PropertyDef::listProp("texts", cd::PropertyDef::structProp("text", std::move(text_fields))),
+             "The outputs of the graph that are text or a number, as of the last update, such as the report of an "
+             "implicit model.",
+             [](const cd::Library &, const Generated &g) {
+               Vector<cd::PropValue> items;
+               for (size_t i = 0; g.shown && i < g.shown->texts.size(); i++) {
+                 const OutputText &one = g.shown->texts[i];
+                 Vector<cd::PropValue::Field> fields;
+                 fields.append({"name", cd::PropValue::ofString(proc::view(one.name))});
+                 fields.append({"text", cd::PropValue::ofString(proc::view(one.text))});
+                 items.append(cd::PropValue::ofStruct(std::move(fields)));
+               }
+               return cd::PropValue::ofList(std::move(items));
              });
   add_reader(s, cd::PropertyDef::listProp("materials", cd::PropertyDef::stringProp("name")),
              "The names of the materials that are shown. An empty name stands for faces, wires and copies without one.",

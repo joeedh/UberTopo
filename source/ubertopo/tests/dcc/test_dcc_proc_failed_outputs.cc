@@ -332,8 +332,8 @@ void test_change_in_update()
     }
   });
   UT_CHECK(runs_of(w, gens) == 2 && renames == 1 && w.fails(areas.back(), bad_side(-1, "plot")));
-  /* the next update brings the others after it */
-  UT_CHECK(runs_of(w, gens) == 1);
+  /* the next update brings the others after it, from the run with the new name */
+  UT_CHECK(runs_of(w, gens) == 0);
   for (const World::Shown &area : areas) {
     UT_CHECK(w.fails(area, bad_side(-1, "plot")));
   }

@@ -119,7 +119,8 @@ std::map<std::string, Shows> shows_of(const SiteDoc &w)
   return out;
 }
 
-/* An update that runs the graph once for all six blocks, or not at all if the check before a run refuses it. */
+/* An update that runs the graph once for all six blocks. Or not at all, if the check before a run refuses it or if it
+ * failed before and nothing in it has changed. */
 Runs update_once(SiteDoc &w, dcc::Generators &gens, bool runs = true)
 {
   const int64_t before = gens.counts().runs;
@@ -199,7 +200,7 @@ void test_table()
       UT_CHECK(c.make(w));
       check_case(w, c, good, update_once(w, gens, runs));
       UT_CHECK(ok(w.lib.rename(w.shown[0].object, undo ? "ground" : c.what)));
-      UT_CHECK(update_once(w, gens, runs).size() == 0); /* known */
+      UT_CHECK(update_once(w, gens, false).size() == 0); /* known */
       UT_CHECK(undo ? w.undo() : c.repair(w));
       UT_CHECK(changed_in(update_once(w, gens)) == changed);
       check_good(w, good, changed);

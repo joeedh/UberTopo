@@ -93,6 +93,46 @@ Vector<FailedOutput, 1> failures_of(const cd::Library &lib, const ProcOps &ops, 
   return out;
 }
 
+/* The outputs of the root that are text or a number, without those that failed. */
+Vector<OutputText, 1> texts_of(const ProcGraph &graph, const proc::RunResult &results)
+{
+  Vector<OutputText, 1> out;
+  const proc::Definition &root = graph.program.defs[graph.program.root];
+  for (size_t i = 0; i < root.outs.size() && i < results.outputs.size(); i++) {
+    const proc::Value &v = results.outputs[i].value();
+    OutputText one;
+    if (v.type == proc::kString) {
+      one.text = v.s;
+    }
+    else if (v.type == proc::kInt) {
+      proc::append_int(one.text, v.i);
+    }
+    else if (v.type == proc::kFloat) {
+      proc::append_float(one.text, v.f[0]);
+    }
+    else {
+      continue;
+    }
+    one.name = root.outs[i].name;
+    out.append(std::move(one));
+  }
+  return out;
+}
+
+/* Of the names and the blocks of the definitions. An error of a run has the number of a definition, and its message can
+ * have names, so the same error in a graph with another hash is told differently. */
+Hash128 places_hash(const ProcGraph &graph)
+{
+  ident::Hasher128 h(ident::tag::ProcValue);
+  for (const proc::Definition &def : graph.program.defs) {
+    h.str(proc::view(def.label));
+  }
+  for (const cd::BlockId &id : graph.blocks) {
+    h.u64(id.client.value).u64(id.local.hi).u64(id.local.lo);
+  }
+  return h.finish();
+}
+
 /* Null if there are no copies. */
 ident::PersistentId copies_content(const GeneratedOutput *shown)
 {
@@ -112,17 +152,8 @@ shape::MeshLimits mesh_limits()
 } // namespace
 
 struct Generators::SharedRuns {
-  using Results = std::shared_ptr<const proc::RunResult>;
-  struct Failed {
-    Hash128 texts;
-    uint64_t epoch = 0;
-    Results results;
-  };
-  /** Those without an error, by the hash of both texts. */
-  litestl::util::Map<Hash128, Results> good;
-  /** Those with an error, by the id of the root graph. An error says where it is in the document, so a graph with the
-   * same texts has another one. So has the same graph after a change, which a watcher can make during an update. */
-  litestl::util::Map<cd::BlockId, Failed> failed;
+  /** Those without an error, by the hash of both texts. Those with one are in Generators::failed_. */
+  litestl::util::Map<Hash128, std::shared_ptr<const proc::RunResult>> good;
 };
 
 Generators::Generators(cd::Library &lib) : lib_(lib) {}
@@ -137,11 +168,12 @@ ProcBridge &Generators::bridge_of(const ProcOps &ops, cd::BlockId root)
   return *made;
 }
 
-/* Drops the bridges of graphs that no live block names any more, the meshes that nobody has, and the triangles of
- * bodies that no live block shows. */
+/* Drops the bridges and failed runs of graphs that no live block names any more, the meshes that nobody has, and the
+ * triangles of bodies that no live block shows. */
 void Generators::forget_unused()
 {
   litestl::util::Map<cd::BlockId, std::shared_ptr<ProcBridge>> bridges;
+  litestl::util::Map<cd::BlockId, FailedRun> failed;
   Vector<const shape::PlacedMesh *> shown;
   lib_.forEachOfType(cd::TypeId::of(kGeneratedType), [&](cd::BlockHandle h) {
     const Generated *g = generated_of(lib_, h);
@@ -151,8 +183,12 @@ void Generators::forget_unused()
     if (const std::shared_ptr<ProcBridge> *used = g ? bridges_.lookup_ptr(g->graph()) : nullptr) {
       bridges.add(g->graph(), *used);
     }
+    if (const FailedRun *run = g ? failed_.lookup_ptr(g->graph()) : nullptr) {
+      failed.add(g->graph(), *run);
+    }
   });
   bridges_ = std::move(bridges);
+  failed_ = std::move(failed);
   kept_.keep_only({shown.data(), shown.size()});
   litestl::util::Map<Hash128, std::weak_ptr<const GeneratedPicking>> meshes;
   for (const auto &m : meshes_) {
@@ -279,7 +315,8 @@ bool Generators::show(const ProcOps &ops, const ProcGraph &graph, const proc::Ru
   return true;
 }
 
-/* The results for the texts in @p next: those of another block in this update, or of a new run. */
+/* The results for the texts in @p next: those of another block in this update, of an earlier run that failed, or of a
+ * new run. */
 std::shared_ptr<const proc::RunResult> Generators::results_of(const ProcOps &ops, const ProcGraph &graph,
                                                               const GeneratedOutput &next, SharedRuns &runs,
                                                               GeneratedRun &run)
@@ -288,11 +325,13 @@ std::shared_ptr<const proc::RunResult> Generators::results_of(const ProcOps &ops
   h.h128(next.graph_text);
   h.h128(next.values_text);
   const Hash128 texts = h.finish();
-  if (const SharedRuns::Results *good = runs.good.lookup_ptr(texts)) {
+  if (const std::shared_ptr<const proc::RunResult> *good = runs.good.lookup_ptr(texts)) {
+    failed_.remove(next.graph);
     return *good;
   }
-  const SharedRuns::Failed *failed = runs.failed.lookup_ptr(next.graph);
-  if (failed && failed->texts == texts && failed->epoch == next.epoch) {
+  const Hash128 places = places_hash(graph);
+  const FailedRun *failed = failed_.lookup_ptr(next.graph);
+  if (failed && failed->texts == texts && failed->places == places) {
     return failed->results;
   }
   auto results = std::make_shared<proc::RunResult>();
@@ -307,9 +346,10 @@ std::shared_ptr<const proc::RunResult> Generators::results_of(const ProcOps &ops
   run.cache_hits = results->stats.cache_hits;
   if (ran) {
     runs.good.add_overwrite(texts, results);
+    failed_.remove(next.graph);
   }
   else {
-    runs.failed.add_overwrite(next.graph, SharedRuns::Failed{texts, next.epoch, results});
+    failed_.add_overwrite(next.graph, FailedRun{texts, places, results});
   }
   return results;
 }
@@ -341,14 +381,14 @@ void Generators::make(const ProcOps &ops, const Generated &block, SharedRuns &ru
   same = settled && old->revision == next.revision && old->graph == next.graph && old->output == next.output &&
          old->list_bodies == next.list_bodies && old->graph_text == next.graph_text &&
          old->values_text == next.values_text;
-  /* An error of the run is looked for again, because its place may be in another group now, and its message can have
-   * names of graphs. That costs little: the cache has the results up to there. */
+  /* The place of an error is worked out again, because it may be in another group now. */
   if (same && old->failures.size() == 0) {
     return;
   }
   const std::shared_ptr<const proc::RunResult> results = results_of(ops, graph, next, runs, run);
   run.run_ms = watch.lap();
   next.failures = failures_of(lib_, ops, graph, *results);
+  next.texts = texts_of(graph, *results);
   if (same) {
     return;
   }
@@ -444,6 +484,7 @@ cd::Result<Vector<GeneratedRun>> Generators::update(cd::Context &ctx)
   const ProcOpsInUse in_use(ctx.runtime()); /* so all runs of this update are of one revision */
   if (revision_ != ops->revision) {
     bridges_ = {}; /* they keep indices of ops and socket types */
+    failed_ = {};  /* an op may work now */
     revision_ = ops->revision;
   }
   Vector<cd::BlockHandle> blocks;
