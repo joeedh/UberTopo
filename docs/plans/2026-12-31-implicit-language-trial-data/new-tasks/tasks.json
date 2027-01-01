@@ -1,0 +1,452 @@
+[
+ {
+  "id": "o1",
+  "type": "new",
+  "group": "organic",
+  "level": "hard",
+  "title": "Clay jug with handle and spout",
+  "prompt": "Model a hand-made clay jug as one solid. All sizes are in centimeters, z is up, and the jug stands on z = 0. It was turned on a potter's wheel, so it is round about the z axis (± 0.35), apart from its spout on the side of +x and its handle on the side of -x. You choose the shapes; the finished jug has to do all of this:\n- It is 29 to 31 high and stands on a flat foot at least 10 wide.\n- From the foot it swells to a belly 20 wide (± 0.6) that is widest somewhere between heights 10 and 14, draws in to a neck 9 wide (± 0.6) that is narrowest somewhere between heights 20 and 25, and flares again to a mouth 12 to 14 wide at the top. These are outer widths.\n- It is hollow and open at the top: whoever looks straight down along the z axis sees the bottom, which is 1.0 to 2.2 thick there. The wall is 0.8 to 1.4 thick on the sides of +y and -y.\n- The spout is a round tube that leaves the belly and bends upward. It gets thinner on its way: measured along y, it is 4.0 to 5.5 wide where it crosses the plane x = 11.5, and 2.6 to 3.4 wide where it crosses height 22. Its outermost point is at x = 17 to 20.\n- It pours: a ball of diameter 1.2 can pass from the inside of the jug through the spout to the outside. But the jug can be filled up to a height of at least 24 before anything runs out of it.\n- The handle is one round, bent limb that runs from the neck down to the belly and gets thinner on its way: measured along y, it is 2.4 to 3.0 wide at height 21, and 1.5 to 2.0 wide at height 15. At both heights it is clear of the body.\n- A hand fits into the handle: looking along y, one sees through the opening between handle and body, and an upright rectangle 3 wide and 7 high fits into it.\n- Apart from the mouth, the spout's channel and the opening of the handle, there are no holes or hollows.\n- It consists of four parts, and all of its surface belongs to one of them: `foot` (material `dark-clay`) is the outside of the turned body up to a height of 1.5, with the underside; `jug` (material `terracotta`) is all the rest of the turned body, inside and outside; `spout` (material `blue-glaze`) is the outside of the spout; `handle` (material `blue-glaze`) is the whole handle. The inside of the spout's channel may belong to `spout` or to `jug`. Borders between parts may be up to 0.8 off.",
+  "steps": [],
+  "space": {
+   "unit": "cm",
+   "lo": [
+    -20,
+    -14,
+    -2
+   ],
+   "hi": [
+    23,
+    14,
+    33
+   ],
+   "detail": 0.6
+  },
+  "targets": [
+   {
+    "id": "one_piece",
+    "text": "The mesh is closed and one connected piece with exactly two holes through it (genus 2: the spout's channel and the opening of the handle).",
+    "class": "looks"
+   },
+   {
+    "id": "size",
+    "text": "Lowest z is 0 ± 0.1, highest z is 29 to 31 (± 0.1); at z = 0.3 the outline is at least 10 (- 0.2) wide in y.",
+    "class": "geometry"
+   },
+   {
+    "id": "profile",
+    "text": "Outer width along y at heights from 2 to the top: the largest value between heights 5 and 20 is 20 ± 0.6 and lies at 10 to 14 (± 0.5); the smallest value above the belly is 9 ± 0.6 and lies at 20 to 25 (± 0.5); 0.5 below the top it is 11.5 to 14.1. At heights 4, 12, 22 and 27 the outer radius differs from its mean by at most 0.35 in all directions within 50 degrees of +y and of -y; in the other directions, where spout and handle are, it is nowhere smaller than this mean by more than 0.35.",
+    "class": "geometry"
+   },
+   {
+    "id": "wall",
+    "text": "On the z axis, the first solid met from above is the bottom, 1.0 to 2.2 (± 0.1) thick. Thickness of the wall between heights 4 and 27, within 45 degrees of +y and of -y, straight inward to the opposite surface: 97 % of the values are 0.8 to 1.4 (± 0.1).",
+    "class": "geometry"
+   },
+   {
+    "id": "spout",
+    "text": "The section at x = 11.5 is 4.0 to 5.5 (± 0.1) wide in y; the part of the section at z = 22 with x > 9 is 2.6 to 3.4 (± 0.1) wide in y; the largest x of the solid is 17 to 20 (± 0.1).",
+    "class": "geometry"
+   },
+   {
+    "id": "pours",
+    "text": "With the mouth shut by a lid, a ball of diameter 1.2 (- 0.1) gets from (0, 0, 12) to the outside. Filled until it runs over, the water in the jug reaches a height of at least 24 (- 0.2).",
+    "class": "physics"
+   },
+   {
+    "id": "handle",
+    "text": "At z = 21 and at z = 15 the section has a separate region at x < -7, which is 2.4 to 3.0 and 1.5 to 2.0 (± 0.1) wide in y.",
+    "class": "geometry"
+   },
+   {
+    "id": "hand",
+    "text": "Projection along y: a hole at x < 0 is closed all around and holds a rectangle 3 (x) by 7 (z) (- 0.1).",
+    "class": "geometry"
+   },
+   {
+    "id": "names_body",
+    "text": "The parts are exactly foot (dark-clay), jug (terracotta), spout (blue-glaze), handle (blue-glaze). On the turned body, 95 % of the outer surface below z = 0.7 belongs to foot, and 95 % of the surface above z = 2.3 and further than 3.6 from the plane y = 0 (away from spout and handle), inside and outside, belongs to jug.",
+    "class": "names"
+   },
+   {
+    "id": "names_limbs",
+    "text": "95 % of the outer surface of the spout further than 12.5 from the z axis belongs to spout, and 95 % of the handle's surface more than 1.5 away from the body belongs to handle.",
+    "class": "names"
+   }
+  ]
+ },
+ {
+  "id": "o2",
+  "type": "new",
+  "group": "organic",
+  "level": "hard",
+  "title": "Sunflower in a stand",
+  "prompt": "Model a large sunflower for a shop window as one solid. All sizes are in centimeters, z is up, and it stands on z = 0. A round stand carries a bent stem with two leaves, and the stem carries the bloom. You choose the shapes; the finished flower has to do all of this:\n- It is 38 to 42 high. The stand is a round plate with its middle on the z axis, 15 wide (± 0.5) and 1.6 to 2.4 thick.\n- The bloom looks up at a slant. Its axis is the line through the point C = (8, 0, 32) in the direction (0.6, 0, 0.8), which is where the bloom faces. C lies inside the bloom. Below, \"in front\" means farther along this direction, and distances from the axis are measured square to this line.\n- Around the axis stand 12 equal petals, one every 30 degrees (± 2), and their tips are 11 (± 0.4) from the axis. At a distance of 8.5 from the axis, each petal is 2.6 to 3.6 wide and 0.9 to 1.6 thick, and there is at least 0.7 of air between neighbors.\n- The petals bend forward, like a shallow bowl: at a distance of 10 from the axis, their middle is 1.5 to 3 further in front than at a distance of 6.\n- The middle of the bloom is domed: on the axis, its front is 1.0 to 2.5 further in front than at a distance of 3.5 from the axis.\n- The stem is one round limb that bends without a kink: its direction never changes by more than 15 degrees within 2 of height. It leaves the stand upright on the z axis: at height 5, its middle is at most 0.7 from the z axis. It reaches the bloom from behind, along the bloom's axis: 4 behind C, its middle is at most 0.7 from that axis.\n- The stem gets steadily thinner upward: 2.7 thick (± 0.3) at height 4, and 1.6 thick (± 0.2) at height 24.\n- Two leaves grow from the stem, one to the side of +y and one to the side of -y. One of them leaves the stem below height 14, the other above height 15. Each is 3.5 to 5.5 wide and 0.9 to 1.6 thick at 5 from the plane y = 0, and its tip is 9 to 12 from that plane. Its tip hangs at least 1.5 lower than its highest place. Both leaves stay below height 23.\n- It doesn't tip over: its center of mass is at least 2.5 inside the edge of the stand.\n- It consists of five parts, and all of its surface belongs to one of them: `petal` (material `yellow`) is every petal, all twelve with this same name; `disc` (material `brown`) is the middle of the bloom; `stem` (material `green`) is the stem; `leaf` (material `green`) is both leaves; `stand` (material `oak`) is the plate. The front of the bloom belongs to `disc` up to 4 from the axis, and to `petal` from 6 outward; the border lies somewhere between. Other borders lie where the parts meet and may be up to 1 off.",
+  "steps": [],
+  "space": {
+   "unit": "cm",
+   "lo": [
+    -10,
+    -14,
+    -2
+   ],
+   "hi": [
+    21,
+    14,
+    44
+   ],
+   "detail": 0.7
+  },
+  "targets": [
+   {
+    "id": "one_piece",
+    "text": "The mesh is closed and one connected piece; lowest z is 0 ± 0.1, highest z is 38 to 42 (± 0.1).",
+    "class": "looks"
+   },
+   {
+    "id": "stand",
+    "text": "At z = 0.8 the outline is round, 15 ± 0.5 wide, with its middle within 0.3 of the z axis; 5 from the z axis, in directions away from the stem, the plate is 1.6 to 2.4 (± 0.1) thick. The center of mass (uniform density) is at least 2.5 (- 0.05) inside its edge.",
+    "class": "physics"
+   },
+   {
+    "id": "ring",
+    "text": "The cylinder of radius 8.5 around the bloom's axis cuts exactly 12 petals, 30 ± 2 degrees apart, with at least 0.7 (- 0.1) between neighbors. The tips, as largest distance from the axis in each sector of 30 degrees, are at 11 ± 0.4. Turned by 30 degrees about the axis, the petals fall onto each other within 0.3.",
+    "class": "geometry"
+   },
+   {
+    "id": "petals",
+    "text": "On that cylinder each petal is 2.6 to 3.6 (± 0.1) wide and, at its thickest, 0.9 to 1.6 (± 0.1) thick, measured square to its surface. The middle of the petals at a distance of 10 is 1.5 to 3 (± 0.1) further in front than at a distance of 6.",
+    "class": "geometry"
+   },
+   {
+    "id": "dome",
+    "text": "Seen from the front, the first surface on the axis is 1.0 to 2.5 (± 0.1) further in front than at a distance of 3.5 (mean of 12 directions). C is inside the solid.",
+    "class": "geometry"
+   },
+   {
+    "id": "stem_path",
+    "text": "The middle of the stem (of the largest circle in its section) is at most 0.7 (+ 0.05) from the z axis at z = 5 and at most 0.7 (+ 0.05) from the bloom's axis in the plane 4 behind C. Between z = 4 and z = 26 the line through the middles never turns by more than 15 degrees from one step of 2 to the next.",
+    "class": "geometry"
+   },
+   {
+    "id": "stem_thickness",
+    "text": "Diameter of the largest circle in the stem's section: 2.7 ± 0.3 at z = 4, 1.6 ± 0.2 at z = 24, and from z = 4 to z = 24 it never grows by more than 0.1 (places where a leaf joins left out).",
+    "class": "geometry"
+   },
+   {
+    "id": "leaves",
+    "text": "Below z = 23, on each side: the section at 5 from y = 0 is one region, 3.5 to 5.5 (± 0.1) wide and 0.9 to 1.6 (± 0.1) thick; the largest distance from y = 0 is 9 to 12 (± 0.1); the tip is at least 1.5 (- 0.1) lower than the leaf's highest place. At 2.5 from y = 0, or nearer to the stem, one leaf is below height 15.5 and the other above 14.",
+    "class": "geometry"
+   },
+   {
+    "id": "names_bloom",
+    "text": "The parts are exactly petal (yellow), disc (brown), stem (green), leaf (green), stand (oak). 95 % of the bloom's surface further than 6.5 from the axis belongs to petal, and 95 % of its front nearer than 3.5 belongs to disc.",
+    "class": "names"
+   },
+   {
+    "id": "names_green",
+    "text": "95 % of the surface of the stand further than 2.5 from the stem's middle belongs to stand, 95 % of the stem's surface away from leaves, stand and bloom to stem, and 95 % of the leaves' surface further than 3 from y = 0 to leaf.",
+    "class": "names"
+   }
+  ]
+ },
+ {
+  "id": "o3",
+  "type": "new",
+  "group": "organic",
+  "level": "hard",
+  "title": "Ram's head on a board",
+  "prompt": "Model a carved ram's head on a board as one solid. All sizes are in centimeters. The wall is the plane x = 0; the board lies against it, and the head looks out from it in the direction +x. z is up, and the plane y = 0 is the middle: the left and the right half mirror each other. You choose the shapes; the finished carving has to do all of this:\n- The board is an upright plate with a flat back at x = 0. It is 2 to 3 thick, 22 to 26 wide and 32 to 36 high, with its lower end at z = 0.\n- A neck carries the head in front of the board, and the head slopes down to a narrow muzzle. The muzzle's foremost point is at x = 28 to 32 and at a height of 10 to 15. At x = 20 the head is 9 to 13 wide, with the eyes; at x = 26 it is 5 to 8 wide.\n- On each side, a horn grows from the top of the head and winds once around the line L, which runs level along y through x = 14.5, z = 22. Seen from the side, the middle of the horn starts above L, goes back towards the wall, then down, then forward and up again. Angles around L are counted in this sense: 0 is straight above L, 90 is towards the wall, 180 is straight below, 270 is in front. From 30 to 270 degrees, the middle of the horn is 7 to 9 away from L. The horn ends between 280 and 330 degrees.\n- On the way the horn moves steadily outward: its middle is 4 to 7 from the plane y = 0 at 60 degrees, and 11 to 14 at 270 degrees.\n- The horn is round and gets steadily thinner: 4.0 thick (± 0.4) at 60 degrees, and 1.7 thick (± 0.3) at 270 degrees.\n- From 60 degrees on, the horn is free: there is at least 0.8 of air between it and the head, the ear and the board.\n- On each side, an ear sticks out through the middle of the horn's curl: where it crosses the plane at 10 from y = 0, its middle is at most 2 from L, and it is 2 to 4.5 wide and at least 1.2 thick. The ears' tips are 14 to 17 from y = 0.\n- On each side an eye bulges out of the head: a ball of diameter 3.0 (± 0.3) with its middle at x = 18 to 23 and z = 17 to 24. At least a third of the ball's surface is visible.\n- It consists of five parts, and all of its surface belongs to one of them: `head` (material `wool`) is the head with neck and muzzle; `horn` (material `bone`) is both horns; `ear` (material `skin`) is both ears; `eye` (material `amber`) is both eyes; `board` (material `walnut`) is the plate. Borders lie where the parts meet and may be up to 1 off, at the eyes up to 0.5.",
+  "steps": [],
+  "space": {
+   "unit": "cm",
+   "lo": [
+    -3,
+    -20,
+    -4
+   ],
+   "hi": [
+    36,
+    20,
+    39
+   ],
+   "detail": 0.6
+  },
+  "targets": [
+   {
+    "id": "one_piece",
+    "text": "The mesh is closed and one connected piece. Mirrored at y = 0 it agrees with itself, apart from points nearer than 0.4 to the surface.",
+    "class": "looks"
+   },
+   {
+    "id": "board",
+    "text": "Lowest x is 0 ± 0.1. The section at x = 1 is 22 to 26 wide and 32 to 36 high (± 0.1), starts at z = 0 ± 0.1, and lies flat against the wall: the section at x = 0.2 has at least 85 % of its area. Further than 1.25 from its outline and than 8.5 from y = 0, z = 19, at least 90 % of it is 2 to 3 (± 0.1) thick.",
+    "class": "geometry"
+   },
+   {
+    "id": "head",
+    "text": "The largest x of the solid is 28 to 32 (± 0.1), at a height of 10 to 15 (± 0.2). The region of the section around y = 0 is 9 to 13 (± 0.1) wide at x = 20, and 5 to 8 (± 0.1) wide at x = 26.",
+    "class": "geometry"
+   },
+   {
+    "id": "horn_path",
+    "text": "Half planes that end at L cut each horn. At 30 (if it is separate there), 60, 90, ... 270 degrees its middle is 7 to 9 (± 0.1) from L. Its distance from y = 0 is 4 to 7 (± 0.1) at 60 degrees, 11 to 14 (± 0.1) at 270 degrees, and grows from each angle to the next. At 275 degrees there is still horn, at 335 degrees none.",
+    "class": "geometry"
+   },
+   {
+    "id": "horn_thickness",
+    "text": "Diameter of the largest circle in the horn's section: 4.0 ± 0.4 at 60 degrees, 1.7 ± 0.3 at 270 degrees, and smaller at each angle (steps of 30) than at the one before.",
+    "class": "geometry"
+   },
+   {
+    "id": "horn_free",
+    "text": "At 60, 75, 90, ... 270 degrees the horn's section is a region of its own, at least 0.8 (- 0.1) from every other region in that half plane.",
+    "class": "geometry"
+   },
+   {
+    "id": "ears",
+    "text": "In the planes 10 from y = 0: the region nearest to L has its middle at most 2 (+ 0.1) from L, is 2 to 4.5 (± 0.1) wide at its widest and at least 1.2 (- 0.1) thick. Within 3.5 of L, the largest distance from y = 0 is 14 to 17 (± 0.1).",
+    "class": "geometry"
+   },
+   {
+    "id": "eyes",
+    "text": "The surface that belongs to eye lies on two balls, one on each side: diameter 3.0 ± 0.3, middle at x = 18 to 23 and z = 17 to 24 (± 0.1); the visible surface on each side is at least 33 % (- 3) of the whole ball's.",
+    "class": "geometry"
+   },
+   {
+    "id": "names_head",
+    "text": "The parts are exactly head (wool), horn (bone), ear (skin), eye (amber), board (walnut). 95 % of the surface with x < 1.5 belongs to board, and 95 % of the surface with x > 24 within 5 of y = 0 to head.",
+    "class": "names"
+   },
+   {
+    "id": "names_horn",
+    "text": "Of the horns' outline in the half planes at 60 to 270 degrees, 95 % belongs to horn; of the ears' outline in the planes at 10 and 12 from y = 0, 95 % belongs to ear.",
+    "class": "names"
+   }
+  ]
+ },
+ {
+  "id": "h1",
+  "type": "new",
+  "group": "hard",
+  "level": "hard",
+  "title": "Ship propeller with shaft",
+  "prompt": "Model a ship's propeller with its shaft as one solid. All sizes are in millimeters. Everything is arranged around the x axis, and the nose points to +x. The edges of hub, cap and shaft are sharp. You choose what isn't given; the finished propeller has to do all of this:\n- The hub is a cylinder of diameter 56 (± 1) from x = -30 to x = 30 (± 1).\n- In front of it follows a ring groove from x = 30 to x = 36 (± 1), with a diameter of 42 to 47 at its bottom.\n- In front of the groove follows the cap. It starts at x = 36 with a diameter of 56 (± 1), gets steadily thinner, and ends at x = 80 (± 1) in a flat, round face 12 to 20 wide. Its side is curved outward: at x = 58, the cap is still 44 to 52 wide.\n- Behind the hub, a shaft of diameter 30 (± 0.8) runs back to x = -110 (± 1).\n- On the side of +z, the shaft has a slot for a key: straight along x, 8 wide (± 0.6), with a level floor 10 (± 0.6) above the x axis. It is open at the shaft's end and is 40 to 50 long.\n- Around the hub stand five equal blades, one every 72 degrees (± 1). Their tips are 120 (± 1.5) from the x axis, and they stay between x = -30 and x = 30.\n- All blades are set at the same slant: at 60 and at 95 from the x axis, the long direction of a blade's section makes an angle of 35 degrees (± 5) with a plane square to the x axis, and all five lean in the same sense.\n- The blades are broad in the middle and rounded at the end: 30 to 42 wide at 38 from the axis, 55 to 70 wide at 80 from the axis, and at most 45 wide at 116 from the axis. At 80 from the axis, they are 6 to 9 thick.\n- There are no holes through it and no hollows inside. Water gets through between the blades: between neighboring blades there is at least 8 of free space at 38 from the axis, and at least 30 at 80 from the axis.\n- It consists of four parts, and all of its surface belongs to one of them: `blade` (material `bronze`) is every blade, all five with this same name; `hub` (material `brass`) is the hub; `cap` (material `steel`) is the cap; `shaft` (material `steel`) is the shaft with its slot. The bottom of the groove may belong to `hub` or to `cap`. Borders lie where the parts meet and may be up to 4 off.",
+  "steps": [],
+  "space": {
+   "unit": "mm",
+   "lo": [
+    -122,
+    -132,
+    -132
+   ],
+   "hi": [
+    92,
+    132,
+    132
+   ],
+   "detail": 4.4
+  },
+  "targets": [
+   {
+    "id": "one_piece",
+    "text": "The mesh is closed and one connected piece without holes (genus 0); it reaches from x = -110 ± 1 to x = 80 ± 1.",
+    "class": "looks"
+   },
+   {
+    "id": "hub",
+    "text": "Distance of the surface from the x axis in 24 directions: 28 ± 0.5 at x = -28 and x = 28, with the blades left out; 21 to 23.5 (± 0.3) at x = 33. Along lines parallel to the x axis, 25.5 from it, the hub's ends are at x = -30 ± 1 and 30 ± 1, and the cap begins at x = 36 ± 1.",
+    "class": "geometry"
+   },
+   {
+    "id": "cap",
+    "text": "The cap's diameter is 56 ± 1 at x = 37.5, 44 to 52 (± 0.3) at x = 58, never grows towards the front, and is the same in 24 directions within 0.8. The front face is flat (± 0.4) out to 5 from the axis; the part of it that lies within 0.4 of its middle is 12 to 20 wide (- 0.5, + 1).",
+    "class": "geometry"
+   },
+   {
+    "id": "shaft",
+    "text": "In 13 directions from -y over -z to +y, the shaft's surface is 15 ± 0.4 from the axis at x = -105, -85, -65 and -40. At x = -40 and x = -50 this holds in all 24 directions.",
+    "class": "geometry"
+   },
+   {
+    "id": "slot",
+    "text": "At x = -106, -90 and -73: at z = 12.5, the free space around y = 0 is 8 ± 0.6 wide, evenly to both sides (± 0.4); the floor is at z = 10 ± 0.6 for y = -3, 0 and 3. Along the line y = 0, z = 12.5, the slot ends 40 to 50 (± 0.5) from the shaft's end.",
+    "class": "geometry"
+   },
+   {
+    "id": "ring",
+    "text": "Cylinders around the x axis with radius 60 and 80 each cut exactly five blades, 72 ± 1 degrees apart; in each sector of 72 degrees the largest distance from the axis is 120 ± 1.5; further than 32 from the axis nothing reaches beyond x = -30 or x = 30 (± 0.5).",
+    "class": "geometry"
+   },
+   {
+    "id": "slant",
+    "text": "On the cylinders of radius 60 and 95, unrolled: the long axis of each blade's section makes an angle of 35 ± 5 degrees with the direction around the axis, with the same sign for all five.",
+    "class": "geometry"
+   },
+   {
+    "id": "blade_shape",
+    "text": "On the unrolled cylinders, length of each blade's section along its long axis: 30 to 42 (± 0.5) at radius 38, 55 to 70 (± 0.5) at 80, at most 45 (+ 0.5) at 116 (and there is a blade). Largest circle in the section at radius 80: 6 to 9 (± 0.3) in diameter. Shortest distance between two sections: at least 8 (- 0.4) at 38, at least 30 (- 0.4) at 80.",
+    "class": "geometry"
+   },
+   {
+    "id": "names_blades",
+    "text": "The parts are exactly blade (bronze), hub (brass), cap (steel), shaft (steel). 95 % of the surface further than 34 from the axis belongs to blade; 95 % of the surface within x = -25 to 25 and nearer than 28.6 to the axis, more than 5 away from a blade, belongs to hub.",
+    "class": "names"
+   },
+   {
+    "id": "names_axis",
+    "text": "95 % of the surface with x > 41 belongs to cap, and 95 % of the surface with x < -35, with the slot, belongs to shaft.",
+    "class": "names"
+   }
+  ]
+ },
+ {
+  "id": "h2",
+  "type": "new",
+  "group": "hard",
+  "level": "hard",
+  "title": "Candlestick with five arms",
+  "prompt": "Model a candlestick for six candles as one solid. All sizes are in centimeters, z is up, and it stands on z = 0. In the middle, on the z axis, is a stand turned on a lathe, with sharp-edged ridges. Five equal arms carry a cup each, and the stand's top carries a sixth cup of the same kind. The candles aren't modeled. You choose the shapes; the finished candlestick has to do all of this:\n- The foot is round and 15 wide (± 0.5) from the ground up to a height of at least 1.6. Its lowest layer, from z = 0 to z = 1.0, is a soft pad.\n- Between heights 3 and 30, the turned stand has at least four separate ridges around it. Each of them is at least 1.2 wider than the narrowest places next to it, above and below. There the stand is never thinner than 1.6 and never wider than 6.0.\n- The five arms stand around the z axis, one every 72 degrees (± 1), one of them in the direction of +x.\n- The axis of each outer cup is upright and 13 (± 0.3) from the z axis, and its rim is at a height of 28 (± 0.3). The middle cup stands on the z axis, with its rim at a height of 34 (± 0.3).\n- Each cup has a round hole for a candle, open at the top, 2.2 (± 0.15) in diameter and 2.5 to 3.5 deep, with a flat floor. At the rim, the cup is 3.8 to 5.0 wide outside.\n- Each arm is one round, bent limb that first dips and then rises to its cup. At a distance of 3.5 from the z axis, its middle is at a height of 18 (± 1). Its lowest place is between 6 and 10 from the z axis, where its middle is at a height of 14.5 (± 1).\n- The arms get steadily thinner outward: 1.9 thick (± 0.2) at 3.5 from the z axis, and 1.2 thick (± 0.15) where they rise through a height of 22.\n- The arms join only the stand and their own cup. There are no closed loops and no hollows inside.\n- It consists of four parts, and all of its surface belongs to one of them: `pad` (material `green-felt`) is the lowest layer with its underside; `stand` (material `brass`) is the turned stand above it; `arm` (material `brass`) is every arm, all five with this same name; `cup` (material `silver`) is every cup with its hole, all six with this same name. Borders lie where the parts meet and may be up to 0.8 off; the cups take up at least the top 3.5 below their rims.",
+  "steps": [],
+  "space": {
+   "unit": "cm",
+   "lo": [
+    -19,
+    -19,
+    -2
+   ],
+   "hi": [
+    19,
+    19,
+    37
+   ],
+   "detail": 0.57
+  },
+  "targets": [
+   {
+    "id": "one_piece",
+    "text": "The mesh is closed and one connected piece without holes through it (genus 0); lowest z is 0 ± 0.1, highest z is 34 ± 0.3.",
+    "class": "looks"
+   },
+   {
+    "id": "foot",
+    "text": "At z = 0.4 and z = 1.4 the outline is round: 7.5 ± 0.25 from the z axis in 24 directions.",
+    "class": "geometry"
+   },
+   {
+    "id": "ridges",
+    "text": "Radius of the stand from z = 3 to z = 30, in the five directions halfway between the arms: always the same within 0.2; at least 0.8 (- 0.05) and at most 3.0 (+ 0.05); it has at least four separate peaks that are at least 0.6 (- 0.05) higher than the lowest places next to them on both sides.",
+    "class": "geometry"
+   },
+   {
+    "id": "cups",
+    "text": "The axis of each hole is 13 ± 0.3 from the z axis, 72 ± 1 degrees apart, the first at 0 ± 1 degrees, and the sixth is at most 0.2 from the z axis. Highest place within 2.5 of the axis: 28 ± 0.3, and 34 ± 0.3 for the middle cup. Outer width 0.4 below the rim: 3.8 to 5.0 (± 0.1).",
+    "class": "geometry"
+   },
+   {
+    "id": "candle_holes",
+    "text": "In each cup, at 0.6 and 2.0 below the rim: 12 rays from the axis meet the wall at 1.1 ± 0.1. The floor is 2.5 to 3.5 (± 0.1) below the rim, and level within 0.2 out to 0.7 from the axis. The space above, up to 20 above the rim, is free.",
+    "class": "geometry"
+   },
+   {
+    "id": "arms_bend",
+    "text": "Cylinders around the z axis cut each arm. Its middle is at a height of 18 ± 1 at distance 3.5; over the distances 3.5 to 11 its lowest height is 14.5 ± 1 and lies at a distance of 6 to 10 (± 0.25).",
+    "class": "geometry"
+   },
+   {
+    "id": "arms_thickness",
+    "text": "Diameter of the largest circle in the arm's section: 1.9 ± 0.2 on the cylinder at distance 3.5, 1.2 ± 0.15 in the plane z = 22, and on the cylinders from 3.5 to 10 it never grows by more than 0.08.",
+    "class": "geometry"
+   },
+   {
+    "id": "equal_arms",
+    "text": "Turned by 72 degrees about the z axis, the candlestick falls onto itself, apart from points nearer than 0.3 to the surface. At z = 22, there are exactly six regions: the stand and five arms.",
+    "class": "looks"
+   },
+   {
+    "id": "names_stand",
+    "text": "The parts are exactly pad (green-felt), stand (brass), arm (brass), cup (silver). 95 % of the surface below z = 0.5 belongs to pad, and 95 % of the surface with z from 1.8 to 29 and nearer than 2.5 to the z axis, more than 1 away from the arms, to stand.",
+    "class": "names"
+   },
+   {
+    "id": "names_arms",
+    "text": "95 % of the surface between 4.5 from the z axis and z = 23 (with z > 10) belongs to arm; 95 % of the surface less than 3 below each rim, with the hole, belongs to cup.",
+    "class": "names"
+   }
+  ]
+ },
+ {
+  "id": "h3",
+  "type": "new",
+  "group": "hard",
+  "level": "hard",
+  "title": "Claw hammer",
+  "prompt": "Model a claw hammer as one solid. All sizes are in millimeters. The handle runs along the z axis and ends at z = 0 below. The head sits on top; it points to +x with its striking face and to -x with its two claws. The plane y = 0 is the middle: the left and the right half mirror each other. You choose the shapes; the finished hammer has to do all of this:\n- It is 305 to 315 high. The head's center line is at a height of 290.\n- The striking face is a flat, round face 30 wide (± 1), square to the x axis, at x = 62 (± 1). Its middle is at y = 0, z = 290.\n- Behind the face the head draws in to a round neck: 20 to 24 thick at x = 36.\n- On the other side, the head runs out into two equal claws, one on each side of y = 0. Their tips are at x = -70 (± 3). They bend downward in one bow that gets steeper and steeper: their middle is at a height of 284 to 294 at x = -30, and at most 270 at x = -64.\n- The claws get steadily thinner from above to below: 16 to 22 thick at x = -30, and 6 to 8 thick at x = -62, both measured square to the bow.\n- Between the claws is a slot for nails, open at the tips and through from top to bottom. It is 11 to 14 wide at x = -62 and gets steadily narrower to 5.5 to 7.5 at x = -35. It ends between x = -30 and x = -20. At x = -62 the two claws together are 28 to 34 wide, outer side to outer side.\n- The handle is elliptical in cross-section, longer along x than along y: 34 by 25 at height 60, and a slimmer 27 by 19 at height 180 (each ± 1.5).\n- So that the hand can't slip off, the handle has a knob at its lower end: somewhere in its lowest 25 it is at least 42 wide along x.\n- There are no holes and no hollows in the hammer; the handle fills the head's eye. Its upper end sticks out 5 to 8 above the head's top, and is 20 to 26 wide there along x and 12 to 18 along y.\n- It consists of four parts, and all of its surface belongs to one of them: `head` (material `steel`) is the head from the striking face back to x = -25; `claw` (material `blue-steel`) is both claws, from x = -25 on; `handle` (material `ash`) is the handle from height 115 upward, with the end that sticks out of the head; `grip` (material `rubber`) is the handle below height 115, with the knob. Borders may be up to 5 off.",
+  "steps": [],
+  "space": {
+   "unit": "mm",
+   "lo": [
+    -90,
+    -53,
+    -15
+   ],
+   "hi": [
+    85,
+    53,
+    325
+   ],
+   "detail": 5.3
+  },
+  "targets": [
+   {
+    "id": "one_piece",
+    "text": "The mesh is closed and one connected piece without holes (genus 0); lowest z is 0 ± 0.5, highest z is 305 to 315 (± 0.5). Mirrored at y = 0 it agrees with itself, apart from points nearer than 2 to the surface.",
+    "class": "looks"
+   },
+   {
+    "id": "face",
+    "text": "Rays along -x from x = 84, at 0, 6 and 12 from the line y = 0, z = 290 in 12 directions, all meet the face at x = 62 ± 1, and within 0.5 of each other. The largest distance of the surface with x > 50 from that line is 15 ± 0.5, the same in 12 directions within 0.6.",
+    "class": "geometry"
+   },
+   {
+    "id": "neck",
+    "text": "At x = 36, the surface is 10 to 12 (± 0.2) from the line y = 0, z = 290 in 24 directions.",
+    "class": "geometry"
+   },
+   {
+    "id": "claw_bow",
+    "text": "In the plane through the middle of each claw's width at x = -62: the middle between top and bottom is at a height of 284 to 294 (± 0.3) at x = -30 and at most 270 (+ 0.3) at x = -64, and falls more steeply with each step of 8 from x = -30 to x = -62 (- 0.01); the fall in the last step is at least 0.1 per millimeter steeper than in the first. The smallest x of the solid is -70 ± 3.",
+    "class": "geometry"
+   },
+   {
+    "id": "claw_thickness",
+    "text": "In the same planes, height of the section times the cosine of the bow's slope: 16 to 22 (± 0.4) at x = -30, 6 to 8 (± 0.4) at x = -62, and less at each step of 4 than at the one before.",
+    "class": "geometry"
+   },
+   {
+    "id": "slot",
+    "text": "Along y, at the height of the claws' middle: free space around y = 0 is 11 to 14 (± 0.3) wide at x = -62, 5.5 to 7.5 (± 0.3) at x = -35, and never grows from x = -62 towards the head. Along the x axis' direction at y = 0, the first solid is met between x = -30 and x = -20 (± 0.5) at the height of the claws' middle. At x = -62 the claws reach over 28 to 34 (± 0.3) in y.",
+    "class": "geometry"
+   },
+   {
+    "id": "handle",
+    "text": "Section at z = 60: 34 ± 1.5 by 25 ± 1.5; at z = 180: 27 ± 1.5 by 19 ± 1.5 (x by y). Each has 0.75 to 0.82 of the area of the rectangle around it, as an ellipse has (0.785).",
+    "class": "geometry"
+   },
+   {
+    "id": "ends",
+    "text": "For z from 2 to 25, the largest width along x is at least 42 (- 0.4). The head's top beside the handle is 5 to 8 (± 0.4) below the highest z; 2.5 below the highest z, the section is 20 to 26 by 12 to 18 (± 0.4) wide (x by y).",
+    "class": "geometry"
+   },
+   {
+    "id": "names_steel",
+    "text": "The parts are exactly head (steel), claw (blue-steel), handle (ash), grip (rubber). 95 % of the surface with x > 20 and z > 260 belongs to head, and 95 % of the surface with x < -35 to claw.",
+    "class": "names"
+   },
+   {
+    "id": "names_handle",
+    "text": "95 % of the surface with z from 125 to 260 and |x| < 20, and of the end above the head's top, belongs to handle; 95 % of the surface with z < 105 to grip.",
+    "class": "names"
+   }
+  ]
+ }
+]

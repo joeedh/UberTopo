@@ -107,7 +107,7 @@ def main():
     print('programs: largest difference', worst, 'of the size of the box')
     size = sum(os.path.getsize(p) for p in glob.glob(os.path.join(OUT, '**'), recursive=True) if os.path.isfile(p))
     print(size, 'bytes in all')
-    assert size < 900_000
+    assert size < 950_000
 
 
 if __name__ == '__main__':

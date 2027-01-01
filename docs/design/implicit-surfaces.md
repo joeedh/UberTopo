@@ -89,6 +89,8 @@ The 12 programs of the second pilot are saved in
 | `revolve(p, outline)` | Turns an outline around the z axis | Both fountains, by bending the space of `extrude` |
 | `around(p, count)` | Repeats a shape around the z axis | Both fountains, with `np.mod` of the angle |
 
+The [trial of the finished language](../plans/2026-12-31-implicit-language-trial.md) added two more: `smooth_intersect(a, b, k)`, and `np.interp`.
+
 - **`around` needs care:** the distance is wrong where a copy reaches into its neighbor's sector. The evaluator can't see that, so the manual must say it.
 
 ### Names and materials

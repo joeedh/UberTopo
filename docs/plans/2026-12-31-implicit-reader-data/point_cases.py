@@ -108,6 +108,12 @@ np.clip(x, -1, y*y)
 np.clip(x, y, y + 1)
 np.clip(x, 1, -1) + y
 np.clip(0.5, x, y + 4) + z
+np.interp(x, [-1, 1], [0, 3])
+np.interp(x, [-2, -0.5, 0.1, 1.5], [1, -2, 0.5, 0.25])
+np.interp(y*z, [-3, -2, -1, 0, 1, 2, 3], [0, 1, 0, 2, 0, 3, 0]) + x
+np.interp(x, [-1, 0, 1], [2, 2, 2]) + y
+np.sum(np.interp(p, [-1, 0.5, 2], [1, 0, 4]), axis=1)
+np.hypot(x, y) - np.interp(z, [i/4 for i in range(-8, 9)], [1 + 0.1*i*i for i in range(-8, 9)])
 np.radians(x)
 np.degrees(x)
 np.radians(90*x + 10) - 1
@@ -487,6 +493,11 @@ PROGRAMS = [
 ]
 
 BEYOND = [
+    ('smooth_intersect', HEAD + '    return smooth_intersect(x, y, 0.5)\n',
+     HEAD + '    return np.maximum(x, y) + np.maximum(0.5 - np.abs(x - y), 0)**2/(4*0.5)\n'),
+    ('smooth_intersect_of_shapes', HEAD + '    return smooth_intersect(sphere(p, 1.5), box(p, 2, 2, 4), 0.3*abs(z))\n',
+     HEAD + '    a, b, k = sphere(p, 1.5), box(p, 2, 2, 4), 0.3*abs(z)\n'
+     '    return np.maximum(a, b) + np.maximum(k - np.abs(a - b), 0)**2/(4*k + 1e-300)\n'),
     ('minus_of_a_condition', HEAD + '    return -(x > 0) + z\n', HEAD + '    return -1.0*(x > 0) + z\n'),
     ('plus_of_a_condition', HEAD + '    return +(x > 0) + z\n', HEAD + '    return 1.0*(x > 0) + z\n'),
     ('difference_of_conditions', HEAD + '    return (x > 0) - (y > 0) + z\n', HEAD + '    return 1.0*(x > 0) - 1.0*(y > 0) + z\n'),

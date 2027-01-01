@@ -1360,6 +1360,36 @@ case np_one_43
 value array 1 2 decimal 0x1.787b22ce3f59p+0 0x1.c5abe698d896p+0
 end
 
+case np_one_44
+|result = (np.interp(-5, [0, 2, 3], [1, 5, 4]), np.interp(0, [0, 2, 3], [1, 5, 4]), np.interp(0.5, [0, 2, 3], [1, 5, 4]))
+value tuple 3 decimal 0x1p+0 decimal 0x1p+0 decimal 0x1p+1
+end
+
+case np_one_45
+|result = (np.interp(2, [0, 2, 3], [1, 5, 4]), np.interp(2.9, [0, 2, 3], [1, 5, 4]), np.interp(3, [0, 2, 3], [1, 5, 4]), np.interp(9, [0, 2, 3], [1, 5, 4]))
+value tuple 4 decimal 0x1.4p+2 decimal 0x1.0666666666666p+2 decimal 0x1p+2 decimal 0x1p+2
+end
+
+case np_one_46
+|result = np.interp([-1, 0.25, 0.7, 1.9, 4], [0, 0.5, 2], [3, -1, 7])
+value array 1 5 decimal 0x1.8p+1 0x1p+0 0x1.11111111111p-4 0x1.9ddddddddddddp+2 0x1.cp+2
+end
+
+case np_one_47
+|result = np.interp([[0.1, 0.2], [0.3, 1.4]], np.array([0, 1]), (10, 20))
+value array 2 2 2 decimal 0x1.6p+3 0x1.8p+3 0x1.ap+3 0x1.4p+4
+end
+
+case np_one_48
+|result = np.interp(1, range(4), [i*i for i in range(4)])
+value decimal 0x1p+0
+end
+
+case np_one_49
+|result = np.interp(x=0.3, xp=[0, 1], fp=[2, 3])
+value decimal 0x1.2666666666666p+1
+end
+
 case np_array_1
 |result = np.array([1, 2.5, 3])
 value array 1 3 decimal 0x1p+0 0x1.4p+1 0x1.8p+1

@@ -5941,6 +5941,366 @@ end
 
 case function_38
 overlap 0x0p+0
+from numpy
+|def sdf(p):
+|    x, y, z = p[:,0], p[:,1], p[:,2]
+|    return np.interp(x, [-1, 1], [0, 3])
+at 0 18 42 32
+values 50
+0x1.8p+0
+0x1.40be354p+0
+0x0p+0
+0x1.8p+0
+0x1.8p+0
+0x0p+0
+0x1.8p+0
+0x1.a88e0bbp+0
+0x1.79b572p+1
+0x1.8p+0
+0x1.8p+0
+0x0p+0
+0x1.8p+0
+0x1.389d89cp+1
+0x1.84e888p-1
+0x1.8p+0
+0x1.8p+0
+0x1.4902b24p+1
+0x1.4c800ep+1
+0x1.8p+1
+0x1.8p+1
+0x1.8p+1
+0x1.edda9p-4
+0x1.8p+1
+0x1.8p+1
+0x0p+0
+0x1.cee238p-2
+0x1.db0e37ep+0
+0x1.14f47ap-1
+0x1.666cb3p-1
+0x1.5c5307p-1
+0x1.8p+1
+0x1.1f17fep-1
+0x1.8p+1
+0x0p+0
+0x1.35ecfc4p+0
+0x1.8p+1
+0x0p+0
+0x1.8p+1
+0x1.489cbfcp+1
+0x1.8p+1
+0x1.8p+1
+0x0p+0
+0x1.8p+1
+0x1.8p+1
+0x1.8p+1
+0x0p+0
+0x1.8p+1
+0x1.35ca62p+1
+0x0p+0
+end
+
+case function_39
+overlap 0x0p+0
+from numpy
+|def sdf(p):
+|    x, y, z = p[:,0], p[:,1], p[:,2]
+|    return np.interp(x, [-2, -0.5, 0.1, 1.5], [1, -2, 0.5, 0.25])
+at 0 18 42 32
+values 50
+0x1.555555555556p-4
+-0x1.34c2d82aaaaaap-1
+0x1p+0
+0x1.555555555556p-4
+0x1.555555555556p-4
+0x1p+0
+0x1.555555555556p-4
+0x1.fef94fc492492p-2
+0x1.616b936db6db6p-2
+0x1.555555555556p-4
+0x1.555555555556p-4
+0x1p+0
+0x1.555555555556p-4
+0x1.9f69f6b6db6dbp-2
+-0x1.f92ed15555555p+0
+0x1.555555555556p-4
+0x1.555555555556p-4
+0x1.8fccab9249249p-2
+0x1.8c79da4924924p-2
+0x1p-2
+0x1p-2
+0x1p-2
+-0x1.29278cp+0
+0x1p-2
+0x1p-2
+0x1p+0
+-0x1.9a4b68p+0
+0x1.e6ed09f6db6dbp-2
+-0x1.b8a2fcp+0
+-0x1.eef322p+0
+-0x1.e8375ap+0
+0x1p-2
+-0x1.bf6554p+0
+0x1p-2
+0x1p+0
+-0x1.70db6a2aaaaaap-1
+0x1p-2
+0x1p+0
+0x1.58b3b09249249p-2
+0x1.902dc34924924p-2
+0x1.4f28e09249249p-2
+0x1p-2
+0x1p+0
+0x1p-2
+0x1p-2
+0x1p-2
+0x1p+0
+0x1p-2
+0x1.a21aaedb6db6ep-2
+-0x1.f151p-6
+end
+
+case function_40
+overlap 0x0p+0
+from numpy
+|def sdf(p):
+|    x, y, z = p[:,0], p[:,1], p[:,2]
+|    return np.interp(y*z, [-3, -2, -1, 0, 1, 2, 3], [0, 1, 0, 2, 0, 3, 0]) + x
+at 0 18 42 32
+values 50
+0x1.3f2b890e3c2p-2
+0x1.d5d4238p+0
+-0x1.62ae18p-1
+0x1p+1
+0x1p+1
+-0x1.829a9p-2
+0x0p+0
+0x1.0d84ae9p+1
+0x1.7bce4cp+1
+0x1p+1
+0x1p+1
+-0x1.82b858p-1
+0x1.95f9cfcc948p-1
+0x1.5069068p+1
+0x1.81a2d8p+0
+0x1p+1
+0x1p+1
+0x1.5b57218p+1
+0x1.95e24c0cd66p-1
+0x1.7008dp+1
+0x1.a92f281d21bap+1
+0x1.84ef9d2b8d88p+1
+-0x1.d6d874p-1
+0x1.f8c8fd1a97168p+1
+0x1.bcf5cap+0
+-0x1.9cbe52663df4p+0
+0x1.12d6890a474dp+0
+0x1.804a72f6929p+1
+0x1.0ab012bf2878p-1
+0x1.46bbb521c56fcp+0
+-0x1.17c8a6p-1
+0x1.561c6ap+1
+0x1.2d80296e368p-5
+0x1.6610e8p+1
+-0x1.0a1cd758121p-1
+0x1.37cfb34b24ap+0
+0x1.2110fcp+1
+-0x1.0d809cp+1
+0x1.686cf651fd28p+0
+0x1.acc7feb484eap+0
+0x1.112d2cp+0
+0x1.3ac4d8p+1
+-0x1.1e09f5e8bc7p-1
+0x1.5b078b59de18p+1
+0x1.d4c685b2b7bp+1
+0x1.b7a27453bddb8p+1
+-0x1.58b4bf2ed4aep-1
+0x1.08bde678696p+2
+0x1.8fbea59e9b8p-1
+-0x1.05eff4d8c94p-5
+end
+
+case function_41
+overlap 0x0p+0
+from numpy
+|def sdf(p):
+|    x, y, z = p[:,0], p[:,1], p[:,2]
+|    return np.interp(x, [-1, 0, 1], [2, 2, 2]) + y
+at 0 18 42 32
+values 50
+-0x1.3017a8p-1
+0x1p+1
+0x1.e4cf4p-5
+0x1p+1
+0x1.0a729p-2
+0x1p+1
+0x1.038218p+2
+0x1p+1
+0x1.3dda62p+2
+0x1p+1
+0x1.8a28f5p+1
+0x1p+1
+0x1.8372aep+1
+0x1p+1
+-0x1.80092p-1
+0x1p+1
+0x1.2d43ep+0
+0x1p+1
+0x1.4f09e6p+1
+0x1.17be4p+2
+0x1.e6e149p+1
+0x1.73e396p+1
+-0x1.b3e858p-1
+0x1.25bd4ccp+1
+-0x1.f19868p-1
+0x1.35546dp+2
+0x1.dcd599p+1
+0x1.308eb8p+2
+0x1.73c36ep+0
+0x1.0cda30bp+1
+0x1.aa1602p+1
+-0x1.d61aap-2
+0x1.2087144p+1
+0x1.0490fep+2
+0x1.2bba7p+0
+0x1.024996p+2
+-0x1.ac6688p-1
+0x1.167ae6p+2
+0x1.4991ep-3
+0x1.b4b717p+1
+0x1.3368f6p+2
+-0x1.6fb798p-1
+0x1.3fda04p-1
+0x1.13c414p+2
+0x1.e1936aep+0
+0x1.d98538cp+0
+0x1.1eb0b2ep+1
+0x1.0b190fp+2
+-0x1.79784p-4
+0x1.e482496p+0
+end
+
+case function_42
+overlap 0x0p+0
+from numpy
+|def sdf(p):
+|    x, y, z = p[:,0], p[:,1], p[:,2]
+|    return np.sum(np.interp(p, [-1, 0.5, 2], [1, 0, 4]), axis=1)
+at 0 18 42 32
+values 50
+0x1.61c0b2aaaaaabp+1
+0x1.c6c7e85555556p+0
+0x1.2aaaaaaaaaaabp+1
+0x1.2aaaaaaaaaaabp+2
+0x1.aaaaaaaaaaaacp+0
+0x1.aaaaaaaaaaaacp+0
+0x1.0aaaaaaaaaaaap+3
+0x1.938293d555556p-1
+0x1.65130ffffffffp+2
+0x1.30c8ap+1
+0x1.1b17e2aaaaaabp+1
+0x1.aaaaaaaaaaaacp+0
+0x1.f8ee5ffffffffp+0
+0x1.70252d5555556p+0
+0x1.fee8c55555556p+0
+0x1.00f02eaaaaaabp+2
+0x1.8c7d6aaaaaaacp+0
+0x1.3c7b5d5555556p+0
+0x1.ee6dep+0
+0x1.2p+3
+0x1.0f40db5555555p+3
+0x1.4e762eaaaaaaap+2
+0x1.7c9209aaaaaaap+2
+0x1.3c617c6aaaaabp+2
+0x1.534e86aaaaaaap+2
+0x1.5d4d1c1555555p+2
+0x1.1c67852p+2
+0x1.2cc4dd2p+2
+0x1.15983d5555556p+1
+0x1.133a888aaaaabp+1
+0x1.ba18bb2aaaaaap+2
+0x1.e8e7b8p+2
+0x1.ea2a1e5555556p+0
+0x1.8p+3
+0x1.28655b6aaaaaap+1
+0x1.437e631555555p+2
+0x1.8p+2
+0x1.2p+3
+0x1.34798cp+2
+0x1.c96ef62aaaaaap+1
+0x1.306464p+3
+0x1.d0043cp+2
+0x1.19742f5555556p+1
+0x1.19f9adeaaaaabp+3
+0x1.5a676e3p+2
+0x1.43b99fep+2
+0x1.59cd8b6aaaaaap+1
+0x1.3b31b55555555p+3
+0x1.ca3b355555555p+1
+0x1.59ea491aaaaabp+2
+end
+
+case function_43
+overlap 0x0p+0
+from numpy
+|def sdf(p):
+|    x, y, z = p[:,0], p[:,1], p[:,2]
+|    return np.hypot(x, y) - np.interp(z, [i/4 for i in range(-8, 9)], [1 + 0.1*i*i for i in range(-8, 9)])
+at 0 18 42 32
+values 50
+-0x1.18b073333333p-3
+-0x1.cf0ea2799999ap+2
+0x1.28de0f3adce26p+1
+-0x1.d99999999999ap+2
+0x1.7ac6b8p-1
+0x1.60a6a4p+0
+-0x1.561781999999ap+2
+-0x1.7032af4666666p+0
+0x1.0f615b2ef5e9fp+1
+-0x1.8ea871999999ap+1
+0x1.451eap-4
+0x1.c15c2cp+0
+-0x1.18d234cccccccp-1
+-0x1.0f73796666667p+0
+0x1.cb44b7d698beep+0
+-0x1.7bb602999999ap+2
+-0x1.6a1fp-3
+-0x1.2546f4p-2
+-0x1.00727438bf0f8p+2
+-0x1.cc03ef618006p-2
+0x1.adf96ecfae4dp-3
+0x1.73602f9d6eaccp-1
+-0x1.19daf591c8c9p+2
+0x1.8d1127fb2c06p-2
+-0x1.09b613e45a9e8p+1
+0x1.5eb3203fa2f04p+1
+0x1.ab7f18a389fc4p-1
+0x1.f38ce9072ae6ap-1
+-0x1.1aaa35bf35d24p+0
+-0x1.e97b6001971adp+0
+-0x1.7da58b12e622ep+2
+-0x1.d86b132bea8d8p-1
+-0x1.ae599bc7c981fp+2
+-0x1.f5a8bce260817p+1
+0x1.5e760261b09fcp+0
+0x1.9a5b4af91a6b8p-3
+-0x1.20df887e8bedep+0
+-0x1.0f9ac815f949ap+2
+-0x1.118008f9ebbfp+1
+0x1.5ca30efb9772p-2
+-0x1.19a193bd78468p+2
+-0x1.fab7ebdfbf4ep-3
+0x1.59866e2a6219cp+0
+0x1.415bd5e91c113p+0
+-0x1.416e450cab2c2p+2
+-0x1.2cb6a7b53e296p+1
+-0x1.61c58c72087c4p-1
+0x1.5ec0b5f4efacp-2
+-0x1.c6fb3c150d55cp+0
+-0x1.7a52b7b0efde3p+2
+end
+
+case function_44
+overlap 0x0p+0
 from prototype
 |def sdf(p):
 |    x, y, z = p[:,0], p[:,1], p[:,2]
@@ -5999,7 +6359,7 @@ values 50
 -0x1.a8979b3eef457p-6
 end
 
-case function_39
+case function_45
 overlap 0x0p+0
 from prototype
 |def sdf(p):
@@ -6059,7 +6419,7 @@ values 50
 -0x1.544be0300f175p+6
 end
 
-case function_40
+case function_46
 overlap 0x0p+0
 from prototype
 |def sdf(p):
@@ -6119,7 +6479,7 @@ values 50
 -0x1.943380dd58f85p+1
 end
 
-case function_41
+case function_47
 overlap 0x0p+0
 from prototype
 |def sdf(p):
@@ -6179,7 +6539,7 @@ values 50
 -0x1.b7db6ap-4
 end
 
-case function_42
+case function_48
 overlap 0x0p+0
 from prototype
 |def sdf(p):
@@ -6239,7 +6599,7 @@ values 50
 -0x1.b7db6ap-4
 end
 
-case function_43
+case function_49
 overlap 0x0p+0
 from prototype
 |def sdf(p):
@@ -6299,7 +6659,7 @@ values 50
 0x1.030b62p+2
 end
 
-case function_44
+case function_50
 overlap 0x0p+0
 from prototype
 |def sdf(p):
@@ -6359,7 +6719,7 @@ values 50
 0x1.3a60fa4030c69p+1
 end
 
-case function_45
+case function_51
 overlap 0x0p+0
 from prototype
 |def sdf(p):
@@ -6419,7 +6779,7 @@ values 50
 -0x1.b7db6ap-4
 end
 
-case function_46
+case function_52
 overlap 0x0p+0
 from prototype
 |def sdf(p):
@@ -6479,7 +6839,7 @@ values 50
 0x1.4616c4p+1
 end
 
-case function_47
+case function_53
 overlap 0x0p+0
 from prototype
 |def sdf(p):
@@ -27380,6 +27740,135 @@ values 50
 0x1.75b718p+1
 0x1.3a1bbp-1
 -0x1.7c1d5ep+0
+end
+
+# The values come from this program:
+#   def sdf(p):
+#       x, y, z = p[:,0], p[:,1], p[:,2]
+#       return np.maximum(x, y) + np.maximum(0.5 - np.abs(x - y), 0)**2/(4*0.5)
+case smooth_intersect
+overlap 0x0p+0
+from rewritten
+|def sdf(p):
+|    x, y, z = p[:,0], p[:,1], p[:,2]
+|    return smooth_intersect(x, y, 0.5)
+at 0 18 42 32
+values 50
+0x0p+0
+0x1.cc68f5dd0ec4p-5
+-0x1.f0d986p+0
+0x1p-3
+0x0p+0
+0x0p+0
+0x1.07043p+1
+0x1.77915c71b8811p-3
+0x1.7bb4c4p+1
+0x1p-3
+0x1.1451eap+0
+0x0p+0
+0x1.06e55cp+0
+0x1.41a41ap-1
+-0x1.f974ap-2
+0x1p-3
+0x0p+0
+0x1.6d5c86p-1
+0x1.9cc12228971p-1
+0x1.7008dp+1
+0x1.352d9p+1
+0x1.056c44p+1
+-0x1.d6d874p-1
+0x1.355b72p+1
+0x1.bcf5cap+0
+0x1.6aa8dap+1
+0x1.b9ab32p+0
+0x1.611d7p+1
+-0x1.db8ad0547ep-2
+0x1.9b4616p-4
+0x1.542c04p+0
+0x1.561c6ap+1
+0x1.0438a2p-2
+0x1.6610e8p+1
+-0x1.a88b2p-1
+0x1.04932cp+1
+0x1.2110fcp+1
+0x1.2cf5ccp+1
+0x1.03d13cp+0
+0x1.696e2ep+0
+0x1.66d1ecp+1
+0x1.3ac4d8p+1
+-0x1.6012fep+0
+0x1.2b63c1cfbde4p+1
+0x1.2ff546p+1
+0x1.dbf7bep+0
+0x1.eb0b2ep-3
+0x1.75b718p+1
+0x1.3a1bbp-1
+-0x1.b7db6ap-4
+end
+
+# The values come from this program:
+#   def sdf(p):
+#       x, y, z = p[:,0], p[:,1], p[:,2]
+#       a, b, k = sphere(p, 1.5), box(p, 2, 2, 4), 0.3*abs(z)
+#       return np.maximum(a, b) + np.maximum(k - np.abs(a - b), 0)**2/(4*k + 1e-300)
+case smooth_intersect_of_shapes
+overlap 0x0p+0
+from rewritten
+|def sdf(p):
+|    x, y, z = p[:,0], p[:,1], p[:,2]
+|    return smooth_intersect(sphere(p, 1.5), box(p, 2, 2, 4), 0.3*abs(z))
+at 0 18 42 32
+values 50
+0x1.9811693413fa6p+0
+0x1.4c6f61be4b6fep+0
+0x1.efc63893677b6p+0
+0x1.7145d735a5823p+0
+0x1.7ac6b8p-1
+0x1.60a6a4p+0
+0x1.a87a8c9305baap+0
+-0x1.b9adb691f6ee6p-1
+0x1.f76988p+0
+-0x1.6da62p-2
+0x1.451eap-4
+0x1.c15c2cp+0
+0x1.b957p-6
+-0x1.7cb7ccp-2
+0x1.c0049p+0
+0x1.05f977de146f8p-2
+-0x1.6a1fp-3
+-0x1.2546f4p-2
+0x1.5b2649a3d28d8p-2
+0x1.42f1bde26db5bp+1
+0x1.be7035544b118p+0
+0x1.0ad888p+0
+0x1.34978a90b1d0dp+1
+0x1.6ab6e4p+0
+0x1.2f1e522abf05ep+1
+0x1.33a08dac97ff5p+1
+0x1.735664p-1
+0x1.c23aep+0
+-0x1.36d11d55506cep-2
+-0x1.73a9c442e478cp-2
+0x1.c513c011f72eep+0
+0x1.3aa0f8014d54dp+1
+0x1.3aae4d6a5f13fp+0
+0x1.69a0fae0419a7p+1
+0x1.47d5f4p+0
+0x1.092658p+0
+0x1.3c14d830a31e1p+1
+0x1.285b6a1c0d57p+1
+0x1.10b80f8136d65p+0
+0x1.a5b8b8p-2
+0x1.56276e51f8777p+1
+0x1.38d00fbff7099p+1
+0x1.125afdd099338p+0
+0x1.bb0863eca7598p+0
+0x1.2c4ed631bd2e9p+1
+0x1.e94a3ab008776p-1
+0x1.2a16dc7bc1cb3p+0
+0x1.312fa57d55b73p+1
+0x1.2e67799f0192bp+0
+0x1.7389414f7b87bp+0
 end
 
 # The values come from this program:
