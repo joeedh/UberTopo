@@ -1,12 +1,13 @@
 # Gaps in a road
 
-- **Status:** built by stages 1 and 2 of the [bridges plan](../plans/2026-12-31-bridges.md) (outcomes: [gaps](../plans/2026-12-31-bridges/stage-1-gaps.md), [rivers under a road](../plans/2026-12-31-bridges/stage-2-crossings.md)). There is no op for the bridge itself yet.
+- **Status:** built by the first two stages of the [bridges plan](../plans/2026-12-31-bridges.md) (outcomes: [gaps](../plans/2026-12-31-bridges/stage-1-gaps.md), [rivers under a road](../plans/2026-12-31-bridges/stage-2-crossings.md)). The bridge itself is in a [guide of its own](procedural-bridges.md).
 - **For** people who build graphs, and those who write an op for what stands in a gap. Roads themselves are in [procedural-terrain.md](procedural-terrain.md).
 
 A gap is a stretch of a road that is left out, such as over a river. The road stops at an upright wall, the abutment, and goes on behind the gap at another one. Between them the ground stays as it is.
 
 - **Over rivers and lakes** the graph finds the gaps itself: [Gaps at rivers](#gaps-at-rivers).
 - **Elsewhere,** such as over a dry valley, you give them in a table: [How to make one](#how-to-make-one).
+- **The deck, its piers and railings:** [Bridges](procedural-bridges.md).
 
 ## Gaps at rivers
 

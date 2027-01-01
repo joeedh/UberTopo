@@ -74,6 +74,7 @@ Index of everything under `docs/`. Update this file whenever a doc is added, mov
 
 - [procedural-terrain.md](design/procedural-terrain.md) — Ground and roads: a complete example, all numbers, what is refused, rough ground, limits, costs
 - [procedural-road-gaps.md](design/procedural-road-gaps.md) — Stretches that are left out of a road, such as for a bridge: gaps that the graph finds at rivers and lakes (`water.crossings`, `curve.raise`), a table of gaps, heights over a valley, the walls and faces that come out, what is refused, and how an op asks a corridor for its gaps and its cross section
+- [procedural-bridges.md](design/procedural-bridges.md) — Bridges over the gaps of a road: a complete example with a deck, piers and railings (`corridor.deck`, `corridor.supports`, `corridor.edge`), all inputs, what is refused, what isn't checked
 - [procedural-drive-joins-road.md](design/procedural-drive-joins-road.md) — A drive that joins the road: a wider lane, the piece that closes the gap and the ground below it. Order of the steps, all numbers, errors, steep roads, samples that are far apart
 - [procedural-water.md](design/procedural-water.md) — Lakes and rivers: an example with a lake, a river, a road on a dam and trees, the order of the steps, all inputs, what is refused and what to do, how exact it is, limits, costs
 - [procedural-level-ground.md](design/procedural-level-ground.md) — Level ground under buildings and drives, fences on the ground, and roads that keep away from it: order of the steps, all numbers, errors, costs
