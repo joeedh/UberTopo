@@ -5,6 +5,7 @@
 #include "ubertopo/dcc/proc/generated_overlaps.h"
 #include "ubertopo/dcc/proc/height_block.h"
 #include "ubertopo/dcc/proc/height_commands.h"
+#include "ubertopo/dcc/proc/implicit_commands.h"
 #include "ubertopo/dcc/proc/kind.h"
 #include "ubertopo/dcc/proc/kit_state.h"
 #include "ubertopo/gen/all_ops.h"
@@ -30,6 +31,7 @@ static cd::Status register_kit(cd::Runtime &rt)
   CDCC_TRY(cd::registerSceneCommands(rt));
   CDCC_TRY(register_generated(rt));
   CDCC_TRY(register_generated_commands(rt));
+  CDCC_TRY(register_implicit_commands(rt));
   CDCC_TRY(register_generated_overlaps(rt));
   CDCC_TRY(register_height_commands(rt));
   rt.ext<detail::ProcOpsExt>().ops = std::move(ops);
