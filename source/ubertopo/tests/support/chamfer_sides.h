@@ -127,6 +127,12 @@ private:
       }
       return f;
     };
+    /* The operator has one limit for all faces at the vertex, which depends on the face that rounding can have tilted most. A
+     * narrow face there can make two others one plane. */
+    double most = 0;
+    for (const PersistentId &f : fan.faces) {
+      most = std::max(most, tilt(f));
+    }
     const std::set<PersistentId> &edges = fan.edges;
     std::vector<const EdgeShape *> rim;
     for (const PersistentId &id : edges) {
@@ -146,13 +152,12 @@ private:
       const D3 a = into_face(body_.faces.at(e.faces[0]), e).dir, b = into_face(body_.faces.at(e.faces[1]), e).dir;
       const double bend = len(plus(a, b));
       /* The operator can't see that a face which is exactly flat was rounded as well. All triangles are. */
-      double seen = 0, rounding = 0;
+      double seen = 0;
       for (const PersistentId &f : e.faces) {
-        rounding += tilt(f);
         seen += flat_exactly(f) ? 0 : tilt(f);
       }
       const bool same = bend <= std::max(1e-9, seen);
-      const bool unsure = bend < std::max(5 * rounding, std::is_same_v<C, float> ? 2e-4 : 0);
+      const bool unsure = bend < std::max(10 * most, std::is_same_v<C, float> ? 2e-4 : 0);
       if (same || (unsure && doubt_ == Doubt::SamePlane)) {
         root[find(e.faces[0])] = find(e.faces[1]);
       }

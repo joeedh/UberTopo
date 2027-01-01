@@ -269,4 +269,8 @@ All 8 results are right, and the checks were too strict. For each, the same cham
 - **Two bodies that touch in a vertex** have the same volume and area as both of them chamfered alone: 29,898 random pairs in all three kinds of coordinates, closed and open. One lattice pair has two faces less than the bodies alone: points that are one step
   apart became one ([merged points](#limits-2)).
 - **The long sweep** (all 16 parts, seeds as in CTest) passed in Release with clang-cl: about 138,000 chamfered bodies, none refused only because of the lattice's step. Each part took 132 to 173 s with eight at a time.
-- **Not run on the final code:** the long versions of `test_ops_chamfer_corner`, `_style_random`, `_style_jumps`, `_lattice`, `_in_line_random` and `_rim`; other compilers; sanitizers.
+- **All other long chamfer tests** passed too, except that `test_ops_chamfer_lattice --long` rejected one of 20,000 prisms (lattice, seed 2539). The chamfers were right, within 0.65 steps of their planes, and the check was too strict:
+  - Two walls with a bend of 0.005 (0.3°) meet at a vertex where the divided top has a narrow half. The operator has one limit for all faces at a vertex, which the narrow half raises, so it counts the two edges as one line with one side A.
+  - The check looked only at the two walls, and its limit was 0.00498. Now it also takes the most tilted face at the vertex. Where rounding leaves both readings open, it still accepts only a result that fits one of them as a whole.
+  - Afterwards, 32,000 more lattice prisms and 12,000 with `float` passed, and three deliberate mistakes about side A and the areas were still found.
+- **Not run:** other compilers and sanitizers.

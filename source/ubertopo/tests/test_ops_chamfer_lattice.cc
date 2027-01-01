@@ -222,8 +222,8 @@ int main(int argc, char **argv)
   test_joined_points();
   test_float_hulls();
   test_random_prisms<Lattice>(seed, count, {179, 213, 340, 360, 397, 567, 808, 1688, 2523, 6278, 7762});
-  for (const uint32_t narrow : {564, 1050, 1710, 3985}) {
-    random_prism<Lattice>(narrow); /* right, but with narrow faces that the checks once took for wrong ones */
+  for (const uint32_t narrow : {564, 1050, 1710, 2539, 3985}) {
+    random_prism<Lattice>(narrow); /* right, but the checks once took them for wrong ones, because of a narrow face */
   }
   for (const uint32_t refused : {953, 1619, 8209}) {
     random_prism<Lattice>(refused); /* the points can only be joined out of their places */
