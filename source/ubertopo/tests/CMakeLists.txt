@@ -254,6 +254,7 @@ ut_test(test_ops_chamfer.cc ops ubertopo_ops)
 ut_test(test_ops_chamfer_corners.cc ops ubertopo_ops)
 ut_test(test_ops_chamfer_lattice.cc ops ubertopo_ops)
 ut_test(test_ops_chamfer_refuse.cc ops ubertopo_ops)
+ut_test(test_ops_chamfer_options.cc ops ubertopo_ops)
 ut_test(test_ops_chamfer_values.cc ops ubertopo_ops)
 ut_test(test_ops_chamfer_patch_values.cc ops ubertopo_ops)
 ut_test(test_ops_chamfer_material.cc ops ubertopo_ops)
@@ -402,6 +403,7 @@ ut_test(test_uv_layout_edit.cc uv ubertopo_uv)
 ut_test(test_uv_csg.cc uv ubertopo_uv ubertopo_csg)
 ut_test(test_uv_chart_set.cc uv ubertopo_uv)
 ut_test(test_uv_chart_islands.cc uv ubertopo_uv)
+ut_test(test_uv_keep_islands.cc uv ubertopo_uv ubertopo_ops)
 ut_test(test_uv_metrics_tri.cc uv ubertopo_uv)
 ut_test(test_uv_metrics.cc uv ubertopo_uv)
 ut_test(test_uv_metrics_probe.cc uv ubertopo_uv)
@@ -609,6 +611,8 @@ set(ut_san_slow
   # 11 s in Release while other tests took about three times as long as usual, 216 to 386 s under sanitizers in CI
   # (2026-12-31)
   test_ops_chamfer_fans
+  # 7 s in Release (2026-12-31); not yet measured under a sanitizer
+  test_ops_chamfer_options
   # 6 s each in Release. Under ASan and UBSan with gcc, without optimization, 6 s are about a minute (2026-12-30)
   test_ops_chamfer test_ops_chamfer_sweep
   # 4 s in Release, 255 to 328 s under sanitizers in CI (2026-12-31)
@@ -617,6 +621,8 @@ set(ut_san_slow
   test_ops_chamfer_patch_values
   # 4 s in Release, 45 s with gcc under ASan and UBSan without optimization (2026-12-30)
   test_ops_chamfer_material
+  # 2.5 to 4 s in Release (2026-12-31); not yet measured under a sanitizer
+  test_uv_keep_islands
   # 10 to 20 s in each sanitizer job of a push
   test_implicit_eval
   # 0.3 s in Release, 2 s with gcc under each of ASan and TSan (2026-12-31)
@@ -786,6 +792,10 @@ if (UBERTOPO_COREDCC)
   ut_test(dcc/test_dcc_make_crossing.cc dcc ubertopo_dcc)
   ut_test(dcc/test_dcc_triangulate.cc dcc ubertopo_dcc)
   ut_test(dcc/test_dcc_cut_bands.cc dcc ubertopo_dcc)
+ut_test(dcc/test_dcc_chamfer.cc dcc ubertopo_dcc)
+ut_test(dcc/test_dcc_chamfer_refuse.cc dcc ubertopo_dcc)
+ut_test(dcc/test_dcc_chamfer_seams.cc dcc ubertopo_dcc)
+ut_test(dcc/test_dcc_chamfer_corners.cc dcc ubertopo_dcc)
   include(dcc/proc_tests.cmake)
   # 10 s in Release (packing at the ends of the ranges), 58 s under msvc-asan
   set_property(TEST test_dcc_unwrap APPEND PROPERTY LABELS san_slow)

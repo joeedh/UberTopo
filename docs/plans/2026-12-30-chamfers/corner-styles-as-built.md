@@ -180,7 +180,7 @@ The code is `Mixer::of_patch` in `chamfer_values.cc`. `chamfer.h` has the rule f
 - **Nothing had to be fixed.** One vote gives all faces of a patch the same material and followed face, with all five kinds of settings.
 - **Diagonals** get default values, and all other edges follow the existing rule.
 - **Limit: a seam can have gaps at corners with four or more edges.** If the faces that two neighbours follow have no old edge between them, the new edge gets default values. It then isn't marked as a
-  seam, even if the two faces belong to different islands.
+  seam, even if the two faces belong to different islands. The command `ubertopo.complex.chamfer` [marks such edges](stage-4-as-built.md#step-4b-the-command-marks-uv-seams). `ops::chamfer` alone doesn't.
   - In 72 random bodies with such corners (tower and pyramid, one of three labels per face) this was the case at 122 edges.
   - The rule is from stage 2, and `point` has the same limit: 12 of the 122 lie between two chamfers, or between a chamfer and an old face.
 

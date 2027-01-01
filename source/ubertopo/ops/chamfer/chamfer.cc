@@ -65,32 +65,69 @@ namespace chamfer_detail {
 
 namespace {
 
-/** What a refusal of the editor means here. */
-const char *text_of(EditCode c, const topo::EditReport &rep)
+/** What a refusal of the editor means here. The sentence goes with an element of @p kind. */
+struct Said {
+  const char *text;
+  /** A name to add, where the sentence doesn't say what is wrong. */
+  const char *code = nullptr;
+};
+
+Said no_outline(ElemKind kind)
+{
+  return {kind == ElemKind::Edge   ? "the chamfer of this edge would cross or touch itself, or have no area" :
+          kind == ElemKind::Vertex ? "a small face at this corner would cross or touch itself, or have no area" :
+                                     "a chamfer doesn't fit on this face"};
+}
+
+Said not_flat(ElemKind kind)
+{
+  return {kind == ElemKind::Edge   ? "the chamfer of this edge wouldn't be flat after rounding" :
+          kind == ElemKind::Vertex ? "a small face at this corner wouldn't be flat after rounding" :
+                                     "this face wouldn't be flat after rounding"};
+}
+
+constexpr const char *kFacesCoincide = "two faces would lie on each other";
+
+Said said(EditCode c, const topo::EditReport &rep, ElemKind kind)
 {
   switch (c) {
     case EditCode::BadLoop:
     case EditCode::DegenerateLoop:
     case EditCode::HoleOrientation:
     case EditCode::NotProjectable:
-      return "a chamfer doesn't fit on this face";
+      return no_outline(kind);
     case EditCode::NonPlanarFace:
-      return "this face wouldn't be flat after rounding";
+      return not_flat(kind);
     case EditCode::RadialTie:
-      return "two faces at this edge would lie on each other";
+      return {kFacesCoincide};
     case EditCode::FaceHasInclusions:
-      return "a face at a corner of the chamfer has points or wires in it";
+      return {"a face at a corner of the chamfer has points or wires in it"};
     case EditCode::HintInUse:
-      return "this face is the last that names a region with points or wires in it";
-    case EditCode::Invalid:
-      for (const topo::ValidationIssue &v : rep.validation.issues) {
-        if (v.code == topo::ValidateCode::FaceIntersection) {
-          return "a chamfer would make two faces cross or touch";
-        }
-      }
-      return rep.validation.issues.size() ? topo::validate_code_name(rep.validation.issues[0].code) : "Invalid";
+      return {"this face is the last that names a region with points or wires in it"};
     default:
-      return rep.detail ? rep.detail : topo::edit_code_name(c);
+      return rep.detail ? Said{rep.detail} : Said{"the editor refused the chamfers", topo::edit_code_name(c)};
+  }
+}
+
+Said said(topo::ValidateCode c, ElemKind kind)
+{
+  using topo::ValidateCode;
+  switch (c) {
+    case ValidateCode::FaceIntersection:
+      return {"a chamfer would make two faces cross or touch"};
+    case ValidateCode::WireCrossesFace:
+      return {"a chamfer would make a wire cross or touch a face"};
+    case ValidateCode::LoopIntersection:
+    case ValidateCode::HoleOutside:
+    case ValidateCode::HoleWinding:
+    case ValidateCode::NotProjectable:
+      return no_outline(kind);
+    case ValidateCode::NonPlanarFace:
+      return not_flat(kind);
+    case ValidateCode::RadialOrder:
+      return {kFacesCoincide};
+    default:
+      return {"the body wouldn't be valid after the chamfers", topo::validate_code_name(c)};
   }
 }
 
@@ -161,8 +198,7 @@ public:
 
     OnCommitScope<C> mode(ed_);
     if (const EditCode c = ed_.begin("chamfer"); c != EditCode::Ok) {
-      refuse(out_, ChamferRefusal::Edit, c, ElemKind::Edge, ident::kNoId, text_of(c, ed_.report()));
-      return c;
+      return refuse_as(said(c, ed_.report(), ElemKind::Edge), c, {ElemKind::Edge, ident::kNoId});
     }
     for (const auto step : {&Edit::remove, &Edit::make_verts, &Edit::make_edges, &Edit::make_faces}) {
       if (const EditCode c = (this->*step)(); c != EditCode::Ok) {
@@ -189,9 +225,9 @@ private:
   ChamferResult &out_;
   std::vector<VertRef> verts_;                                   /* parallel to Plan::verts */
   std::vector<uint32_t> to_[6];                                  /* the rows that the copied values go to */
-  std::map<uint32_t, PersistentId> made_verts_, made_edges_, made_faces_; /* the rows that this edit made */
-  ElemKind kind_ = ElemKind::Face; /* what a primitive that failed was about */
-  PersistentId id_;
+  /* The rows that this edit made, and what a refusal names instead: an element that the body had before. */
+  std::map<uint32_t, topo::ReportElement> made_verts_, made_edges_, made_faces_;
+  topo::ReportElement about_; /* what a primitive that failed was about */
 
   VertRef vert(PlanVert v) const
   {
@@ -201,60 +237,79 @@ private:
   EditCode about(ElemKind kind, PersistentId id, EditCode c)
   {
     if (c != EditCode::Ok) {
-      kind_ = kind;
-      id_ = id;
+      about_ = {kind, id};
+    }
+    return c;
+  }
+
+  EditCode refuse_as(const Said &what, EditCode c, const topo::ReportElement &e)
+  {
+    refuse(out_, ChamferRefusal::Edit, c, e.kind, e.id, what.text);
+    if (what.code) {
+      out_.message += std::string(" (") + what.code + ")";
     }
     return c;
   }
 
   EditCode failed(EditCode c)
   {
-    const char *text = text_of(c, ed_.report());
+    const Said what = said(c, ed_.report(), about_.kind);
     const double off = ed_.report().off;
     ed_.rollback();
-    refuse(out_, ChamferRefusal::Edit, c, kind_, id_, text);
+    refuse_as(what, c, about_);
     out_.issue.off = off;
     return c;
   }
 
-  /* An element of the refused state. Its row may be another element's now, or nobody's. */
-  PersistentId id_of(ElemKind kind, uint32_t row) const
+  /* The element of the body before the edit that stands for a row of the refused state. That row may be another element's now,
+   * or nobody's. Without an id if there is none. */
+  topo::ReportElement old_of(ElemKind kind, uint32_t row) const
   {
-    const auto find = [&](const auto &made, const auto &domain, const auto &old) {
-      const auto it = made.find(row);
-      return it != made.end() ? it->second : row < domain.capacity() && domain.live(row) ? old() : ident::kNoId;
-    };
-    switch (kind) {
-      case ElemKind::Vertex:
-        return find(made_verts_, k_.verts, [&] { return k_.vert_id(VertRef(row)); });
-      case ElemKind::Edge:
-        return find(made_edges_, k_.edges, [&] { return k_.edge_id(EdgeRef(row)); });
-      case ElemKind::Face:
-        return find(made_faces_, k_.faces, [&] { return k_.face_id(FaceRef(row)); });
-      default:
-        return ident::kNoId;
+    const auto *made = kind == ElemKind::Vertex ? &made_verts_ :
+                       kind == ElemKind::Edge   ? &made_edges_ :
+                       kind == ElemKind::Face   ? &made_faces_ :
+                                                  nullptr;
+    if (made) {
+      if (const auto it = made->find(row); it != made->end()) {
+        return it->second;
+      }
     }
+    return topo::live_element(k_, kind, row);
   }
 
+  /* Names what the commit refused. If faces cross, that is what the refusal is about, whatever else is wrong. */
   void name_report(EditCode c, const topo::EditReport &rep)
   {
-    ElemKind kind = rep.kind;
-    PersistentId id = id_of(rep.kind, rep.index);
+    using topo::ValidateCode;
+    const topo::ValidationIssue *issue = nullptr;
+    topo::ReportElement e;
     for (const topo::ValidationIssue &v : rep.validation.issues) {
-      const PersistentId named = id_of(v.kind, v.index);
-      if (named == ident::kNoId) {
+      if (issue && v.code != ValidateCode::FaceIntersection) {
         continue;
       }
-      kind = v.kind;
-      id = named;
-      out_.other = v.code == topo::ValidateCode::FaceIntersection ? id_of(ElemKind::Face, v.other_face) : ident::kNoId;
-      break;
+      if (const topo::ReportElement named = old_of(v.kind, v.index); named.id != ident::kNoId) {
+        issue = &v;
+        e = named;
+        if (v.code == ValidateCode::FaceIntersection) {
+          break;
+        }
+      }
     }
-    if (id == ident::kNoId) {
-      kind = ElemKind::Edge;
-      id = p_.chamfers[0].edge_id;
+    if (!issue) {
+      e = old_of(rep.kind, rep.index);
+      issue = rep.validation.issues.size() ? &rep.validation.issues[0] : nullptr;
     }
-    refuse(out_, ChamferRefusal::Edit, c, kind, id, text_of(c, rep));
+    if (e.id == ident::kNoId) {
+      e = {ElemKind::Edge, p_.chamfers[0].edge_id};
+    }
+    refuse_as(issue ? said(issue->code, e.kind) : said(c, rep, e.kind), c, e);
+    if (issue && issue->other_face != NONE) {
+      const topo::ReportElement other = old_of(ElemKind::Face, issue->other_face);
+      if (other.id != e.id) {
+        out_.other = other.id;
+        out_.other_kind = other.kind;
+      }
+    }
   }
 
   EditCode remove()
@@ -300,7 +355,7 @@ private:
         return about(ElemKind::Vertex, p_.corners[v.corner].id, c);
       }
       verts_.push_back(made);
-      made_verts_[made.i] = v.id;
+      made_verts_[made.i] = {ElemKind::Vertex, p_.corners[v.corner].id};
       to_[0].push_back(made.i);
     }
     return EditCode::Ok;
@@ -317,15 +372,15 @@ private:
       if (c != EditCode::Ok) {
         return about(ElemKind::Edge, e.id, c);
       }
-      made_edges_[made.i] = e.id;
+      made_edges_[made.i] = {ElemKind::Edge, e.id};
       to_[1].push_back(made.i);
     }
     for (const PlanNewEdge &e : p_.new_edges) {
       EdgeRef made;
       if (const EditCode c = ed_.make_edge(vert(e.ends[0]), vert(e.ends[1]), ident::kNoId, &made); c != EditCode::Ok) {
-        return about(ElemKind::Vertex, p_.corners[p_.verts[e.ends[0].i].corner].id, c);
+        return about(e.old_kind, e.old_id, c);
       }
-      made_edges_[made.i] = k_.edge_id(made);
+      made_edges_[made.i] = {e.old_kind, e.old_id};
       if (e.like) {
         to_[1].push_back(made.i);
       }
@@ -337,13 +392,14 @@ private:
                      std::span<const uint32_t> sizes,
                      PersistentId id,
                      const PlanFace &like,
+                     const topo::ReportElement &old,
                      FaceRef &made)
   {
     const EditCode c = ed_.make_face(verts, sizes, id, like.flags, like.hint[0], like.hint[1], &made);
     if (c == EditCode::Ok) {
-      made_faces_[made.i] = id;
+      made_faces_[made.i] = old;
     }
-    return c;
+    return about(old.kind, old.id, c);
   }
 
   EditCode make_faces()
@@ -355,7 +411,7 @@ private:
         vs.push_back(vert(c.vert));
       }
       FaceRef made;
-      EditCode c = make_face(vs, f.loop_sizes, f.id, f, made);
+      EditCode c = make_face(vs, f.loop_sizes, f.id, f, {ElemKind::Face, f.id}, made);
       if (c == EditCode::Ok && (f.regions[0] != NONE || f.regions[1] != NONE)) {
         c = ed_.set_side_regions(made, f.regions);
       }
@@ -365,19 +421,26 @@ private:
       match(vs, f.loop_sizes, made);
     }
     for (const PlanChamfer &e : p_.chamfers) {
-      if (const EditCode c = make_new_face(e.outline, e.face_id, e.face[e.follow]); c != EditCode::Ok) {
-        return about(ElemKind::Edge, e.edge_id, c);
+      if (const EditCode c = make_new_face(e.outline, e.face_id, e.face[e.follow], {ElemKind::Edge, e.edge_id});
+          c != EditCode::Ok)
+      {
+        return c;
       }
     }
     for (const PlanEnd &e : p_.ends) {
-      if (const EditCode c = make_new_face(e.outline, e.id, e.like); c != EditCode::Ok) {
-        return about(ElemKind::Vertex, p_.corners[e.corner].id, c);
+      if (const EditCode c = make_new_face(e.outline, e.id, e.like, {ElemKind::Vertex, p_.corners[e.corner].id});
+          c != EditCode::Ok)
+      {
+        return c;
       }
     }
     return EditCode::Ok;
   }
 
-  EditCode make_new_face(const std::vector<PlanVert> &outline, PersistentId id, uint32_t like)
+  EditCode make_new_face(const std::vector<PlanVert> &outline,
+                         PersistentId id,
+                         uint32_t like,
+                         const topo::ReportElement &old)
   {
     std::vector<VertRef> vs;
     for (const PlanVert v : outline) {
@@ -385,7 +448,7 @@ private:
     }
     const uint32_t size = uint32_t(vs.size());
     FaceRef made;
-    const EditCode c = make_face(vs, {&size, 1}, id, p_.faces[like], made);
+    const EditCode c = make_face(vs, {&size, 1}, id, p_.faces[like], old, made);
     if (c == EditCode::Ok) {
       match(vs, {&size, 1}, made);
     }

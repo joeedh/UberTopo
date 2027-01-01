@@ -32,6 +32,7 @@
 | `uv/pack/` | Coverage raster, bitmap placement and skyline, Texture/UDIM/plain/Lightmap modes, the packing report |
 | `uv/metrics/` | Per-triangle and per-chart metrics, overlap tests, probe measures |
 | `uv/debug/` | Rasterizer, colour maps, PNG views (uvlab's) |
+| `uv/keep_islands.h` | `islands_of()` and `keep_islands()`: keep the islands of each layout apart after an edit that replaces faces |
 | `uv/seam_pipeline.h`, `uv/api.h` | The pipeline (cuts, chain, feedback, automatic charting) and `unwrap()` |
 
 ## The pipeline
@@ -112,6 +113,17 @@
 - **NUL in a name:** coredcc stops the program on one, so `listLayouts` leaves such layouts out and counts them in `unnameable`. A rename of a layout doesn't rename a shader node that names it; forgedcc keeps that name as text.
 - **Undo cost:** each barrier snapshot counts as a whole copy of the complex in coredcc's 256 MB history, though most pages are shared. Over about 50 MB, a first unwrap can drop older undo steps; over about 250 MB, one delete or rename can. A record of only the changed columns would avoid that. It is not built.
 - **Time:** the unwrap command runs on the calling thread and can't be cancelled.
+
+## Keeping islands apart after an edit
+
+- **Purpose:** an edit that replaces faces, such as a chamfer, can leave a new edge between two islands without a seam. The next unwrap by seams would then lay out both islands as one. `uv::keep_islands()` (`uv/keep_islands.h`) marks such edges. It reads and writes no UVs.
+- **Use:** call `islands_of()` before the edit with the faces around it (`faces_around()` finds them). After the edit, call `keep_islands()` with the new faces, the old face that each one follows, and the vertices at the new edges. `ubertopo.complex.chamfer` does this for every layout. The function doesn't know about chamfers, so generators can use it too.
+- **The rule:** an edge becomes a seam if its two faces belong to different islands. A new face belongs to the island of the face it follows.
+- **The exception:** new faces that are cut off from that island would become an island of their own. They join the island beside them across their longest edge instead, and that edge stops being a seam.
+- **What counts as an island** is the same as in `build_chart_set()`, except for faces that can't be triangulated: `islands_of()` gives them an island, because finding them takes much longer.
+- **Undo:** all layouts are changed in one transaction, which nests in an open one. There is none if nothing has to change. No column is ever added; a layout without a seam column has no seams to lose.
+- **Limits:** the edit itself must keep old faces connected. If it cuts an island in two, no mark can join the parts again. An unwrap can still make more charts than there are islands, as it cuts those that can't be laid flat.
+- **Results, times and tests:** [stage-4-islands.md](../plans/2026-12-30-chamfers/stage-4-islands.md).
 
 ## Packing and the write
 

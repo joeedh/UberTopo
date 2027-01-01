@@ -1,15 +1,16 @@
 #pragma once
 
 /** \file
- * Inside chamfer_plan: the class that makes a plan. Its members are in three files: chamfer_read.cc reads the body,
- * chamfer_line.cc finds straight edges with vertices in the middle, and chamfer_plan.cc solves the corners and does the
- * rest. */
+ * Inside chamfer_plan: the class that makes a plan. Its members are in five files: chamfer_read.cc reads the body,
+ * chamfer_line.cc finds straight edges with vertices in the middle, chamfer_solve.cc solves the corners and checks the
+ * lengths, and chamfer_plan.cc does the rest of the plan. chamfer_corners.cc has what chamfer_corners() does instead. */
 
 #include <limits>
 #include <map>
 #include <set>
 #include <type_traits>
 
+#include "ubertopo/ops/chamfer/chamfer_corners.h"
 #include "ubertopo/ops/chamfer/chamfer_follow.h"
 #include "ubertopo/ops/chamfer/chamfer_plan.h"
 #include "ubertopo/topo/face_skeleton.h"
@@ -36,9 +37,19 @@ template <geom::CoordType C> double step_at(double size)
   }
 }
 
+inline uint32_t last_of(const litestl::util::Vector<uint32_t> &list)
+{
+  return list[list.size() - 1];
+}
+
+inline CornerPatchStyle patch_style(ChamferCornerStyle style)
+{
+  return style == ChamferCornerStyle::Square ? CornerPatchStyle::Square : CornerPatchStyle::Flat;
+}
+
 template <geom::CoordType C> class Planner {
 public:
-  Planner(topo::Editor<C> &ed, const ChamferInput &input, Plan<C> &plan, ChamferResult &out, bool flat, double merge,
+  Planner(const topo::Editor<C> &ed, const ChamferInput &input, Plan<C> &plan, ChamferResult &out, bool flat, double merge,
           const Plan<C> *first)
       : ed_(ed), k_(ed.complex()), in_(input), p_(plan), out_(out), flat_(flat), merge_(merge), first_(first),
         root_(chamfer_root(input.seed)), follow_(k_, input), skeleton_(k_)
@@ -57,8 +68,11 @@ public:
     return EditCode::Ok;
   }
 
+  /** What chamfer_corners() does, instead of run(). */
+  EditCode list_corners(ChamferCorners &out);
+
 private:
-  topo::Editor<C> &ed_;
+  const topo::Editor<C> &ed_;
   const topo::Complex<C> &k_;
   const ChamferInput &in_;
   Plan<C> &p_;
@@ -123,7 +137,7 @@ private:
   static void join_distances(std::vector<double *> &distances, double close);
   bool distances_cross(const PlanCornerRing &r) const;
 
-  /* chamfer_plan.cc */
+  /* chamfer_solve.cc */
   double3 normal_in(const PlanCornerRing &r, size_t i) const;
   double3 edge_direction(const PlanCornerRing &r, const std::vector<double3> &normals, size_t i) const;
   bool straight_rim(const PlanCornerRing &r, double3 &line) const;
@@ -134,21 +148,36 @@ private:
   EditCode solve();
   EditCode solve_point(uint32_t ri);
   EditCode refuse_corner(const PlanCornerRing &r);
-  struct Shortest;
+  /* The edge that is the shortest compared with what the corners at its ends take away from it. */
+  struct Shortest {
+    double scale = std::numeric_limits<double>::infinity(); /* the edge is just long enough for distances times this */
+    PersistentId id;
+    EdgeRef edge;
+    VertRef ends[2];
+    bool chamfered = false;
+  };
   Shortest shortest() const;
+  EditCode square_ends(const Shortest &s, bool &changed);
   EditCode check_lengths();
   EditCode settle_choices();
+
+  /* chamfer_plan.cc */
   double from_chamfers(const PlanCornerRing &r, const CornerWay::Point &point, const double3 &x) const;
   bool in_place(const PlanCornerRing &r, const CornerWay &way, uint32_t point, const double3 &x) const;
   double along_edge(const PlanCornerRing &r, const CornerWay::Point &point, const double3 &along) const;
   EditCode place_points(PlanCornerRing &r, std::vector<geom::Point<C>> &places);
   bool patch_is_flat(const CornerWay &way, const std::vector<geom::Point<C>> &places) const;
+  EditCode place_corner(PlanCornerRing &r, std::vector<geom::Point<C>> &places);
   EditCode make_verts();
   EditCode make_outlines();
   void make_patch(uint32_t ri);
   uint32_t followed(const PlanCornerRing &r, const CornerPlane &plane) const;
   EdgeRef between(const PlanCornerRing &r, uint32_t a, uint32_t b) const;
   EditCode check_ids();
+
+  /* chamfer_corners.cc */
+  void add_options(PlanCornerRing r, bool place, ChamferCorners::Corner &out);
+  double largest_scale();
 
   /* A face of the plan, or one of others_. */
   const PlanFace &face_of(uint32_t i) const

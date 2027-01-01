@@ -792,6 +792,14 @@ Plan [2026-12-27-mesh-bands.md](../../plans/2026-12-27-mesh-bands.md), stage 2, 
   - All faces round the edges are checked for flatness before any edge is sorted. Otherwise a face that still counts as exactly flat can seem to lie on its neighbor (`RadialTie`).
   - The keys come from the edge's key and the fraction. One that is taken gets a number added until it is free. The journal keeps the keys for redo.
 
+### 15.4 Chamfers
+
+Plan [2026-12-30-chamfers.md](../../plans/2026-12-30-chamfers.md). The commands are `ubertopo.complex.chamfer` and the query `ubertopo.complex.chamferCorners`, with [a guide for tools](../chamfer-commands.md).
+
+- **`ops::chamfer(ed, input, out)`** (`ops/chamfer/chamfer.h`) replaces straight edges between flat faces by chamfers, all or nothing. It commits a transaction of its own, because it tries again with other corners if the validation at the commit fails. So it must not be called inside another transaction.
+- **`ops::chamfer_corners(ed, input, out)`** (`ops/chamfer/chamfer_corners.h`) plans the same without editing, and lists the shapes that each corner can have.
+- **The command** then rebuilds the regions and calls `uv::keep_islands()`, so that UV islands stay apart. It takes over all transactions as one undo step.
+
 ## 16. Curves and the geometry store (P4a)
 
 Plan 2026-11-18-p4a-curves.md; DEC-018.

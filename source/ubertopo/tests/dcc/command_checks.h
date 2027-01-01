@@ -15,7 +15,7 @@ namespace {
 
 /** True if the command @p id and each of its inputs and outputs has a
  * description; names those that don't. With @p fields, also each field of an
- * output that is a list of structs. */
+ * input or output that is a list of structs. */
 [[maybe_unused]] bool described(cd::Runtime &rt, const char *id, bool fields = false)
 {
   const cd::CommandDef *d = rt.ext<cd::CommandRegistry>().find(id);
@@ -30,16 +30,20 @@ namespace {
       ok = false;
     }
   };
+  const auto check_fields = [&](const cd::PropertyDef &p, const char *what) {
+    const cd::ListMeta *list = p.listMeta();
+    const cd::StructMeta *item = list && fields ? list->item->structMeta() : nullptr;
+    for (int j = 0; item && j < item->count(); j++) {
+      check(item->at(j), what);
+    }
+  };
   for (int i = 0; i < d->inputCount(); i++) {
     check(d->inputDef(i), "input");
+    check_fields(d->inputDef(i), "input field");
   }
   for (int i = 0; i < d->outputCount(); i++) {
     check(d->outputDef(i), "output");
-    const cd::ListMeta *list = d->outputDef(i).listMeta();
-    const cd::StructMeta *item = list && fields ? list->item->structMeta() : nullptr;
-    for (int j = 0; item && j < item->count(); j++) {
-      check(item->at(j), "output field");
-    }
+    check_fields(d->outputDef(i), "output field");
   }
   return ok;
 }

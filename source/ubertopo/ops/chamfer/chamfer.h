@@ -213,11 +213,14 @@ struct ChamferResult {
   litestl::util::Vector<Corner> corners;
 
   ChamferRefusal refusal = ChamferRefusal::None;
-  /** The code that chamfer() returned, and the edge, face or vertex that a refusal is about. */
+  /** The code that chamfer() returned, and the edge, face or vertex that a refusal is about. It is always one that the body
+   * has: a chamfer is named by its edge, and an end face, a patch or a new vertex by the old vertex. */
   OpIssue issue;
-  /** If two faces would cross or touch, the other one. */
+  /** If two faces would cross or touch, the other one, named in the same way. Empty if both have the same name, such as two
+   * small faces at one corner. If a wire would cross a face, the face. */
   ident::PersistentId other;
-  /** One sentence that says what is wrong. issue.detail is the same or, if the corner solver refused, more general. */
+  ident::ElemKind other_kind = ident::ElemKind::Face;
+  /** One sentence that says what is wrong. issue.detail is the same or more general. */
   std::string message;
   /** For TooLong: all distances times this would fit, as far as the lengths of edges tell. */
   double scale = 0;

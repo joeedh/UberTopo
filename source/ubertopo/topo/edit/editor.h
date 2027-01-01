@@ -94,6 +94,10 @@ public:
   {
     return k_;
   }
+  const Complex<C> &complex() const
+  {
+    return k_;
+  }
   /** The complex owner's write guard (litestl attr/write_guard.h), or null.
    * The editor opens it around each bounded write: every primitive (Prim),
    * begin, commit, rollback, undo, redo, barriers, interning and collects. An

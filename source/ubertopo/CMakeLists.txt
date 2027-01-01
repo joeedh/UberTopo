@@ -102,8 +102,9 @@ target_link_libraries(ubertopo_topo PUBLIC ubertopo_spatial ubertopo_curves uber
 # docs/plans/2026-12-22-script-geometry.md §3.7). A run part: no coredcc.
 add_library(ubertopo_ops STATIC ops/mesh_arrays.cc ops/primitives.cc ops/extrude.cc ops/hole.cc ops/add_face.cc
   ops/triangulate.cc ops/bands.cc
-  ops/chamfer/chamfer.cc ops/chamfer/chamfer_plan.cc ops/chamfer/chamfer_read.cc ops/chamfer/chamfer_follow.cc
-  ops/chamfer/chamfer_line.cc ops/chamfer/chamfer_values.cc
+  ops/chamfer/chamfer.cc ops/chamfer/chamfer_corners.cc ops/chamfer/chamfer_plan.cc ops/chamfer/chamfer_read.cc
+  ops/chamfer/chamfer_follow.cc
+  ops/chamfer/chamfer_line.cc ops/chamfer/chamfer_solve.cc ops/chamfer/chamfer_values.cc
   ops/chamfer/corner.cc ops/chamfer/corner_divide.cc ops/chamfer/corner_fill.cc ops/chamfer/corner_log.cc
   ops/chamfer/corner_join.cc ops/chamfer/corner_meet.cc ops/chamfer/corner_region.cc
   ops/chamfer/corner_ring.cc ops/chamfer/corner_search.cc
@@ -203,7 +204,7 @@ add_library(ubertopo_uv STATIC uv/layout.cc uv/chart/chart_set.cc uv/metrics/tri
             uv/param/abf.cc uv/param/nonlinear.cc uv/param/guard.cc uv/param/arap.cc uv/param/tutte_sd.cc
             uv/param/linear.cc uv/param/chain.cc uv/report.cc uv/chart/cut.cc uv/chart/feedback.cc uv/chart/auto.cc
             uv/chart/merge.cc uv/seam_pipeline.cc uv/pack/raster.cc uv/pack/place.cc uv/pack/pack.cc
-            uv/pack/report.cc uv/api.cc)
+            uv/pack/report.cc uv/api.cc uv/keep_islands.cc)
 target_link_libraries(ubertopo_uv PUBLIC ubertopo_topo solve detmath predicates)
 
 # uv/debug/: the debug renders (§6): rasterizer, colour maps, views. Kept out of

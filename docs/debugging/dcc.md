@@ -266,3 +266,10 @@ Part of [the debugging guide](../debugging.md): commands, scripts, complex block
   a Windows program gets.
 - **Fix / technique:** `Doc` keeps its own `ProcOps` on the heap. To tell such a limit from an endless recursion, copy the program and
   give the copy a slightly larger stack with `editbin /STACK:1100000`.
+
+## rerunHead says that there is no command to run again, or loses inputs of the last run
+
+- **Symptom:** `rerunHead: no command to re-run (or one was undone since)` right after a command that worked. Or the run succeeds, but with other inputs than before.
+- **Cause:** after an undo or a redo, coredcc has no last command, also if the redo brought the command back. And `rerunHead()` takes the whole set of inputs.
+  Only `rerunLast()` in TypeScript adds those of the last run to the ones that are given.
+- **Fix / technique:** run the command anew after an undo or a redo. In C++ give `rerunHead()` all inputs again.
