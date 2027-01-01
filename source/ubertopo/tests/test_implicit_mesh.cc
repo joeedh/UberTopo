@@ -331,13 +331,7 @@ void test_against_prototype()
     const Result r = mesh_model(model);
     printf("%s: %zu vertices, %zu triangles\n", name, r.mesh.vertices.size(), r.mesh.triangle_count());
     test_assert(int64_t(r.mesh.vertices.size()) == vertices && int64_t(r.mesh.triangle_count()) == triangles);
-    /* The prototype splits one quad of the wedge and two of the touching boxes along the other diagonal. Three corners
-     * of these quads lie on a straight edge of the shape, so one diagonal gives a triangle without area, and only
-     * rounding decides whether that triangle looks folded. */
-    const uint64_t expected = model.name == "wedge"          ? 0xcac87f411c35c809u :
-                              model.name == "touching_boxes" ? 0xfd312578c9766c5fu :
-                                                               sum;
-    test_assert(checksum(r.mesh) == expected);
+    test_assert(checksum(r.mesh) == sum);
     test_assert(r.report.cut_off_at_box == (model.name == "noise"));
     double worst = 0;
     for (int i = 0; i < 12; i++) {
@@ -364,7 +358,7 @@ void test_model()
   test_assert(read_model(UT_IMPLICIT_DATA_DIR, "q6C", model));
   const Result r = mesh_model(model);
   test_assert(r.mesh.vertices.size() == 28148 && r.mesh.triangle_count() == 56304);
-  test_assert(checksum(r.mesh) == 0xaecd9d60c74c7c5au);
+  test_assert(checksum(r.mesh) == 0x6d2383069093da2eu);
 }
 
 /* ---- shapes whose result is known ---- */

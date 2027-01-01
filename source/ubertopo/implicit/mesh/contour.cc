@@ -617,21 +617,20 @@ public:
     }
   }
 
-  /** Splits the quads that both diagonals suit, along the one whose middle is closer to the surface. */
+  /** Splits the quads that both diagonals suit. */
   void flush()
   {
     /* A middle whose value isn't a number is never closer. */
     closed_.values(input_.model.graph(), true, middles_.x, middles_.y, middles_.z, middles_.count, middles_.value);
     for (int i = 0; i < count_; i++) {
-      const Quad &q = quads_[i];
-      const double ac = std::fabs(middles_.value[2 * i]), bd = std::fabs(middles_.value[2 * i + 1]);
-      split(q, std::fabs(ac - bd) < 1e-6 * input_.grid.cell ? shorter_bd(q) : bd < ac);
+      split(quads_[i], bd_is_better(quads_[i], std::fabs(middles_.value[2 * i]), std::fabs(middles_.value[2 * i + 1])));
     }
     count_ = middles_.count = 0;
   }
 
 private:
   static constexpr int kMost = Evaluator::kBatch / 2;
+  static constexpr double kEquallyClose = 0.01; /* in cells */
 
   struct Quad {
     uint32_t corner[4];
@@ -643,7 +642,8 @@ private:
     return mesh_.vertices[int(q.corner[i % 4])].at;
   }
 
-  /** Whether the triangles on both sides of the diagonal from corner @p i face away from each other. */
+  /** Whether the triangles on both sides of the diagonal from corner @p i face away from each other, or one of them has
+   * no area. Without the second, only noise would say where the one without an area faces. */
   bool folds(const Quad &q, int i) const
   {
     double n[2][3];
@@ -654,7 +654,44 @@ private:
       n[side][1] = u[2] * v[0] - u[0] * v[2];
       n[side][2] = u[0] * v[1] - u[1] * v[0];
     }
-    return n[0][0] * n[1][0] + n[0][1] * n[1][1] + n[0][2] * n[1][2] < 0;
+    return n[0][0] * n[1][0] + n[0][1] * n[1][1] + n[0][2] * n[1][2] < 1e-9;
+  }
+
+  /** @p ac, @p bd: the distances of the diagonals' middles from the surface. The closer one is better. On flat faces
+   * both are equally close. Then a diagonal is worse if it makes a much flatter triangle, because the rounding can turn
+   * that one over. Such triangles are common along sharp edges, where three corners lie almost on a line. */
+  bool bd_is_better(const Quad &q, double ac, double bd) const
+  {
+    const double difference = std::fabs(ac - bd) / input_.grid.cell;
+    if (difference < kEquallyClose) {
+      const double height_ac = least_height(q, 0), height_bd = least_height(q, 1);
+      if (smaller(height_ac, height_bd) < larger(height_ac, height_bd) / 2) {
+        return height_ac < height_bd;
+      }
+    }
+    return difference < 1e-6 ? shorter_bd(q) : bd < ac;
+  }
+
+  /** The smaller height of the two triangles along the diagonal from corner @p i, each above its longest side. */
+  double least_height(const Quad &q, int i) const
+  {
+    double least = std::numeric_limits<double>::infinity();
+    for (int side = 0; side < 2; side++) {
+      const double *corner[3] = {point(q, i), point(q, i + 1 + side), point(q, i + 2 + side)};
+      double e[3][3], longest2 = 0;
+      for (int k = 0; k < 3; k++) {
+        double sum = 0;
+        for (int a = 0; a < 3; a++) {
+          e[k][a] = corner[(k + 1) % 3][a] - corner[k][a];
+          sum += e[k][a] * e[k][a];
+        }
+        longest2 = larger(longest2, sum);
+      }
+      const double x = e[0][1] * e[1][2] - e[0][2] * e[1][1], y = e[0][2] * e[1][0] - e[0][0] * e[1][2],
+                   z = e[0][0] * e[1][1] - e[0][1] * e[1][0];
+      least = smaller(least, longest2 > 0 ? std::sqrt((x * x + y * y + z * z) / longest2) : 0);
+    }
+    return least;
   }
 
   double length(const Quad &q, int i) const

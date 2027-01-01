@@ -12,6 +12,7 @@ from common import ShapeModel
 from test_shapes import CELL, SHAPES, TURN, Shape
 
 VERTICES = 12  # so many vertices of each mesh are written out
+EQUALLY_CLOSE = .01  # as in the C++ mesher
 NOISE_WAVES = [((61, 13, 29), .3), ((-17, 67, 11), 1.1), ((23, -31, 59), 2.3), ((43, 41, -37), .7)]
 
 
@@ -131,7 +132,8 @@ def keyed_mesh(m):
     mdc.label_cycles = watched
     origin, n = m.grid(m.cell)
     info = {}
-    X, F, _ = mdc.mesh(m, origin, n, m.cell, m.cells(origin, m.cell, n), info=info)
+    X, F, _ = mdc.mesh(m, origin, n, m.cell, m.cells(origin, m.cell, n), info=info,
+                       equally_close=EQUALLY_CLOSE)
     mdc.label_cycles = label_cycles
     count = seen['count']
     cell = np.repeat(seen['cell'], count, axis=0).astype(np.uint64)

@@ -679,7 +679,7 @@ void test_threads()
   const PersistentId hash = content_hash(one.body);
   test_assert(hash == content_hash(four.body));
   /* Every compiler has to give these bytes. A change to how bodies are stored may change the number. */
-  if (!(hash == PersistentId{0x93c5c243b98a44aau, 0x42f91d1a3e35db7bu})) {
+  if (!(hash == PersistentId{0xd80fe49c11f1683bu, 0x8cecfc534e7a3cb7u})) {
     printf("hash 0x%llxu, 0x%llxu\n", (unsigned long long)hash.lo, (unsigned long long)hash.hi);
     test_assert(false);
   }
