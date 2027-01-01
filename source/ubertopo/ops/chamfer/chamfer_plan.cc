@@ -884,5 +884,9 @@ template EditCode make_plan<float>(topo::Editor<float> &, const ChamferInput &, 
                                    double, const Plan<float> *);
 template EditCode make_plan<geom::Lattice>(topo::Editor<geom::Lattice> &, const ChamferInput &, Plan<geom::Lattice> &,
                                            ChamferResult &, bool, double, const Plan<geom::Lattice> *);
+/* chamfer_line.cc calls it too, and can't see its body. */
+template ChamferCorner Planner<double>::corner_of(const PlanCornerRing &, double) const;
+template ChamferCorner Planner<float>::corner_of(const PlanCornerRing &, double) const;
+template ChamferCorner Planner<geom::Lattice>::corner_of(const PlanCornerRing &, double) const;
 
 } // namespace ubertopo::ops::chamfer_detail
