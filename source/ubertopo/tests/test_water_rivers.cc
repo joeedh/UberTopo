@@ -237,6 +237,7 @@ void test_straight_river()
 
   const DrawnBody drawn(b.body());
   UT_CHECK(is_good_body(b.body(), drawn, 1));
+  UT_CHECK(has_good_ends(drawn, DrawnBody(b.ground_body()), 60, 60, 2));
   for (const DrawnTriangle &t : drawn.triangles()) {
     for (const Spot &p : t.corners) {
       const double top = 1 - 0.01 * p[0];

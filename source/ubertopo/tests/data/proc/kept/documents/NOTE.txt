@@ -1,5 +1,6 @@
 Documents of coredcc with blocks ubertopo.Generated, and what each of them shows. building-1 and power-line-1 were saved
-on 2026-12-25, and the others on 2026-12-30 from the texts of the same names in the folder above.
+on 2026-12-25, lake-and-river-1 and bridge-and-culvert-1 on 2027-01-01, and the others on 2026-12-30. All but the first
+two were made from the texts of the same names in the folder above.
 
 - The documents are never written again (PD-017 in docs/procedural-decisions.md). Later versions have to load them, also
   after an op in them has changed (docs/design/procedural-migrations.md).

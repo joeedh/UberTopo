@@ -1,0 +1,17 @@
+First: Ready, output "": 30660 triangles of 665 faces, 25 placements, 0 wires
+  outputs: tile water culvert bridge
+  m2: asphalt 1088.00, concrete 489.99, earth 28914.88, grass 15114.83, gravel 362.89, steel 14.95, water 4147.02
+  faces: 1322e2255f84f094c98e433cdc4c93ac
+Output 01: Ready, output "water": 23314 triangles of 167 faces, 1 placements, 0 wires
+  outputs: tile water culvert bridge
+  m2: water 4147.02
+  faces: 9a94336ae4c9b1107c6033692fe83e69
+Output 02: Ready, output "culvert": 328 triangles of 135 faces, 1 placements, 0 wires
+  outputs: tile water culvert bridge
+  m2: asphalt 36.74, concrete 87.04, grass 11.51, gravel 12.25
+  faces: 7e9f8f132bd64a2c519653d8b9ea5c79
+Output 03: Ready, output "bridge": 712 triangles of 272 faces, 22 placements, 0 wires
+  outputs: tile water culvert bridge
+  m2: asphalt 108.67, concrete 322.32, gravel 36.25, steel 14.95
+  faces: 2b240bb0f8ddaa072a58f4b96037af7c
+tables: 50388a27dcec3bce411953cf6a2f8876

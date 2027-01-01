@@ -551,13 +551,7 @@ void test_body_at_the_edge()
     UT_CHECK(is_good_water(b, drawn, 1) && is_fitting_volume(b, drawn, 1));
     UT_CHECK(is_near(drawn.height(49.9, 0), 20, 1e-9) && is_near(drawn.height(0, -49.9), 20, 1e-9));
     UT_CHECK(drawn.height(49.9, 49.9) == -HUGE_VAL);
-    double farthest = 0;
-    for (const DrawnTriangle &t : drawn.triangles()) {
-      for (const Spot &p : t.corners) {
-        farthest = std::max({farthest, std::fabs(p[0]), std::fabs(p[1])});
-      }
-    }
-    UT_CHECK(farthest == 50);
+    UT_CHECK(has_good_ends(drawn, DrawnBody(b.ground_body()), 50, 50, 4));
   }
   /* wet up to x = -56 */
   WaterCase west{ground_of([](double x, double) { return (x + 58) / 10; })};
@@ -566,6 +560,44 @@ void test_body_at_the_edge()
   west.margin = 5;
   west.bodies = true;
   UT_CHECK(refuses(west, "water.body: all of the water is beyond the edge of the tile"));
+}
+
+/* The ends of the water: over the whole tile with its corners, and at a shore that is nearly parallel to an edge. */
+void test_ends_of_body()
+{
+  WaterCase full{bowl()};
+  full.lakes = {{"sea", 0, 0, 1, 1, 40}};
+  full.closed = false;
+  full.bodies = true;
+  /* wet where x is above 59 + y / 30, so the shore meets the eastern edge at y = 30 */
+  WaterCase slant{ground_of([](double x, double y) { return (59 - x + y / 30) / 5; })};
+  slant.lakes = {{"slip", 59.9, -50, 1, 1, 0}};
+  slant.closed = false;
+  slant.bodies = true;
+  for (const int64_t steps : {4, 2}) {
+    full.steps = steps;
+    slant.steps = steps;
+    WaterBench sea(full);
+    sea.run_ok();
+    const DrawnBody all(sea.body());
+    UT_CHECK(is_good_water(sea, all, 1) && has_good_ends(all, DrawnBody(sea.ground_body()), 60, 60, 4));
+    const double side = 120 - 2.0 / 256;
+    UT_CHECK(is_near(all.area("water"), side * side, 1e-6));
+
+    WaterBench slip(slant);
+    slip.run_ok();
+    const DrawnBody some(slip.body());
+    UT_CHECK(is_good_water(slip, some, 1) && has_good_ends(some, DrawnBody(slip.ground_body()), 60, 60, 2));
+    /* all other corners are at nodes of the grid of its cells */
+    BodyParts parts;
+    UT_CHECK(shape::parts_of(slip.body(), parts));
+    const int64_t cell = 2 * 8192 / steps, end = 60 * 8192 - 32;
+    for (const BodyParts::Vertex &v : parts.vertices) {
+      for (int c = 0; c < 2; c++) {
+        UT_CHECK(v.at[c].raw % cell == 0 || std::abs(int64_t(v.at[c].raw)) == end);
+      }
+    }
+  }
 }
 
 void test_body_refused()
@@ -735,6 +767,7 @@ int main()
   test_bodies_of_two_lakes();
   test_close_bodies();
   test_body_at_the_edge();
+  test_ends_of_body();
   test_body_refused();
   test_body_ids();
   test_random_bodies();

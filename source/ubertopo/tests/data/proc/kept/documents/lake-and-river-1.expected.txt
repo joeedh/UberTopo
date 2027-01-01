@@ -1,0 +1,13 @@
+First: Ready, output "": 36718 triangles of 2167 faces, 52 placements, 0 wires
+  outputs: tile water trees
+  m2: asphalt 904.07, bark 195.82, earth 37195.78, grass 21458.50, gravel 301.54, leaves 7175.93, water 6692.99
+  faces: 14eedfcbd8918a10fa581185925a1e90
+Output 01: Ready, output "water": 27164 triangles of 367 faces, 1 placements, 0 wires
+  outputs: tile water trees
+  m2: water 6692.99
+  faces: c64660daf02b54c862692f07cd4c78e7
+Output 02: Ready, output "trees": 3260 triangles of 1730 faces, 50 placements, 0 wires
+  outputs: tile water trees
+  m2: bark 195.82, leaves 7175.93
+  faces: 342d28b9af4b6ed029dcf29f665c9640
+tables: f45923d3457838d8eaac4e9708861d66

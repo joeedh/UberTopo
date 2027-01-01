@@ -125,12 +125,14 @@ private:
     return cells_.is_level(part) ? water_.sources()[part.source - 1].level * kSteps :
                                    curves::HeightfieldView(&falling_).height(x, y);
   }
-  /* A line of the grid, in whole steps. The two at the edge of the tile are where the sides of terrain.body are. */
+  /* A line of the grid, in whole steps. The two at the edge of the tile are a little inside the sides of terrain.body,
+   * which are at the truncated places. */
   double place(int line, double origin, int count) const
   {
     const double at = origin + double(line) / cells_.steps() * field_.h;
-    const bool is_edge = line == cells_.margin() || line == count - cells_.margin();
-    return is_edge ? std::trunc(at) : std::round(at);
+    return line == cells_.margin()         ? std::trunc(at) + kEndInside :
+           line == count - cells_.margin() ? std::trunc(at) - kEndInside :
+                                             std::round(at);
   }
   /* In gaps of the fine grid from the south-western corner of the tile. */
   int fine(int line) const

@@ -152,6 +152,41 @@ private:
   std::map<std::pair<int, int>, std::vector<size_t>> squares_;
 };
 
+/** Whether the water has @p ends ends at the edge of the tile, which is at @p half_x and @p half_y, and whether they are
+ * as they should be: each is 1/256 m inside the edge, so that it isn't in one plane with the side of the ground, and the
+ * ground there is higher than its lower border. */
+inline bool has_good_ends(const DrawnBody &water, const DrawnBody &ground, double half_x, double half_y, size_t ends)
+{
+  const double last[2] = {half_x - 1.0 / 256, half_y - 1.0 / 256};
+  std::set<std::pair<size_t, bool>> found;
+  std::map<std::pair<double, double>, double> foot;
+  for (const DrawnTriangle &t : water.triangles()) {
+    for (size_t c = 0; c < 2; c++) {
+      bool is_end = t.name == "water_side";
+      for (const Spot &p : t.corners) {
+        if (std::fabs(p[c]) > last[c]) {
+          return false;
+        }
+        is_end = is_end && p[c] == (t.corners[0][c] > 0 ? last[c] : -last[c]);
+      }
+      if (!is_end) {
+        continue;
+      }
+      found.insert({c, t.corners[0][c] > 0});
+      for (const Spot &p : t.corners) {
+        const auto at = foot.emplace(std::pair{p[0], p[1]}, p[2]).first;
+        at->second = std::min(at->second, p[2]);
+      }
+    }
+  }
+  for (const auto &[at, z] : foot) {
+    if (!(ground.height(at.first, at.second) > z)) {
+      return false;
+    }
+  }
+  return found.size() == ends;
+}
+
 /** Where the drawn ground is lower than the water beside it, so that one sees a side of the water: how long that is, of
  * how much, and how high. Not at the edge of the tile, which is at @p half_x and @p half_y. */
 struct ShoreGaps {
@@ -160,7 +195,8 @@ struct ShoreGaps {
   void add(const DrawnBody &water, const DrawnBody &ground, double half_x, double half_y)
   {
     water.each_rim([&](const Spot &a, const Spot &b) {
-      const auto on_edge = [](double p, double q, double half) { return p == q && std::fabs(p) > half - 1e-3; };
+      /* the water ends about 4 mm before it */
+      const auto on_edge = [](double p, double q, double half) { return p == q && std::fabs(p) > half - 0.01; };
       if (on_edge(a[0], b[0], half_x) || on_edge(a[1], b[1], half_y)) {
         return;
       }

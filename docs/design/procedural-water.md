@@ -72,7 +72,7 @@ These are the numbers that you will want to change. The root is `d6`, so `d6/23.
 - **The level decides the shore,** and not the outline. Take a level about half a metre below the lowest place on the rim. If it is too high, the message names the highest level that works.
 - **A shallow bank** makes a wide shore, which moves far when the level changes. In the example, half a metre changes the area of the lake by about 15%.
 - **Several lakes** are several rows. Lakes with one level may lie side by side. With different levels they need land between them, 1.75 times the distance between two samples.
-- **A lake that ends at the edge of the tile** needs `closed` = false. The body is cut off there.
+- **A lake that ends at the edge of the tile** needs `closed` = false. The body is cut off there, 4 mm inside the edge ([why](#the-body)).
 - **Sizes:** `areas`, `volumes` and `deepest` have a value for each row, for the part in the tile.
 
 ## A river
@@ -137,6 +137,7 @@ A road stops at both banks, or it crosses on a dam. What goes into the gap is in
 - **Classes of its faces:** `water` is the surface, `water_bed` the bed, and `water_side` the upright sides.
 - **It goes into the bank,** where the ground hides its edge. With samples 2 m apart it is at most 1.5 m, and with 5 m 3.6 m. So a cut shows a strip of water in the bank, and a list of overlapping parts has ground and water.
 - **It goes 10 cm into the ground** below the bed.
+- **At the edge of the tile it ends 4 mm inside** (1/256 m). In one plane with the side of the ground, the 10 cm of water in the ground would flicker. From very near, one sees a strip of the bed, 4 mm wide, in front of the water's end.
 - **`steps` = 2** is for very large lakes: about four times as fast, but it goes twice as far into the bank, and gaps can show at steep shores.
 - **Names stay** when something changes elsewhere. A change at one lake leaves the ids of the others.
 
@@ -243,7 +244,7 @@ Lengths are in metres. A value without a default has to be given.
 - **Two rivers can't join, and no river leaves a lake.** So there is no chain of lakes, and no river that splits.
 - **No waterfalls.** A river falls by at most 25%.
 - **Rough ground:** where the ground goes up and down by several metres within a few samples, most rivers are refused.
-- **Tiles side by side** weren't tried.
+- **Tiles side by side:** there is a slit of 8 mm between the waters of two tiles, as each ends 4 mm before the edge. It shows as a thin line from near. Only two equal tiles were drawn beside each other, and nothing makes the surfaces of two different tiles meet.
 - **Size:** at most 2,097,152 samples, such as 1,448 x 1,448, and 65,000 lakes. Levels are between -8192 and 8192 m.
 
 ## For code

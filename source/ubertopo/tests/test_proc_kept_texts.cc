@@ -87,9 +87,9 @@ constexpr Kept kKept[] = {
     {"outline-house-1", "a2bd235d9b793202f8a5edff530649c1", "480c3109a49582922701952377477365",
      "b64110af2b82a0e8c5c10a0d7f94fa85", "1(1)", true},
     {"lake-and-river-1", "f37298c8eb8229c57934bba1156bcd0e", "83318afd3b1b27982fa172f20cf7fa0e",
-     "559dc83e886b3e062abfca9b1417cd2b", "1(1) 1(1) 50(2) 1", true},
+     "f45923d3457838d8eaac4e9708861d66", "1(1) 1(1) 50(2) 1", true},
     {"bridge-and-culvert-1", "f2e7149d933e4f69697dd26da2f383b0", "3330277412a2edbce24db5144805b4de",
-     "39e259ba6331ae744e938456188aad2d",
+     "50388a27dcec3bce411953cf6a2f8876",
      "1(1) 1(1) 1(1) [deck 1(1) piers 1(1) left bar 1(1) left posts 9(1) right bar 1(1) right posts 9(1)] 2", true},
 };
 

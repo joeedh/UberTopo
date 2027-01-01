@@ -353,3 +353,13 @@ Part of [the debugging guide](../debugging.md): flaky, slow or vacuous tests, mu
 - **Cause:** the checks compared the angle between two faces with a fixed limit. On a small body, rounding tilts faces by more than that.
 - **How to tell:** compare with the same body in `double`. If the faces that the chamfers follow are the same and the points agree within a few steps, the check is wrong.
 - **Fix / technique:** don't raise the limit. Ask for what has to be true, for example that a contact line lies in the plane of its face. Where rounding leaves two readings open, accept a result that fits either of them as a whole.
+
+## Two bodies pass every check, but flicker where they end together
+
+- **Symptom:** in pictures of `bridge_and_culvert`, a strip of 10 cm along the water's end at the edge of the tile flickered between
+  blue and brown. Both bodies passed the full check.
+- **Cause:** the water reaches 10 cm into the ground, and its end was in one plane with the side of the ground. The full check
+  looks at one body at a time, no test compared the two, and a small renderer that draws the ground first always shows the ground in a tie.
+- **Fix / technique:** the water ends 1/256 m inside the edge. To find such places, draw the picture twice with one body moved by
+  0.2 mm towards the camera and away from it, and mark the pixels that differ. `has_good_ends` in
+  `tests/support/water_bodies.h` tests the distance between the planes instead.

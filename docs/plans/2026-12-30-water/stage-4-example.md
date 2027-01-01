@@ -143,21 +143,14 @@ All are compiled, and **none was run**.
 - **`test_proc_lake_and_river.cc`,** in the group `proof`: the texts and hashes with 1, 3 and 16 threads, sizes and numbers of faces, the full check of both bodies, trees on dry grass, a dry road, six other sets of values, and two that are refused. The numbers in it come from throwaway programs with the same values. It should take about 7 s, half of that for the full checks.
 - **`test_proc_kept_texts.cc`** has a row for `lake-and-river-1`. A throwaway program worked out its hash, with a second version of the test's format. So if only this hash is wrong when the test runs for the first time, that program may be the cause. `test_proc_kept_texts --describe` prints the row.
 
-### The kept document is missing
+### The kept document
 
-A document is made by the test program itself, which may not run at present. To add it:
-
-1. Add the row `{"lake-and-river-1", "", "", true}` to `kKept` in `test_dcc_proc_generated_kept.cc`.
-2. Build it and run `test_dcc_proc_generated_kept --write FOLDER`, with a folder outside the repository.
-3. Copy only `lake-and-river-1.document` and `lake-and-river-1.expected.txt` to `tests/data/proc/kept/documents/`.
-4. Run it with `--describe`, and put the two hashes that it prints into the row.
-
-Until then, that test's comment that every pair of kept texts has a document isn't true. No test fails because of it.
+`lake-and-river-1.document` was added on 2027-01-01, after the [repair at the edge of the tile](edge-of-the-tile.md). `test_dcc_proc_generated_kept --write` made it, and the test itself hasn't been run on it yet.
 
 ## What differs from the plan
 
 - **`ground.descend` lowers the line before steep places,** which the plan doesn't say.
-- **No kept document yet,** as described above.
+- **The kept document came later,** as described above.
 
 ## What was not checked
 

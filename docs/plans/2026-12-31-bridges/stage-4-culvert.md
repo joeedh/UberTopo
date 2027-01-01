@@ -1,6 +1,6 @@
 # Bridges, stage 4: culverts and the example
 
-- **Status:** built on the branch `procedural/bridges-culvert` on 2026-12-31. The permanent tests are compiled, but **not run yet**, as the owner asked. The numbers here come from throwaway programs that run graphs with the real ops. A [kept document](#the-kept-document-is-missing) is missing.
+- **Status:** built on the branch `procedural/bridges-culvert` on 2026-12-31. The permanent tests are compiled, but **not run yet**, as the owner asked. The numbers here come from throwaway programs that run graphs with the real ops. The [kept document](#the-kept-document) was added on 2027-01-01.
 - **Plan:** [2026-12-31-bridges.md](../2026-12-31-bridges.md), "Culverts". **Guide:** [procedural-culverts.md](../../design/procedural-culverts.md). **Before it:** the [pressure test](pressure-test-culvert.md) of a first prototype.
 
 ## What was built
@@ -133,16 +133,9 @@ All are compiled, and **none was run**. Their numbers come from throwaway progra
 - **`test_proc_kept_texts`** has a row for `bridge-and-culvert-1`, whose files in `tests/data/proc/kept/` are those of the example.
 - **`all_ops.txt`** has a line for the op. A throwaway program compared it with the table of ops.
 
-### The kept document is missing
+### The kept document
 
-A document is made by the test program itself, which may not run at present. To add it:
-
-1. Add the row `{"bridge-and-culvert-1", "", "", true}` to `kKept` in `source/ubertopo/tests/dcc/test_dcc_proc_generated_kept.cc`.
-2. Build it and run `test_dcc_proc_generated_kept --write FOLDER`, with a folder outside the repository.
-3. Copy only `bridge-and-culvert-1.document` and `bridge-and-culvert-1.expected.txt` to `source/ubertopo/tests/data/proc/kept/documents/`.
-4. Run it with `--describe`, and put the two hashes that it prints into the row.
-
-The document for `lake-and-river-1` is [missing too](../2026-12-30-water/stage-4-example.md#the-kept-document-is-missing), and both can be made in one go.
+`bridge-and-culvert-1.document` was added on 2027-01-01, after the [repair at the edge of the tile](../2026-12-30-water/edge-of-the-tile.md). `test_dcc_proc_generated_kept --write` made it, and the test itself hasn't been run on it yet.
 
 ## Known faults
 
