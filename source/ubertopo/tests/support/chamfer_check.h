@@ -161,7 +161,7 @@ struct Entries {
 template <typename P> struct Closing {
   ops::CornerPlane name;
   std::vector<int> at;
-  /* itself, or triangles that cover it if it is only nearly flat */
+  /* Holds the face itself. A nearly flat face is covered by triangles instead. */
   std::vector<ex::FaceIn<P>> parts;
 };
 
@@ -176,8 +176,8 @@ struct Polygons {
   }
 };
 
-/* Checks the outlines and the new edges of a way: null if all is well. The points of the way are the first ones in @p w,
- * with the same numbers. */
+/* Checks the outlines and the new edges of a way: null if all is well. @p w must start with the points of the way,
+ * under the same numbers. */
 template <typename P>
 const char *wrong_outlines(const ex::Corner &c, const Entries &entries, const ops::ChamferCorner &in,
                            const ops::CornerWay &way, ex::World &w, const std::vector<Closing<P>> &closing, Polygons &out)
@@ -326,7 +326,7 @@ const char *wrong_outlines(const ex::Corner &c, const Entries &entries, const op
   return nullptr;
 }
 
-/* One way of the solver as exact polygons: null if all is well, or what is wrong. */
+/* Checks one solver way as exact polygons. Returns null on success and otherwise describes the fault. */
 inline const char *wrong_with(const ex::Corner &c, const ops::ChamferCorner &in, const ops::CornerWay &way)
 {
   const int k = int(c.size());

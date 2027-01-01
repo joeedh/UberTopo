@@ -1,7 +1,8 @@
 #pragma once
 
 /** \file
- * Graphs in the form that is evaluated: the whole one of a model, and shorter ones that hold in a box. */
+ * Declares the evaluable form of a model's graph. This form covers both the whole graph and the shorter graphs that are
+ * valid inside a box. */
 
 #include <cstdint>
 

@@ -92,7 +92,7 @@ payloads, instancing — the right conceptual model for overrides and interchang
 
 ## 2. Cross-cutting failures (what "90s foundations" means here)
 
-1. **Index-based identity** everywhere → randomness, edits and caches are unstable.
+1. The system uses **index-based identity** everywhere, so inserting or deleting an element changes random values, edits and caches.
 2. **Node-granular invalidation** with no early cutoff → edits cost O(world).
 3. **Mutable, side-effectful evaluation** (scripts, global RNG, expression references) →
    caching, parallelism and determinism are best-effort.

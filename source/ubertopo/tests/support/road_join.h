@@ -1,8 +1,8 @@
 #pragma once
 
-/* What can be seen where the piece at the end of a drive meets the lane of the road: only their asphalt, and not the
- * gravel of the shoulder that goes on below them (docs/design/procedural-drive-joins-road.md). It is measured on the
- * triangles that a host draws, from above and with low rays. */
+/* Measures the visible surface where the end piece of a drive meets the road lane. Only asphalt should show, and the
+ * shoulder gravel below must stay hidden (docs/design/procedural-drive-joins-road.md). The check casts rays from above
+ * and low rays against the triangles that a host draws. */
 
 #include "road_apron.h"
 #include "site_scene.h"

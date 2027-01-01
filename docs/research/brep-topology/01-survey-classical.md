@@ -76,8 +76,8 @@ References: Baumgart, "A polyhedron representation for computer vision", AFIPS 1
   ("rings") are first-class, and the Euler operators `kemr`/`mekr` create and destroy
   rings. This is the textbook manifold solid modeler. Mäntylä's book is still the best
   single reference for the operator layer.
-* **Kettner's CGAL design** (1999) separates combinatorics from geometry. It is the
-  ancestor of CGAL `Polyhedron_3` and `Surface_mesh`.
+* **Kettner's CGAL design** (1999) separates combinatorics from geometry. CGAL's `Polyhedron_3` and
+  `Surface_mesh` descend from this design.
 * **Limits:** a half-edge has exactly one twin, so an edge has ≤ 2 faces. A vertex
   stores one outgoing half-edge, so it has a single fan. Both limits rule out
   non-manifold edges and non-manifold vertices. There is no region concept beyond
@@ -96,8 +96,8 @@ manifold surfaces: rendering LODs, subdivision, remeshing.
 * One record per edge holds 4 directed edges: the edge, its reverse, and the two dual
   edges. Navigation uses `Onext` and `Rot` (plus `Flip` for non-orientable surfaces).
   The single topological operator is `Splice`.
-* It represents a subdivision **and its dual** at the same time. This is elegant for
-  Delaunay/Voronoi computations.
+* Guibas and Stolfi's quad-edge structure stores a subdivision **and the dual subdivision** together. That property
+  makes Delaunay and Voronoi computations elegant.
 * Faces are *orbits* of `Lnext`, so a face is by definition a single boundary
   cycle. **Faces with holes cannot be expressed** except with bridge edges.
   Manifold 2D subdivisions only.
@@ -108,8 +108,8 @@ manifold surfaces: rendering LODs, subdivision, remeshing.
 
 ## 5. Radial-edge structure (Weiler, 1986 thesis; 1988)
 
-Weiler's thesis *Topological Structures for Geometric Modeling* (RPI, 1986) is the
-foundational non-manifold B-rep. The hierarchy is:
+Weiler's thesis *Topological Structures for Geometric Modeling* (RPI, 1986) laid the foundation for
+non-manifold B-reps. The hierarchy is:
 
 ```
 Model
@@ -166,8 +166,8 @@ geometric models", *CAD* 25(2), 1993.
   that keeps *every* intersection cell. A Boolean result is then just a *selection* of
   cells. Changing union to difference re-selects without recomputing intersections.
 * **Verdict:** highly relevant. "Merge + select" is the right model for procedural
-  pipelines and LOD (re-evaluate cheaply, keep provenance). It is also the same idea as
-  SGC and as modern *mesh arrangements* (Zhou et al. 2016).
+  pipelines and LOD (re-evaluate cheaply, keep provenance). SGC and modern *mesh arrangements* (Zhou
+  et al. 2016) use the "merge + select" idea too.
 
 ## 8. Selective Geometric Complexes (Rossignac & O'Connor, 1989)
 
@@ -202,8 +202,8 @@ incomplete boundaries" (IFIP *Geometric Modeling for Product Engineering*, 1989)
   information: radial order around edges and cyclic order around vertices.
 * Emphasis on representing **ordering** compactly, and on two classes of operators
   (neighbourhood and boundary).
-* **Verdict:** confirms the right abstraction: *adjacency relations between cells,
-  with ordering where geometry demands it*. A coupling entity is a general version of
+* **Verdict:** this work confirms that the right abstraction stores *adjacency relations between
+  cells, with ordering where geometry demands it*. A coupling entity is a general version of
   "use". Every design is a choice of which couplings to materialize.
 
 ## 10. Partial Entity Structure (Lee & Lee, 2001)
@@ -233,8 +233,8 @@ quasi-manifolds", *IJCGA* 4(3), 1994. The standard reference is Damiand & Lienha
 *Combinatorial Maps* (CRC, 2014).
 
 * A **dart** is a (vertex, edge, face, volume) "flag". An n-G-map is a set of darts
-  with n+1 involutions α0…αn. Cells are **orbits**: for example, a face is the orbit
-  ⟨α0, α1⟩. The *combinatorial* map (n-map) halves the darts by using orientation
+  with n+1 involutions α0…αn. A G-map defines each cell as an **orbit**. For example, the orbit ⟨α0,
+  α1⟩ forms a face. The *combinatorial* map (n-map) halves the darts by using orientation
   (β1 is a permutation, the others involutions), but it is orientable only.
 * Dimension-independent: the same code handles 2D, 3D, and nD. The operations are
   `sew` and `unsew` along αi. Attributes attach to i-cells.

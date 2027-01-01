@@ -104,7 +104,8 @@ inline std::string add_line_ends(DefMaker &d, const std::string &copies, const s
                              {"by", "copy_of"},
                              {"prefix", "mast_"}});
 }
-/** What two ends of a wire have equal: the mast after the first is that of the second, and the slot is the same. */
+/** The key that two wire ends share: the mast after the first end equals the mast of the second, and the slots
+ * match. */
 inline const ColumnNames kNextMast = {{"mast_next", "copy_of"}, {"slot", ""}};
 
 inline std::string add_line_wires(DefMaker &d, const std::string &pairs, double sag = 0.5)
@@ -212,8 +213,8 @@ inline std::vector<DefMaker> mast_line_merged_defs()
   const std::string pairs = add_equal_join(d, ends, ends, kNextMast, t, once);
   const std::string wires = add_tables(d, {{"wires", add_line_wires(d, pairs)}});
 
-  /* A larger arm that lies beside the line. It is no copy, and it isn't attached to a pole, so merge fills in the
-   * columns that say so. The sizes of the other arms are filled in too. */
+  /* A larger arm that lies beside the line. The larger arm is not a copy and is not attached to a pole, so merge fills
+   * in the columns that record both facts. The sizes of the other arms are filled in too. */
   std::string place = d.add("place.points", {{"points", place_list({{"spare", 20, 60, 30}}, t)}});
   /* A call that needs two new nodes gets them from variables. Compilers evaluate the arguments of a call in different
    * orders, and then the text would have the nodes in another order. */

@@ -6,7 +6,7 @@
 ## In short
 
 - An object's data can be a block of the type `ubertopo.Generated`. It names a graph, and shows what the graph makes.
-- The document saves the graph and the name of the output, not the mesh.
+- A saved document stores the graph and the name of the output, but doesn't store the mesh.
 - **The host has to run the graphs,** with one call before it evaluates or draws the scene. Without that call the blocks are empty.
 
 ## Set up
@@ -56,7 +56,7 @@ for (const ubertopo::dcc::GeneratedRun &run : *runs) {
 
 **It refuses:**
 
-| Status | When |
+| Status | Condition that gives the status |
 |---|---|
 | `Busy` | coredcc is evaluating a graph or a scene, or the document is being loaded, saved or swept |
 | `FailedPrecondition` | The context is of another document, or the kit isn't loaded |
@@ -100,7 +100,7 @@ for (const ubertopo::dcc::GeneratedRun &run : *runs) {
 | An output is a table that can't be drawn, such as one with a size of 0 | Those that show this output |
 | The graph can't be run at all: an input without a value, a node with an unknown type, a list in which two rows have the same key | All blocks of the graph |
 
-- **A block with an empty `output` shows all outputs that can be drawn,** so an error in one of them empties it. It reports the first error: errors of the run come before tables that can't be drawn. An error in an output of another type, such as a number, doesn't touch it.
+- **A block with an empty `output` shows all outputs that can be drawn,** so an error in one of them empties it. The block reports the first error, and errors from the run take priority over errors about tables that can't be drawn. The block ignores errors in outputs of other types, such as a number.
 - **Give each part of a site a block and an output of its own.** Then an error leaves the other parts visible.
 - **Feedback that fails** doesn't make a block `Failed`. A block always shows the first step, which doesn't need what the feedback writes.
 
@@ -129,22 +129,22 @@ for (const ubertopo::dcc::UnshownError &e : ubertopo::dcc::generated_unshown_err
 - **One mesh** through coredcc's `RenderGeometry`, in metres, with a normal for each corner of a triangle, and a face number and a material number for each triangle. All placed parts are in it, but no wires. If the host asked for [bodies as copies](#bodies-as-copies), those are missing too.
 - **The wires** through coredcc's `RenderInstances`, as copies of a few thin tubes ([below](#wires)). Bodies as copies follow them in the same list.
 - **A host has to read both.** A block can show only copies. Its mesh has no vertices then.
-- **Normals:** in a flat face all corners have the normal of the face. In a curved face, such as ground or a road, they differ, so a renderer has to read the normal of each corner to show it smooth. Two faces that meet don't share normals.
+- All corners of a flat face have the normal of the face. In a curved face, such as ground or a road, they differ, so a renderer has to read the normal of each corner to show it smooth. Two faces that meet don't share normals.
 - There are no UVs yet.
 - **Single faces that enclose nothing are drawn from their front only.** A click hits them from both sides.
 - **A solid is seen from every side,** if the graph states that it is solid (`inside` of `proc.body.finish`). The front of an extruded block's lowest floor is up, and so inside the solid. The mesh has the triangles and the normals of such a face the other way round ([more](../plans/2026-12-30-solid-bottoms.md)). The face keeps its key, its number and its member `normal`.
-- **The lowest floor of a building with rooms is seen from its room only,** and not from below.
+- In a building with rooms, the lowest floor is visible only from inside the room above, not from below.
 - Several blocks can share one mesh. It never changes: `update` gives the block another one.
 - `localBounds` is around the mesh and all copies. With turned bodies as copies it can be a little larger than without, but never smaller.
 - **Large bodies aren't split into triangles again** while a block of the document shows them. `Generators` keeps the triangles of bodies with 2,000 or more, but not of copies. A tile of 2 km takes 9.5 MB ([more](../plans/2026-12-27-vegetation-stand-outcome/stage-9b-updates.md)).
-- **Threads:** the last reference to a `PlacedMesh` has to go on the document's thread.
+- Release the last reference to a `PlacedMesh` on the document's thread.
 
 ## Wires
 
 - **Each wire is a copy of a tube with six sides,** as thick as the graph states. Its ends are closed. It bends in as many pieces as it needs to stay within half its radius of the curve, up to 256.
 - **Wires of one shape share a tube.** On level ground a whole line needs one or a few. On uneven ground nearly every pair of poles needs its own.
 - **How to know that a copy is a wire:** `generated_copy(block, place).kind` is `Wire` ([below](#bodies-as-copies)). All copies are wires as long as the host doesn't ask for bodies as copies.
-- **What a tube has:** positions, normals, and the face number 0. No UVs.
+- A tube has positions, normals, and the face number 0, but no UVs.
 - **The material** is a name that belongs to the copy. A wire without a name of its own has that of the placed part that it is in.
 - **`instancesVersion` has nothing to do with `version`.** It stays if an update changes the mesh and no wire, so what was made for the wires can be kept. Without copies the list is empty.
 - **Keys:** `instanceKey` names a wire as long as the graph makes it, also if a pole moves or the document is loaded again. A tube's key is made from its shape, so two blocks can share it.
@@ -160,10 +160,10 @@ for (const ubertopo::dcc::UnshownError &e : ubertopo::dcc::generated_unshown_err
   ```
 
   The next `update` brings every block over. All `Generators` of a document need the same setting. Nothing of it is saved.
-- **Which bodies:** those that are drawn the same at least 8 times in the block, have at least 100 triangles, and enclose exactly one space that isn't stated empty. All others stay in the mesh, such as fence posts with 12 triangles, rooms and sheets.
-- **What "the same" means:** the same shape, normals and materials. Classes and ids can differ, so ask for a face through the functions below, and never through the prototype.
+- **Which bodies:** those that are drawn the same at least 8 times in the block, have at least 100 triangles, and enclose exactly one space that isn't stated empty. Bodies that fail these conditions stay in the mesh. Examples are fence posts with 12 triangles, rooms and sheets.
+- Two bodies count as the same if the bodies have the same shape, normals and materials. Classes and ids can differ, so ask for a face through the functions below, and never through the prototype.
 - **Where they are in the list:** after the wires, in the order of the placements. The material `-1` of a copy means that the prototype has the materials.
-- **Face numbers:** the attribute `Face` of a prototype is the row of the face in its body. These functions (`generated_faces.h`) lead to the number that the face has without copies, and back:
+- In a prototype, the attribute `Face` holds the row of the face in the prototype's body. These functions (`generated_faces.h`) lead to the number that the face has without copies, and back:
 
   | Function | What it gives |
   |---|---|
@@ -189,7 +189,7 @@ for (const ubertopo::dcc::UnshownError &e : ubertopo::dcc::generated_unshown_err
   | `pickRegion` | With the domain `Face`: the numbers in the picture | With the domain `Instance`: the places, with their keys | As a wire |
 
 - The domain of a hit is `Face` for all, so **look at `instance` first.**
-- **A rectangle takes a face or a copy if it touches it.** The air beside a hanging wire selects nothing. A selection of objects takes the object if it touches a face or a copy.
+- A selection rectangle selects any face or copy that the rectangle touches. The air beside a hanging wire selects nothing. A selection of objects takes the object if it touches a face or a copy.
 - **A click on a wall beside a wire gives the wall,** also with a pick radius. With nothing behind the wire, the radius helps to hit it.
 - **To turn a hit into the number of a face and back:**
 
@@ -202,17 +202,17 @@ for (const ubertopo::dcc::UnshownError &e : ubertopo::dcc::generated_unshown_err
   ```
 
 - **All these numbers belong to one mesh.** After `update` shows something new, the same number can be another face. To keep a face, make a reference to it ([below](#faces)). The places of copies belong to one list in the same way; keep a copy by its key.
-- **A hit's `normal` is that of the face as it is drawn.** At the bottom of a solid block it looks down, out of the solid. The member `normal` of that face looks up ([below](#faces)).
+- The `normal` of a hit is the normal of the drawn face. At the bottom of a solid block it looks down, out of the solid. The member `normal` of that face looks up ([below](#faces)).
 - **A click answers for the last `update`,** so call `update` before it.
 - **The first pick on a new mesh takes longer:** 1.3 ms for a building with 3 storeys, 5 ms with 30, 13 ms for a line with 1,050 poles and 4,200 wires. Later ones take about 0.005 to 0.02 ms, or 10 ms if you look along that whole line.
 - With bodies as copies the first pick took 11 to 25 ms for that line, and 5 to 9 instead of 3 to 4 for 2,000 posts.
 - **A rectangle around that whole line** takes 10 ms for its 283,000 faces and 2 ms for its wires.
-- **Threads:** pick on the document's thread only.
+- Call the pick functions only on the document's thread.
 
 ## Faces
 
 - **The block's collection `faces` has every face,** also those that aren't drawn. It is empty while the block shows nothing.
-- **There are two ways to name a face in it:**
+- You can name a face in the assembly in two ways:
 
   | Path | What it means |
   |---|---|
@@ -266,10 +266,10 @@ Graphs often make parts from a table with a row for each building or lamp. `rowK
 | The left leaf of a gate that is copied to three places | `left` | `yard` |
 | A tree, a fence post or the ground, which no single row made | Empty | Empty |
 
-- **The column is always `key`.** `rowKey` reads it in the table that the output has. `copyRowKey` reads it in the table that `assembly.place` got as `frames`.
+- The key column is always named `key`. The function `rowKey` reads the column in the table that the output has. `copyRowKey` reads it in the table that `assembly.place` got as `frames`.
 - **A member is empty** if there is no such row, if the table has no column `key`, if the column isn't text, or if the text is empty.
-- **A graph can write what it wants into `key`.** The members give that text, which can differ from the one in the author's list.
-- **A copy of a copy gives the outermost row.** If a group of two lamps is copied to `yard` and `lot`, a lamp gives `yard`, and nothing says which of the two it is.
+- A graph can write any text into `key`. The members return the written text, which can differ from the one in the author's list.
+- For a copy of a copy, the members give the row of the outermost copy. If a group of two lamps is copied to `yard` and `lot`, a lamp gives `yard`, and the members don't tell the two lamps apart.
 - **A change of only the key of a copy's row isn't announced,** because the picture stays the same: `GeneratedRun::changed` is false, and `version` stays. The members give the new text after the `update`. So read them when you need them, or again after each `update`.
 - A change of a part's own key is announced like any other change, because the key is in the output.
 - **If a placement is in several outputs that the block shows,** the first output with a key for it counts.
@@ -280,7 +280,7 @@ Graphs often make parts from a table with a row for each building or lamp. `rowK
 ### The table of a part
 
 - **`GeneratedOutput::tables`** has the name of the table that each placement of `mesh` comes from, such as `fence posts`. `table(i)` takes the place in `PlacedMesh::placements`, and wires have a name too.
-- The name is the one in the assembly. For a single body, and for a table that is an output itself, it is the name of the output.
+- The name is the one in the assembly. For a single body, and for a table that is an output itself, the name is the name of the output.
 - **If a part is drawn once although several tables have it,** the first table counts.
 - **The names belong to the block and not to the mesh.** Two blocks can share a mesh and have other names, if they show different outputs with equal parts. A change of only a name isn't announced, like that of the key of a copy's row.
 - Only C++ code can ask for them, and no member of a face gives them. The command [`ubertopo.generated.overlaps`](#parts-that-stand-in-each-other) names them in its answer.
@@ -290,7 +290,7 @@ Graphs often make parts from a table with a row for each building or lamp. `rowK
 - **`generated_spaces(generated)`** (`generated_faces.h`) says which space is behind and in front of each face, and whether a space is solid or empty. The result has the type `RenderSpaces`, like that of `render_spaces()` for a complex.
 - Behind and in front are meant as the face is drawn. So a solid block is behind its bottom.
 - The faces have their numbers in the picture. Each placement has spaces of its own, and only the outside, number 0, is shared.
-- **`NotStated`** means that the graph doesn't say what is solid, for example for a fence of sheets.
+- The value `NotStated` means that the graph doesn't say which parts are solid, for example for a fence of sheets.
 - **A building of single faces** has one empty space for each storey. A cut shows open rooms and fills nothing, and the walls are lines without thickness.
 - Each call goes through all faces: 5 ms for 268,000. Keep the result as long as the block's `version` stays.
 
@@ -334,7 +334,7 @@ Graphs often make parts from a table with a row for each building or lamp. `rowK
 | `undecided`, `skipped` | Two tables and a `pairCount`: pairs that were given up, and pairs that weren't compared because of the limit of work |
 | `notes` | Texts: what `leaveOut` hides, wires, parts that enclose nothing, two objects that show the same parts in one place |
 
-**A group** has these fields for its side A, and the same for B:
+Each group has the following fields for side A of the group, and the same fields for side B:
 
 | Field | What it is |
 |---|---|

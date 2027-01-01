@@ -17,14 +17,14 @@ Face ──0..n──► Loop ──cycle──► Coedge ──uses──► Ed
 Vertex.container / Edge.container ──► Face | Region     (inclusions)
 ```
 
-| Entity | Dim | What it is |
+| Entity | Dim | Description |
 |---|---|---|
 | **Vertex** | 0 | A point. It may bound edges, or be *included* in a face or region (sensor, benchmark). |
 | **Edge** | 1 | A curve segment between two vertices, which may coincide for a closed edge. It may bound faces through coedges, or be a **wire** included in a face or region (power line, centreline). |
-| **Coedge** | — | One use of an edge by one loop of one face. There is one coedge per face–edge incidence, *not* per face side. Same role as Sculptcore's `CORNER` and BMesh's loop. |
+| **Coedge** | — | One use of an edge by one loop of one face. Each face–edge incidence gets one coedge, so the count does not depend on face sides. Coedges play the role of Sculptcore's `CORNER` and BMesh's loop. |
 | **Loop** | — | A closed cycle of coedges bounding a face, either an outer boundary or a hole. Same role as Sculptcore's `LIST`. |
-| **Face** | 2 | A bounded piece of a surface with **0..n loops**. It has two **sides**, and each side names a Region. |
-| **FaceSide** | — | `(face, side)` with `side ∈ {FRONT=0, BACK=1}`. Implicit index `2·face + side`. It has no table of its own, only an attribute domain. |
+| **Face** | 2 | A bounded piece of a surface with **0..n loops**. A face has two **sides**. Each side of the face names a Region. |
+| **FaceSide** | — | One side of a face, written `(face, side)` with `side ∈ {FRONT=0, BACK=1}`. The code computes the index of a FaceSide as `2·face + side`. FaceSide has an attribute domain and no table of its own. |
 | **Shell** | — | A connected set of face sides that bound one region (§6). |
 | **Region** | 3 | A volume cell: a room, a wall solid, water, soil, air, or a vegetation medium. Index 0 is always the **unbounded region**. |
 
@@ -87,7 +87,7 @@ topology (authoritative); `D` means derived (rebuildable from the `T` columns).
 Thirty bits gives about 10⁹ elements per tile, well beyond any tile budget.
 
 **Orientation conventions:**
-- A face's **FRONT** side is the side its (sense-corrected) surface normal points into.
+- The (sense-corrected) surface normal of a face points into the face's **FRONT** side.
 - Every loop is oriented so that the face interior lies to the **left** of each coedge
   when viewed from the front. Outer loops therefore run counter-clockwise and holes
   clockwise when seen from the front.
@@ -108,8 +108,8 @@ A face holds a singly linked list of loops (`.f.l`, `.l.next`).
   loop's edges through the radial cycle. That aperture face can be glazing (a physical
   face with materials) or a virtual partition (an acoustic or visibility portal between
   regions).
-- **Loopless faces** (`.f.l == NONE`) are allowed only on closed surfaces (sphere,
-  torus), never on planes.
+- Closed surfaces (sphere, torus) may carry **loopless faces** (`.f.l == NONE`). Planes
+  may never carry a loopless face.
 - A face must not use the same edge twice. Slits and cracks inside a face are
   **included edges** (§5), not loop members.
 
@@ -132,7 +132,7 @@ Coedges around an edge are kept in **counter-clockwise order about the edge dire
   cycle with at most a handful of comparisons. The frozen rebuild sorts all of them in
   parallel.
 
-**The wedge rule.** This is what makes regions work. For a coedge `c` of face `f`, the
+The region code relies on **the wedge rule** to match face sides. For a coedge `c` of face `f`, the
 side of `f` that faces the wedge between `c` and `radial_next(c)` is:
 
 ```
@@ -167,8 +167,8 @@ every edge. Shell and region construction (§6) are flood fills over the wedge r
 edges) are **derived**. They are built lazily as CSR from the container columns and
 invalidated by the topology version. Nothing on the edit path maintains them.
 
-**Instanced bodies** (trees, vehicles, street furniture) are *not* cells. They are
-separate prototype complexes placed by reference plus transform inside a region, at the
+The complex creates no cells for **instanced bodies** (trees, vehicles, street
+furniture). The scene stores each instanced body as a separate prototype complex placed by reference plus transform inside a region, at the
 scene/tile level (a later design). This avoids a forest of 10⁶ trees creating 10⁶
 cavities in the air region. Where an analysis needs one instance merged, it imprints a
 copy.
@@ -260,7 +260,7 @@ a medium, an optional region column, `medium.occupancy`, says whether a region i
   command that rebuilt regions and then refused would lose the redo of an earlier undo. Dirty
   regions are therefore read on a scratch copy first (both commands).
 - **Crossing solids are accepted, not checked** (owner, 2026-12-20). Solids that cross in one
-  complex make it invalid (`FaceIntersection`). A point cannot see nesting that is wrong: a room
+  complex make it invalid (`FaceIntersection`). The point test can miss wrong nesting. For example, a room
   crossing an L-shaped solid can become a hole in the L, and a point in both is marked as the room.
   Rejected: a face-intersection check around the point (costlier, and it still misses the nesting).
 - **Nearness:** a point is refused when it lies within `eps` of a face's triangulation,
@@ -282,13 +282,13 @@ a medium, an optional region column, `medium.occupancy`, says whether a region i
 
 ### 6.1 Sheets that cross each other
 
-- **A face can have the mark `mayCross`.** Two faces may cross, touch or lie flat on each other if both have it and
-  neither bounds a solid now (DEC-032, `topo/may_cross.h`). All other pairs are `FaceIntersection`.
+- **A face can have the mark `mayCross`.** Two faces may cross, touch or lie flat on each other if both faces have the mark and
+  neither face bounds a solid now (DEC-032, `topo/may_cross.h`). The validator reports every other such pair as `FaceIntersection`.
 - **Regions stay right,** because shells are found along shared edges. A crossing without an edge connects nothing, and both
   sides of a sheet are in one region.
 - **A face that bounds a solid keeps its mark,** but the mark does nothing. If the solid is opened, it counts again.
-- **When marked sheets come to enclose a solid,** `rebuild_regions` checks them again. If one of them still crosses something,
-  it is refused, and names both faces. Usually a new face closed the solid, but moving corners can do it too.
+- **When marked sheets come to enclose a solid,** `rebuild_regions` checks them again. The function refuses a sheet that still crosses
+  another face, and the error names both faces. Usually a new face closed the solid, but moving corners can do it too.
 - **What isn't noticed:** a sheet that is joined to a box by edges and also passes through its wall. Inside and outside are
   then connected along the sheet, so the box looks closed but encloses nothing.
   `ubertopo.complex.validate` lists such pairs in `crossingsJoined`.
@@ -298,7 +298,7 @@ a medium, an optional region column, `medium.occupancy`, says whether a region i
 
 ## 7. Primitive operations
 
-**Public construction** goes through **bulk builders**:
+Callers construct complexes through the public **bulk builders**:
 
 ```
 builder.emit_face(span<span<VertexKey>> loops, surface, region_hint[2])
@@ -308,8 +308,8 @@ builder.build(policy)   // weld by key, then link coedges, sort radial cycles,
                         // build regions; parallel and deterministic
 ```
 
-**Underneath** sit about 14 **journaled, invertible primitives**. They are the same
-family as Sculptcore's `make_*`/`kill_*` plus non-manifold extensions. Each emits
+The builders rest on about 14 **journaled, invertible primitives**. The primitives
+belong to the same family as Sculptcore's `make_*`/`kill_*` plus non-manifold extensions. Each emits
 propagation events for attributes ([03 §6](03-attributes.md#6-propagation)) and journal
 records ([04 §6](04-identity-versions-journal.md#6-journal)).
 
@@ -392,8 +392,8 @@ Sculptcore's `mesh_validate.h` census and Euler output. It does not assert.
 ## 9. Editable and frozen modes
 
 Both modes use the **same columns**. Freezing is compaction plus renumbering plus
-cache-building. It is not a format conversion; Blender's BMesh/Mesh split is the
-anti-pattern here.
+cache-building. Freezing does not convert between formats, and the design deliberately avoids a split
+like Blender's BMesh/Mesh.
 
 | | Editable | Frozen |
 |---|---|---|

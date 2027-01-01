@@ -44,8 +44,8 @@
  * and the test reads the corners in rank order, so the sequence of flips, as
  * pairs of vertices, depends only on the face's points and IDs: not on its
  * corner order (the loop heads), its row, or the thread count. Faces run in
- * parallel over fixed chunks and are written in row order. The cot test is
- * IEEE arithmetic and sqrt only, so it is the same on every platform (P1).
+ * parallel over fixed chunks and are written in row order. The cot test uses only
+ * IEEE arithmetic and sqrt, so the test gives identical results on every platform (P1).
  *
  * Flips change only the solver's operator. Everything that judges a result
  * (the guard rows, acceptance, metrics) reads T(f), the base (P3). */

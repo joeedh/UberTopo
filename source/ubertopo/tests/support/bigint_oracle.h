@@ -302,7 +302,7 @@ private:
     return 0;
   }
 
-  /* this += (negate ? -b : b), in place on the limbs. */
+  /* Adds b to this number in place on the limbs, or subtracts b if negate is set. */
   void add_signed(const BigInt &b, bool negate)
   {
     if (b.mag_.isEmpty()) {

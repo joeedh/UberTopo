@@ -1,7 +1,7 @@
 #pragma once
 
-/* The line and the lanes of a road at equal distances, for a good way beyond the tile. A road is fitted to the ground
- * on them, and it is found on them where one is over water. Lengths are in steps. */
+/* Samples of a road's line and lanes at equal distances, reaching well beyond the tile. The fit of the road to the
+ * ground uses these samples, as does the search for stretches over water. Lengths are in steps. */
 
 #include "ubertopo/gen/road/fit/road_frame.h"
 #include "ubertopo/gen/road/fit_corridor.h"

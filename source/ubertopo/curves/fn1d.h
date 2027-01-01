@@ -57,7 +57,7 @@ public:
   /** Piece containing s; at a breakpoint, Side picks the piece. s is clamped
    * to the domain. */
   int piece_at(double s, Side side = Side::Above) const;
-  /** The k-th derivative at s (k <= kMaxDegree + 1); *err bounds the rounding. */
+  /** Evaluates the k-th derivative at s, where k <= kMaxDegree + 1. The rounding bound goes to *err. */
   double eval(double s, int k = 0, Side side = Side::Above, double *err = nullptr) const;
   /** The k-th derivative's polynomial on piece i, in sigma. */
   Poly piece_deriv(int i, int k) const;

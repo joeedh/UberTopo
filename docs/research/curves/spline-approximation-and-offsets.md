@@ -68,8 +68,8 @@ $$
 
 ($K = \max|\kappa|$ on the piece). Because we parameterise the polynomial by the
 **source arc length**, the approximation's parameter equals station up to the same
-error — no separate parameter map needed. (The polynomial's own speed is not unit;
-that is fine.)
+error — no separate parameter map needed. (The polynomial does not move at exactly
+unit speed along its own parameter, which causes no problem.)
 
 ### 2.2 Practical numbers
 
@@ -87,8 +87,8 @@ much longer at the same tolerance and give exact curvature at joins.
 
 A highway clothoid ($A = 300$ m, $L=150$ m, $R_{end}=600$ m) at 0.1 mm tolerance
 needs a handful of quintic pieces; a tight junction corner ($R=15$ m) needs more.
-Numbers are cheap; **the real constraint is continuity and parameter fidelity, not
-segment count**.
+The number of pieces costs little. Continuity and parameter fidelity limit the
+design far more than segment count does.
 
 ### 2.3 Knot placement
 
@@ -145,18 +145,18 @@ Degree choice:
   fonts) and G1 is acceptable.
 * **G2 cubic Hermite with free tangent lengths** (de Boor–Höllig–Sabin 1987): a
   cubic can match position, tangent *and curvature* at both ends (geometric Hermite,
-  6th order accurate) by solving a small nonlinear system for the two tangent
-  lengths — solutions may not exist for some data. G2-continuous cubic splines with
-  $O(h^6)$ error: attractive for paramPoly3 export.
+  6th order accurate). The two tangent lengths come from a small nonlinear system,
+  which has no solution for some data. The result is a G2-continuous cubic spline
+  with $O(h^6)$ error, which is attractive for paramPoly3 export.
 * **PH degree-7 approximations** (Farouki–Pelosi–Sampoli): G2 + exact arc length +
   exact rational offsets.
-* **Biarcs / arc splines**: G1 piecewise circular arcs — exact offsets (arcs offset
-  to arcs), exact in NURBS. Used in CNC and some road tools for lane-edge export.
-  Curvature discontinuous ⇒ unsuitable for surfaces needing smooth shading, fine
-  for 2D footprints.
+* A **biarc or arc spline** approximates a curve with G1 piecewise circular arcs. Its
+  offsets are exact, because an arc offsets to another arc, and NURBS represents arcs
+  exactly. CNC and some road tools use arc splines for lane-edge export. Their curvature is
+  discontinuous, so they suit 2D footprints but not surfaces that need smooth shading.
 * **Euler-spiral intermediate** (kurbo/Vello): approximate everything by piecewise
-  Euler spirals, offset and flatten those. For UberTopo the source already *is*
-  Euler spirals, so this is the native path for 2D work.
+  Euler spirals, offset and flatten those. UberTopo's source curves already consist
+  of Euler spirals, so 2D work can use this method without an approximation step.
 
 ---
 
@@ -194,9 +194,9 @@ ds_d = (1-d\kappa)\,ds,\qquad \kappa_d = \frac{\kappa}{1-d\kappa}.
 $$
 
 * Lines → lines, arcs → concentric arcs (exact in NURBS).
-* **Clothoid → not a clothoid**: $\kappa_d$ is not linear in $s_d$. Offsets of
-  polynomial curves are not polynomial (degree-10 algebraic for cubics) except for
-  PH curves (rational).
+* Offsetting a clothoid does not produce another clothoid, because $\kappa_d$ does not
+  vary linearly with $s_d$. Offsets of polynomial curves are not polynomial (degree-10
+  algebraic for cubics) except for PH curves (rational).
 * **Cusp/fold** when $d\kappa = 1$ (offset distance reaches the radius of
   curvature); beyond it the offset reverses direction and self-intersects. For
   roads with $R \gg$ half-width this does not happen on the main carriageway; it
@@ -225,10 +225,10 @@ parameter is the road station — consistent with OpenDRIVE/IFC linear referenci
 and making lateral cross-section correspondence trivial ($u$ = same $s$ on every
 lane edge ⇒ ruled/lofted lane surfaces between edges are well-parameterised).
 
-**Do not** offset the B-spline approximation of the centreline: the tangent error
+**Do not** offset the B-spline approximation of the centreline. The tangent error
 of the centreline approximation, $\delta\theta = O(h^{2m-1})$, becomes a position
-error $|d|\delta\theta$ in the offset, and the offset of a polynomial is not
-polynomial anyway — you would approximate twice.
+error $|d|\delta\theta$ in the offset. Offsetting the polynomial approximation also
+gives a non-polynomial curve, so you would have to approximate a second time.
 
 ### 4.3 Classical offset approximation methods (for curves without exact source)
 
@@ -241,8 +241,9 @@ When the source is itself a free-form NURBS (imported or user-drawn):
   (*Comparing offset curve approximation methods*, IEEE CG&A 17(3), 1997) found
   least-squares methods perform very well generally, with caveats about the L2
   norm and sample dependence.
-* **Hoschek** least squares with parameter correction; **Cobb**, **Coquillart**
-  (quadratic offset with normals); **Lee–Kim–Elber** convolution-based methods.
+* Older offset methods include least squares with parameter correction (**Hoschek**),
+  quadratic offsets with normals (**Cobb**, **Coquillart**) and convolution-based
+  methods (**Lee–Kim–Elber**).
 * **Levien's area/moment fit** (kurbo `offset.rs`, 2022): cusp detection
   ($d\kappa=1$), subdivision at cusps, cubic fit by area/moment, error measured by
   normal-ray projection; $O(n^{-6})$ convergence. Currently the best practical

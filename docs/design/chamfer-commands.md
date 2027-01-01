@@ -60,7 +60,7 @@ onDrag((d) => {
 **Corners**
 
 - **A way is valid as long as the keys of the faces and edges around the corner.** It can be stored in a script and works for other distances.
-- **If a chosen shape isn't possible any more,** the chamfer is made with the best way of `POINT`, and `fellBack` says so.
+- When a chosen shape is no longer possible, the command builds the chamfer with the best `POINT` method and reports the substitution in `fellBack`.
 - **Groups of faces that only touch at the vertex** are listed as corners of their own, with the same `key`. `faceKeys` tells them apart. A style counts for all of them. A way goes to one, and the others then get `POINT`.
 
 **Dragging**
@@ -74,4 +74,4 @@ onDrag((d) => {
 **UVs**
 
 - **Islands stay apart:** new edges become seams where two islands would otherwise grow together. `seams` tells how many.
-- **The UVs are only carried over,** not laid out again. Run `ubertopo.complex.unwrap` for that.
+- The command carries the existing UVs over and does not lay them out again. Run `ubertopo.complex.unwrap` for that.

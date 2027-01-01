@@ -1,10 +1,10 @@
 #pragma once
 
 /** \file
- * Is this face flat? (plan docs/plans/2026-12-27-bent-faces.md, DEC-031)
+ * This file decides whether a face is flat (see the plan docs/plans/2026-12-27-bent-faces.md and DEC-031).
  *
- * Turning a mesh by its corners, or computing a point on a slanted face, leaves
- * double coordinates out of flat by a few rounding steps. In a complex with
+ * Double coordinates end up out of flat by a few rounding steps after a mesh is
+ * turned by its corners (or after a point on a slanted face is computed). In a complex with
  * double coordinates such a face counts as flat: all its corners, its holes'
  * included, are within a tolerance of one plane. The tolerance is the larger of
  *
@@ -15,9 +15,9 @@
  * The other coordinate types have larger steps, so a real bend can be as small
  * as their rounding. For them only an exactly planar face is flat.
  *
- * A face that is flat but not exactly planar has a projection axis, as a bent
- * one has (face_geom.h): its axis says how it is triangulated, not that it is
- * bent. Code that wants to know whether a face is bent has to ask here. */
+ * A flat face that is not exactly planar has a projection axis, just as a bent
+ * face does (face_geom.h). The axis controls the triangulation of the face and
+ * does not show that the face is bent. Code that wants to know whether a face is bent has to ask here. */
 
 #include <algorithm>
 #include <cmath>

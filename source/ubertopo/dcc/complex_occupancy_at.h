@@ -45,7 +45,7 @@ inline constexpr const char *kComplexSetOccupancyAtCommand = "ubertopo.complex.s
 
 namespace occupancy_detail {
 
-/** The point in the complex's frame, and how near a face is too near. */
+/** Holds a query point converted to the complex's frame, and the distance at which a face counts as too near. */
 struct LocalPoint {
   geom::Point<double> p;
   double eps = 0;
@@ -95,8 +95,8 @@ struct ComplexSetOccupancyAt : EditCommand<double, ComplexSetOccupancyAt> {
     return h;
   }
 
-  /** Also the point in the complex's frame and the column. Not where the point
-   * is: that can take a rebuild. */
+  /** Checks the point in the complex's frame and the column as well. canRun() does not
+   * locate the point, because locating it can take a rebuild. */
   coredcc::Status canRun(coredcc::Context &ctx) const
   {
     CDCC_TRY(Base::canRun(ctx));

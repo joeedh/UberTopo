@@ -186,7 +186,7 @@ struct Pair {
   World off, on;
   World::Shown a, b;
   dcc::Generators gens_a, gens_b;
-  /* What the last update of the second one said. */
+  /* Holds the message from the latest update of the second object. */
   uint64_t copies = 0;
   /* How much larger the bounds may be with copies. coredcc turns the box of a prototype. */
   double loose;

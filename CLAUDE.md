@@ -22,7 +22,7 @@ defense systems. See `docs/requirements.md`.
   changes in the plan file.
 * **Source file size:** when a source file exceeds **40 KB**, split it, using an
   intelligent subdirectory layout as needed. This does not apply to auto-generated files.
-* **New docs:** don't copy the style of existing documents when creating new ones.
+* **Writing documents:** when writing documents, never copy the style from other documents.
 * **Docs index:** maintain `docs/index.md`. Every time a doc is added, moved, renamed
   or removed under `docs/`, update the index in the same change.
 * When a **documentation file grows past 35KB** split it into smaller files.  Try to create/use 
@@ -36,6 +36,15 @@ defense systems. See `docs/requirements.md`.
 - A subagent's prompt cache lasts 5 minutes. While waiting for a long build or test run, it must not end its turn and
   sleep until the command finishes: wait in steps of under 5 minutes (for example a check with a 4 minute timeout)
   until the command is done. Say so in the subagent's brief.
+
+## Lint
+
+* **`pnpm lint` must pass before work is done.** It runs `pnpm lint:comments`, which is
+  `commentlint` over code comments and markdown. Run `pnpm install` once first.
+* Check only the files you changed with `pnpm exec commentlint <files>`.
+* `.commentlintrc.json` has the settings; it skips `source/litestl`, `third_party` and
+  `docs/plans`.
+* Fix a finding by rewriting the sentence in plain words and keeping every fact in it.
 
 ## Tests and CI tiers (`docs/building.md`, "Test tiers")
 
@@ -77,11 +86,12 @@ defense systems. See `docs/requirements.md`.
   litestl's conventions: its containers (`util::Vector/Map/Set/...`) over the STL in hot
   paths, allocate via `litestl::alloc`, hash via `litestl::hash`, `.h`/`.cc` files, its
   test harness, and `path` instead of `std::filesystem`.
-* **litestl is ours to modify.** General-purpose additions (RNG, hashing, wide ints,
-  predicates, containers, N-API runtime) go into litestl, committed in the submodule
-  and pushed there (to a feature branch, not `master`, unless told otherwise), then the
-  submodule pointer is bumped. **B-splines stay in
-  UberTopo**, not litestl.
+* **We own litestl and may change it.** Put general-purpose additions (RNG, hashing, wide
+  ints, predicates, containers, N-API runtime) in litestl.
+  - Commit the change in the submodule and push it to a feature branch there. Push to
+    `master` only if told to.
+  - Then bump the submodule pointer.
+  - Keep B-splines in UberTopo.
 * **TypeScript/Python glue goes through litestl's binding system** (`defineBindings()`).
   The UX runs in an NW.js shell (DEC-006; N-API migration and Python deferred) and loads UberTopo as a **native
   N-API addon**, not WASM (DEC-005). Use raw C N-API (`node_api.h`), never
@@ -91,8 +101,8 @@ defense systems. See `docs/requirements.md`.
   and third-party format converters (DEC-004); OpenSubdiv (DEC-033). Simulation features may run external
   solvers and meshers as separate programs that the user installs, never linked (DEC-030).
   Manifold is a candidate exception that needs an explicit decision before linking. GPL or other third-party code (CGAL,
-  Clothoids) may be used only as an offline test oracle, never linked. Re-implementing
-  published algorithms is the default for geometry.
+  Clothoids) may be used only as an offline test oracle, never linked. For geometry, we
+  re-implement published algorithms by default.
 * **B-rep storage is struct-of-arrays modelled on Sculptcore's mesh** (DEC-006). Use
   `docs/research/sculptcore-brep-reference.md` and Sculptcore's `source/mesh/` (MIT,
   same author) as reference.

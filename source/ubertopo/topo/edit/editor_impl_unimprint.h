@@ -116,7 +116,7 @@ template <geom::CoordType C> EditCode Editor<C>::unimprint(EdgeRef e, FaceRef *s
   const LoopRef l1 = k_.loop_of(chain_coedge(es[0], f1)), l2 = k_.loop_of(chain_coedge(es[0], f2));
   ident::ContainerRef none{};
   if (closed) {
-    /* island: one face's whole outer loop is the other's hole */
+    /* Island case: a hole of one face matches the entire outer loop of the other face. */
     FaceRef g = f1, f = f2;
     LoopRef lg = l1, lh = l2;
     auto loops_of = [&](FaceRef x) {

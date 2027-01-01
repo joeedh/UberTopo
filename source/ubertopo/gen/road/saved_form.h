@@ -24,7 +24,7 @@ inline double read_number(ByteReader &r)
   return std::bit_cast<double>(r.u64());
 }
 
-/** Whether a number has one form only: it is finite, and not -0. */
+/** Whether @p v has a single saved form, which holds for every finite number except -0. */
 inline bool is_plain(double v)
 {
   return std::isfinite(v) && !(v == 0 && std::signbit(v));

@@ -29,7 +29,7 @@ and evaluates them for UberTopo.
 
 ## 2. ε-tolerances: why the 90s approach fails
 
-- **Non-transitivity.** |a−b|<ε and |b−c|<ε do not imply |a−c|<ε. Clustering
+- Tolerance equality is not transitive, since |a−b|<ε and |b−c|<ε do not imply |a−c|<ε. Clustering
   vertices by ε is order-dependent. Two Booleans performed in different orders
   give different topology.
 - **Tolerance creep.** To keep results valid, kernels enlarge entity tolerances
@@ -73,8 +73,8 @@ and `insphere`.
   ([Lévy 2015](https://core.ac.uk/download/49461268.pdf),
   [geogram wiki](https://github.com/BrunoLevy/geogram/wiki/Exact)).
 
-**Limits.** Exact predicates on *rounded* constructed points are exact answers
-to the wrong question. Booleans construct intersection points and then ask more
+This approach has a limit. Exact predicates on *rounded* constructed points answer
+the wrong question exactly. Booleans construct intersection points and then ask more
 predicates about them. So predicates alone suffice for Delaunay, CDT, convex
 hulls and point location, but **not** for Booleans or arrangements. This is
 exactly Lévy's argument for exact constructions in mesh CSG: rounding an exact
@@ -114,7 +114,7 @@ orientation/visibility tests in LOS queries.
 
 ## 5. Indirect predicates (Attene) and interactive robust Booleans (Cherchi et al.)
 
-- **Attene 2020.** A constructed point is never rounded. It is represented
+- In Attene's 2020 method, the code never rounds a constructed point. It is represented
   *implicitly* by the explicit inputs that define it:
   - **LPI**: line–plane intersection, from 5 explicit points.
   - **TPI**: three-plane intersection, from 3 triangles.
@@ -122,7 +122,7 @@ orientation/visibility tests in LOS queries.
   Predicates on implicit points expand into polynomial expressions of the
   original float inputs. A floating-point filter with a static or semi-static
   error bound decides most cases, with exact expansion arithmetic as fallback.
-  Construction depth is therefore **always one**, so bit growth is bounded
+  The construction depth therefore **always stays at one**, which bounds the bit growth
   ([arXiv 2105.09772](https://arxiv.org/abs/2105.09772v2)). The catch is
   combinatorial: each mix of explicit and implicit arguments is a separate
   predicate, for example 16 `orient3d` variants and 32 `inSphere` variants
@@ -152,11 +152,11 @@ Represent each polygon by its **supporting plane** plus the **edge planes**
 that bound it. Do not store it by its vertices.
 
 - A plane is (a, b, c, d) with integer coefficients.
-- A vertex is the intersection of three planes. It is stored implicitly and
+- Three intersecting planes define each vertex. It is stored implicitly and
   evaluated as homogeneous coordinates (x, y, z, w) using integer determinants.
 - Cutting a polygon by a plane only *adds a reference to an existing plane*.
   New planes are never derived from constructed points.
-- Therefore **construction depth stays one forever**. Bit widths are fixed and
+- The method therefore never builds a point from another constructed point, so **the construction depth stays at one**. Bit widths are fixed and
   computable in advance, and iterated CSG never grows numbers.
 
 **Lineage.**
@@ -267,7 +267,7 @@ Manifold builds on this and adds:
 - Always-manifold output, which is valuable for acoustic and physics consumers.
 
 **Cons.**
-- Geometric correctness is not guaranteed for marginal input.
+- The method does not guarantee correct geometry for marginal input.
 - Inputs must already be manifold.
 - Once outputs are re-fed with rounding error, tie-breaking loses its
   guarantees. Iterated CSG accumulates ε.
@@ -297,8 +297,8 @@ Manifold builds on this and adds:
 
 ## 9. Interval arithmetic
 
-- **As a filter.** Intervals bound the value of a predicate cheaply. If 0 is
-  not in the interval, the sign is certain. CGAL uses this everywhere
+- **As a filter.** Intervals bound the value of a predicate cheaply. If the interval
+  excludes 0, the interval fixes the sign with certainty. CGAL uses this everywhere
   (`Interval_nt`).
 - **For implicits.** Evaluate f over a box. If the interval excludes 0, the
   whole box is inside or outside. This drives octree meshing and rendering in
@@ -319,8 +319,8 @@ Manifold builds on this and adds:
 | Fixed-width wide int (128/256) | Exact plane-based predicates without heap | Implementation effort; ~2–10× slower than double for predicates (est.) |
 | GMP rationals / lazy exact | Fully general | Heap allocation; 10–100× slower; unbounded growth |
 
-**Recommendation.** Use integer (fixed-point) **storage** for exact-layer
-positions and planes inside tiles. Use double for evaluation, procedural
+We recommend integer (fixed-point) **storage** for the positions and planes that the
+exact layer holds inside tiles. Use double for evaluation, procedural
 parameters and analytic carriers. Use float only in GPU-facing,
 camera-relative buffers.
 
@@ -347,8 +347,8 @@ Unit in last place (ulp) for each format, by magnitude of the coordinate:
   with 5 cm spacing at an ECEF position quantised to 0.5 m is meaningless.
   Time-difference-of-arrival localisation at 343 m/s needs sub-cm *relative*
   precision.
-- **Double ECEF** has nm precision and is adequate as a *storage and exchange*
-  frame. Doing geometry in ECEF is still poor practice, though: planes are not
+- Programs can safely *store and exchange* Earth-centred (ECEF) coordinates in **double**,
+  because those coordinates have nm precision. Doing geometry in ECEF is still poor practice, though: planes are not
   axis-aligned, terrain is curved, and determinants mix 1e7 magnitudes with
   1e-3 features, so the filters fail more often.
 
@@ -366,7 +366,7 @@ Unit in last place (ulp) for each format, by magnitude of the coordinate:
 - **Origin rebasing** (floating origin) is a rendering and physics fix only. It
   does not help geometry kernels.
 
-**Recommended frame strategy for UberTopo.**
+We recommend the following frame strategy for UberTopo.
 
 1. **Global reference.** A geodetic datum (WGS84/ITRF) plus a project
    CRS. Store each site's anchor in double ECEF or geodetic coordinates.
@@ -404,7 +404,7 @@ Unit in last place (ulp) for each format, by magnitude of the coordinate:
    and ε-validity is acceptable, such as visual-only detail assets.
 4. **Implicits:** interval or Lipschitz-bounded evaluation. Robustness here is
    about *meshing* (dual contouring with exact sign tests on the grid).
-5. **No ε-based equality** anywhere in topology. Modelling tolerances are
+5. **Topology code never tests equality with an ε.** Modelling tolerances are
    explicit procedural operations.
 6. **Determinism** as a test requirement. The same procedural input produces
    bit-identical exact-layer output on all platforms.

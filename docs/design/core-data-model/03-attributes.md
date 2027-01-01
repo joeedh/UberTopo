@@ -26,7 +26,7 @@ pieces in litestl. Research basis:
 >   (gather-then-scatter) semantics, plus `mix_from`, `Custom` with a pre-call snapshot,
 >   and claimed slots. The topology-event `PropagationEvent` of §6 is built *on top of*
 >   it in P3.
-> - **Registration is explicit and locked.** There are **no static registrars** (§5).
+> - Code **registers types explicitly, and the registry then locks.** The design has **no static registrars** (§5).
 > - **No page-hash cache.** Content hashes are computed on demand over the element
 >   stream, independent of page size.
 > - **Serialisation:** run-encoded and canonical, with a builtin layout check and a
@@ -103,9 +103,9 @@ public:
 
 **How it behaves:**
 - **Page states.** Three page states, extending Sculptcore's `exists` flag:
-  - **Absent** means the column default, and costs nothing.
-  - **Constant** gives free storage for piecewise-constant attributes, such as a
-    material that is the same over a whole generated building.
+  - An **absent** column reads as the column default and uses no storage.
+  - A **constant** column stores a piecewise-constant attribute at no cost. An example is
+    the material of a generated building that uses one material throughout.
   - **Dense** means shared and refcounted.
 - **Copy-on-write** happens at page granularity. Any write through `mutable_page` makes
   the page unique first, so a snapshot copy of a `Complex` costs O(total pages) refcount
@@ -171,7 +171,7 @@ public:
 ```
 
 - **`ValueOps<T>`** is the per-type behaviour bundle: default, interpolate, merge and
-  canonical encode. It is selected **by concept**, not by a switch:
+  canonical encode. The compiler selects the bundle **by concept**, so the code needs no switch:
 
 ```cpp
 template <typename T> concept Lerpable = requires(T a, T b, float t) { { a + (b - a) * t } -> std::convertible_to<T>; };
@@ -302,8 +302,8 @@ struct Schema {
   - *Built for the bodies of procedural graphs* (`shape/body/body.h`), all on faces: `sem.class` and `mat.name`, `uint32`
     numbers in the body's sorted lists of names, `mat.thickness`, a `double` in metres (0: not stated), and `proc.draw`,
     the draw key.
-- **Material lookup.** Material properties live in a **material table**, which is
-  itself a columnar table. Elements carry a `MaterialRef` on the FaceSide or Region.
+- **Material lookup.** A **material table** holds the material properties, and the
+  material table uses columnar storage like other tables. Elements carry a `MaterialRef` on the FaceSide or Region.
   Per-element spectra are overrides only. The schema's `default_src` resolves
   element → material → default.
 - **Units** live in the schema, never per value. They are checked when procedural
@@ -420,7 +420,7 @@ Code: litestl `attr/pool_ref.h`, `pool_slots.h`, `pool.h`, `pool_store.{h,cc}`. 
 
 - Acceptance: intern hit at 10⁵ is 1.2× the 10³ time (bound 3×), met. `collect` at 10⁶ is 20.5 ms
   (bound 50 ms), met. Index bytes copied stay within the bound at every size, met.
-- **Missed:** copy at 10⁶ is 17–20× the copy at 10⁵ (bound 15×). Copying is linear in pages (977
+- We **missed** the bound on copy time. The bound allowed a copy at 10⁶ to take 15× as long as a copy at 10⁵, but we measured 17–20×. Copying is linear in pages (977
   slot pages and 245 column pages at 10⁶), and at that size each page-header touch is a cache or TLB
   miss. An O(1) copy needs a shared page directory, deferred (see todos.md).
 

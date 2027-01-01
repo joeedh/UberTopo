@@ -395,7 +395,7 @@ void add_joined_pole(Recipe &r)
   parts = s.add("switch.assembly", "value", {{"choice", from_in(8)}, {"no", parts}, {"yes", with_cap}});
   const Arg body = s.add("body.realize", "body", {{"parts", parts}});
 
-  /* where the wires of the group `equipment` would be: the arm's x is the pole's -y */
+  /* Expected wire positions for the group `equipment`. The arm's x axis points along the pole's -y axis. */
   const Arg right = math(s, "sub", lit(0.1), math(s, "mul", width, lit(0.5)));
   const Arg z = math(s, "sub", height, lit(0.04)); /* -0.3, the arm's 0.12 and the insulator's 0.14 */
   const auto wire = [&](const char *name, const Arg &y) {

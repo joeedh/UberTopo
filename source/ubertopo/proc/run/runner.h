@@ -169,7 +169,7 @@ private:
   bool step_rows(Task t, int node, int output);
   /* The first of the frames of its rows, which follow each other. False if there are too many. */
   bool row_frames(Task group, int rows, int &first);
-  /* The table that a frame with a row, or the group node @p node of @p outer, gets. */
+  /* Returns the table for a frame with a row (or for the group node @p node of @p outer). */
   Fetch fetch_table(int outer, int node, Datum &out, Task &needed) const;
   bool give_row(Task t, const Frame &f);
   string rows_text(int frame) const;

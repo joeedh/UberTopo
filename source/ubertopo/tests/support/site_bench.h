@@ -12,8 +12,8 @@
 
 namespace ubertopo::test {
 
-/** The root of `small_site` is d13, and the compound in it is d5. The ground and the road have the numbers of
- * tile::Node. */
+/** The `small_site` graph uses node d13 as the root and node d5 for the compound. The ground and the road have the
+ * numbers of tile::Node. */
 namespace small_site {
 constexpr const char *kRoot = "d13", *kCompound = "d5";
 /** The outlines of the buildings, in the group that makes one building. */

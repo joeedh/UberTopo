@@ -59,7 +59,7 @@ struct Region {
   Vector<Chain> chains;
 };
 
-/** One edge of an outline: from point a to point b, or a ray if one of them is -1. */
+/** One edge of an outline, from point a to point b. The edge is a ray if either a or b is -1. */
 struct Side {
   int a = -1, b = -1;
   int ray = -1;
@@ -116,7 +116,7 @@ private:
   double right_ = 0, left_ = 0;
   /** An end face, which ends everywhere. */
   bool closed_ = false;
-  /** The face's angle at infinity is less than 180 degrees, and it has one part only. Or it is an end face. */
+  /** True for an end face, or for a one-part face whose angle at infinity is less than 180 degrees. */
   bool narrow_ = false;
 
   double across(V2 x) const

@@ -84,7 +84,7 @@ inline PersistentId content_hash(const Body &body)
   return ubertopo::topo::content_hash(body.k);
 }
 
-/** What the faces of a body say about its spaces. */
+/** Collects the space information that the faces of a body record. */
 struct Space {
   PersistentId id;
   bool solid = false;

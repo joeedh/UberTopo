@@ -46,7 +46,7 @@ The code of procedural graphs is in three folders of `source/ubertopo/`:
 
 - **A body is any finished part that a graph makes:** a building, a pole, a fence post, or a piece of ground with a road in
   it. The word has nothing to do with buildings.
-- **It is finished:** its points are on the grid, its faces have been checked, and nothing changes it afterwards. A `shape` is
+- A body is finished: the body's points are on the grid, the faces have been checked, and no op changes the body afterwards. A `shape` is
   the unfinished form that ops still change.
 - **It can have rooms** (spaces that are marked empty) and wires, which are edges without faces.
 - **The name stays,** because `body` is the name of a value type, and saved graphs use it.

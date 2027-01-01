@@ -13,8 +13,8 @@
  * - `expectVersion`, optional: refused unless the complex is at that version, so
  *   a script that read a view can be sure that nothing moved since;
  * - `split`, optional: splits the faces that the move would bend into triangles,
- *   and no others, before the move (ops/triangulate.h). Off by default: the
- *   refusal is how a caller learns that it moved the wrong corner.
+ *   and no others, before the move (ops/triangulate.h). `split` is off by
+ *   default, so that a refusal tells a caller that it moved the wrong corner.
  *
  * Outputs: `version`, the complex's version after the move; `faceIds` and
  * `sourceIds`, the triangles that `split` made and the face each came from

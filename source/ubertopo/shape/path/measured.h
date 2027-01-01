@@ -17,8 +17,8 @@ inline constexpr double kNoBisector = 1e-12;
  * corner i is where run i starts, and corner runs() is the end. A closed path ends at its first point. The path has to
  * stay as long as this does.
  *
- * A bend is a run like the others, and its length is that of the curve. A place on it depends on the two points and the
- * three numbers of the bend. All frames are level, also where the path climbs. */
+ * A bend is a run like the others, and its length is that of the curve. The code computes every place on a bend from
+ * the two points and three numbers of the bend. All frames are level, also where the path climbs. */
 class Measured {
 public:
   explicit Measured(const Path &p) : path(p)
@@ -128,7 +128,7 @@ public:
     const BendCurve *bend_after = after < 0 ? nullptr : curve(after);
     Direction d = directions_[before < 0 ? after : before];
     if (bend_before || bend_after) {
-      /* that of a straight run is the most exact one */
+      /* A straight run gives the most exact value. */
       d = bend_before && after >= 0 && !bend_after ? directions_[after] :
           bend_before                              ? bend_before->end() :
           before >= 0                              ? directions_[before] :
@@ -153,7 +153,7 @@ private:
   {
     const double x[3] = {d.x, d.y, 0}, up[3] = {0, 0, 1};
     proc::Frame out;
-    proc::frame_from_directions(at, x, up, out); /* x is level and not 0, so nothing can be wrong */
+    proc::frame_from_directions(at, x, up, out); /* x is level and nonzero, so the call cannot fail. */
     return out;
   }
 

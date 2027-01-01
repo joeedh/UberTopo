@@ -92,7 +92,7 @@ struct OpDef {
   Vector<OutputDef> outputs;
   Vector<ParamDef> params;
   OpFn fn = nullptr;
-  /** An op has to say that it is exact, so that none is by accident. */
+  /** The default is FastOnly, so no op counts as exact unless its definition explicitly declares that. */
   OpTier tier = OpTier::FastOnly;
   /** Set by OpTable::add_feedback and OpTable::add_switch. */
   OpRole role = OpRole::Plain;
@@ -114,8 +114,8 @@ class OpTable {
 public:
   OpTable();
 
-  /** The add functions return the new index, or -1 and say why in @p why. A former name is refused if it is one of
-   * today or is there twice, and if what it leads to isn't one of today. */
+  /** The add functions return the new index, or -1 and say why in @p why. The functions refuse a former name that is
+   * also a current name or that appears twice. They also refuse a former name whose target isn't a current name. */
   TypeId add_type(TypeDef type, string &why);
   /** Refused: a `Ref` parameter, a parameter of a type without literals (a value parameter may
    * be a snapshot, a list or a grid), a snapshot, grid or pair socket, a default for a list input, a

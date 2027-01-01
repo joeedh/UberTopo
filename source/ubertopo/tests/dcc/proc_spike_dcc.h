@@ -415,7 +415,7 @@ inline std::string outcome(const dcc::ProcBridge &b, bool good, const proc::OpTa
   }
   const dcc::ProcGraph &g = b.graph();
   out += str(g.graph.text) + str(g.run);
-  /* what the evaluator gets is the program, not the text */
+  /* The evaluator receives the compiled program instead of the text. */
   if (!(proc::write_graph(g.program, table, g.layout).text == g.graph.text) ||
       !(proc::write_values(g.program, table, g.layout, g.values, g.graph.hash) == g.run))
   {

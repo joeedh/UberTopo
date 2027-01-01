@@ -11,8 +11,8 @@
  * Stamps (docs/plans/2026-12-23-evaluator-core/grids.md):
  * - Without a stamp every translation hashes the whole block, to see that it is the same. A grid of
  *   2,000 x 2,000 samples is 32 MB.
- * - A stamp stands for the state of a payload. While it is the same, the block isn't hashed. Two states with
- *   different content must never have the same stamp in one process, also not when they are of two
+ * - A stamp stands for the state of a payload. The bridge skips hashing a block whose stamp is unchanged. Two states
+ *   with different content must never have the same stamp in one process, also not when they are of two
  *   payloads, one of which is gone.
  * - A host with a payload of its own keeps a Hash128 in it. It takes a new one from next_stamp() in three
  *   places: when the payload is made, when it is loaded or copied, and after each change of its content, undo

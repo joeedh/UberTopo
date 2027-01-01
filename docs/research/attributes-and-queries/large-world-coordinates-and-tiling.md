@@ -23,8 +23,8 @@ better**. Camera localisation needs angular consistency: 1 mrad at 1 km is 1 m.
 
 ## 2. Geodetic frames
 
-* **Geodetic coordinates** (φ, λ, h) on the **WGS 84 ellipsoid** (a = 6 378 137 m,
-  1/f = 298.257223563). They are good for interchange and terrible for geometry
+* **Geodetic coordinates** (φ, λ, h) refer to the **WGS 84 ellipsoid** (a = 6 378 137 m, 1/f =
+  298.257223563). Geodetic coordinates are good for interchange and terrible for geometry
   (non-Euclidean, singular at the poles).
 * **ECEF** (Earth-centred, Earth-fixed, X/Y/Z in metres) is a global Cartesian frame.
   Coordinates are ~6.4×10⁶ m, so float32 resolution is ~0.5 m (see §3), and double is
@@ -32,11 +32,11 @@ better**. Camera localisation needs angular consistency: 1 mrad at 1 km is 1 m.
 * **Local tangent planes, ENU/NED**, are a rigid transform of ECEF (rotation +
   translation) at an origin. Distances and angles are exact (no projection
   distortion). The plane departs from the ellipsoid by d²/2R: about 7.8 cm at 1 km and
-  7.8 m at 10 km. Geometry remains exact, because ENU is just a rotated ECEF, but
-  "up" at a point 10 km away is tilted ~0.09° from the frame's +Z. Physics that
-  depends on gravity direction (refracting atmosphere, water surfaces, "level"
-  roofs) should use **local up = ellipsoid normal at the point**, not frame +Z, at
-  area scale.
+  7.8 m at 10 km. An ENU frame keeps geometry exact, because the frame only rotates and translates
+  ECEF. However, the true "up" direction 10 km from the origin tilts ~0.09° away from the frame's
+  +Z. At area scale, physics that depends on the direction of gravity (refracting atmosphere, water
+  surfaces, "level" roofs) should therefore use **local up = ellipsoid normal at the point** instead
+  of frame +Z.
 * **Projected CRSs** (UTM, national grids, Web Mercator) map the ellipsoid onto a
   plane with distortion. UTM's scale factor is 0.9996 on the central meridian and
   rises to ≈1.0010 near zone edges. That is −0.4 to +1 m per km, i.e. 0.04–0.1% length
@@ -50,8 +50,10 @@ better**. Camera localisation needs angular consistency: 1 mrad at 1 km is 1 m.
   below the terrain. Every height attribute must declare its vertical datum
   ([NGA EGM2008](https://earth-info.nga.mil/index.php?dir=wgs84&action=wgs84);
   [PROJ geoid grids](https://cdn.proj.org/)).
-* **Datum realisations and epochs.** WGS 84 realisations, ITRF2020, ETRS89 and NAD83
-  differ by up to ~1–2 m, and plate motion is cm/yr. This is irrelevant for synthetic
+* **Datum realisations and epochs.** Survey data may use a WGS 84 realisation, ITRF2020, ETRS89 or
+  NAD83, and the coordinates of one point can differ by up to ~1–2 m between these datums. Plate
+  motion adds a few centimetres per year.
+  These differences are irrelevant for synthetic
   environments but relevant when importing surveyed sensor positions next to older
   GIS data. Store CRS + epoch metadata on imported datasets.
 
@@ -115,9 +117,9 @@ Properties:
   exact (integer offsets, exactly representable), so queries crossing tile
   boundaries just offset rays. Rotations between neighbouring ENU frames, which a
   naive per-tile-ENU scheme would introduce, are avoided.
-* **Site extent**: one ENU site frame is suitable up to ~50–100 km, beyond which the
-  tilt of "up" and the ellipsoid drop (≈200–800 m) make a tangent plane awkward,
-  though still exact. For larger areas, use several sites, each with its own ENU frame,
+* **Site extent**: one ENU site frame suits sites up to ~50–100 km across. Beyond that size, the
+  tilt of "up" and the ellipsoid drop (≈200–800 m) make a tangent plane awkward, although the plane
+  stays exact. For larger areas, use several sites, each with its own ENU frame,
   with ECEF as the bridge, or an ECEF-aligned tile scheme for the whole area.
 * **Gravity-aware attributes**: "up" for physics comes from a computed attribute,
   the ellipsoid normal at a point, so terrain and water stay physically level across
@@ -182,8 +184,8 @@ it has no topology, no exact geometry and only view-dependent LOD semantics
 (`geometricError` is a screen-space-error driver). UberTopo should **export** to 3D
 Tiles for viewers (CesiumJS, Cesium for Unreal/Unity/Omniverse) and for interoperability
 with government/defence data such as Google Photorealistic 3D Tiles or national
-mesh datasets. It should **import** 3D Tiles as reference/context geometry, but not
-use it as its internal store.
+mesh datasets. UberTopo should also **import** 3D Tiles as reference/context geometry, but should
+not use 3D Tiles as its internal store.
 
 ### I3S
 

@@ -9,7 +9,7 @@
  *   radius. So the tube overlaps the real wire everywhere.
  *   - The error is at most 0.7 of the radius if the parameter `a` is at least four radii. Sharper bends are off by
  *     more, and can fold the tube over itself. No real wire is like that.
- *   - Only kMostTubePieces are made. With a radius of 1 cm that matters above a sag of about 330 m. */
+ *   - Only kMostTubePieces are made. For a 1 cm radius, the piece limit takes effect only at sags above about 330 m. */
 
 #include "ubertopo/ident/id.h"
 #include "ubertopo/spatial/box.h"

@@ -16,8 +16,8 @@ inline constexpr int kMaxLayers = 1000;
  * prototype (PlantSize) times its size. They are along the plant's own axis, so a turn or a tilt changes nothing.
  *
  * `stand.layers` divides the air above the plants' feet into layers, as many as the highest plant needs, and says how
- * much of each is crown and how much leaf area is in it. Every plant stands with its frame at height 0. What it has below
- * the frame is in no layer.
+ * much of each is crown and how much leaf area is in it. Every plant stands with its frame at height 0. No layer
+ * includes the parts of a plant that lie below its frame.
  *
  * Both look only at the body of a row's own prototype. Parts that are attached to a plant are rows of their own. */
 bool add_stand_ops(proc::OpTable &table, proc::string &why);

@@ -27,7 +27,7 @@ struct ChamferMaterial {
   enum class From : uint8_t {
     /** On a chamfer: its face on the larger side before the chamfers. A side is the face beside the edge. If the edge is
      * part of a straight line (see ChamferEdge::side_a), it is all faces on that side that touch the line, so that dividing
-     * a face doesn't change the choice. If both sides have the same area, it is the side with the smallest face id.
+     * a face doesn't change the choice. If both sides have the same area, the side with the smallest face id wins.
      *
      * On an end face: see ChamferInput::corner_materials. */
     Automatic,
@@ -151,7 +151,7 @@ enum class ChamferRefusal : uint8_t {
   FoldedFaces, /* two neighbouring faces lie on each other */
   FacesCross,  /* the faces at a corner touch or cross each other already */
   EdgesInLine, /* two parts of a straight edge meet at the vertex, and each has the larger distance on one of the two sides */
-  OpenEdge,    /* an edge to chamfer has one face: it is the rim of an open sheet */
+  OpenEdge,    /* an edge to chamfer has only one face, because the edge lies on the rim of an open sheet */
   /* the result */
   NoWay,         /* the chamfers can't be joined at a corner */
   TooManyPlanes, /* too many faces and chamfers meet at a corner */
@@ -187,9 +187,9 @@ struct ChamferResult {
     /** The old vertex, and the vertices that the fan has in its place. */
     ident::PersistentId vertex;
     litestl::util::Vector<ident::PersistentId> verts;
-    /** The old vertex still exists. This is only possible if it has several fans, and then it is the same for all of them. The
-     * reason is a fan without a chamfered edge, or a fan with a point in the same place. In the second case `verts` has the
-     * old vertex too. */
+    /** The old vertex still exists. The old vertex can only stay if it has several fans, and then this flag has the
+     * same value for all of the fans. The cause is a fan without a chamfered edge, or a fan with a point at the old
+     * vertex's position. In the second case `verts` has the old vertex too. */
     bool vertex_stays = false;
     /** The style that was used, never Automatic. */
     ChamferCornerStyle style = ChamferCornerStyle::Point;

@@ -2,7 +2,7 @@
 
 /* Signed volumes under faces (plan 2026-11-24-bvh W4a, §4.2; DEC-020).
  *
- * This is not a tessellation, and it gives none out. The volume under a
+ * The code in this file does not tessellate faces and returns no triangles. The volume under a
  * planar face is summed over the fans of its loops. A fan's triangles cover
  * points outside a concave loop and inside a hole, with signs that cancel in
  * a sum and in nothing else. They must not be used to ask where a face is, so

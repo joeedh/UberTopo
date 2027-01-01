@@ -1,10 +1,10 @@
 #pragma once
 
-/* The two proof graphs of plan 7 (docs/plans/2026-12-25-terrain-and-road/proof.md): a tile of ground with a road, and
- * the same tile with a power line, posts and a building beside the road. Their texts are data/proc/terrain_road.* and
- * road_side.*. The first one has two files of values, for a tile of 200 m and for one of 2 km. Here are the numbers of
- * the nodes and outputs and the heights of the ground, for the test that makes the graphs in coredcc and for those
- * that run the texts without. The table of ops is product_table() (proc_building_proof.h). */
+/* Plan 7 has two proof graphs (docs/plans/2026-12-25-terrain-and-road/proof.md). One is a tile of ground with a road.
+ * The other is the same tile with a power line, posts and a building beside the road. Their texts are
+ * data/proc/terrain_road.* and road_side.*. The first one has two files of values, for a tile of 200 m and for one of 2
+ * km. Here are the numbers of the nodes and outputs and the heights of the ground, for the test that makes the graphs
+ * in coredcc and for those that run the texts without. The table of ops is product_table() (proc_building_proof.h). */
 
 #include "proc_barriers_proof.h"
 #include "terrain_ground.h"

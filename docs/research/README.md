@@ -41,8 +41,8 @@ track.
 
 ### 1.1 Is a 2-manifold enough, or do we need a 3-manifold?
 
-**A 2-manifold is not enough.** All three tracks that looked at this independently
-reached the same conclusion:
+**UberTopo needs more than a 2-manifold.** Three research tracks studied this question independently
+and reached the same conclusion:
 
 - [brep-topology/04](brep-topology/04-surface-vs-volumetric.md),
   [cad-kernels/recommendations](cad-kernels/recommendations.md) and
@@ -55,9 +55,9 @@ reached the same conclusion:
   - "Which room or medium contains this point" queries depend on regions.
   - Wave solvers need a defined air domain.
   - Arrangement-based Booleans naturally produce cell complexes.
-- What is needed is a **non-manifold, mixed-dimensional 3D cell complex**, not a
-  volumetric *tessellation*. Tet meshes, voxels and FDTD grids are **derived** per
-  simulation; they are not the master model.
+- UberTopo needs a **non-manifold, mixed-dimensional 3D cell complex** rather than a volumetric
+  *tessellation*. Each simulation **derives** its own tet meshes, voxels or FDTD grids, and none of
+  these serves as the master model.
 - Recommended entities: **Vertex, Edge, Coedge, Loop, Face, Shell, Region**.
   - Lower-dimensional inclusions are allowed: sensors on walls, centerlines on terrain,
     power lines in air.
@@ -82,8 +82,8 @@ window hole and be shared between facade and interior. See
   written.
   - Each attribute's schema holds its unit, role, frame, quantity kind and edit
     behaviour.
-  - Two domains that DCC tools lack: **FaceSide** (different material on each side of an
-    interior wall) and **Region**.
+  - UberTopo also needs two attribute domains that DCC tools lack: **FaceSide** (different material
+    on each side of an interior wall) and **Region**.
   - See [attributes-and-queries/recommendations](attributes-and-queries/recommendations.md).
 - **Embedded geometry.** Curves and surfaces are attributes that point into immutable
   per-type geometry pools: 3D curves on edges, parameter-space curves on coedges,
@@ -153,7 +153,7 @@ window hole and be shared between facade and interior. See
 
 The consensus points, with the tracks that support each:
 
-1. **The procedural graph is authoritative.** Geometry is derived and cached. LOD means
+1. **Treat the procedural graph as the authoritative model.** UberTopo derives geometry from the graph and caches it. LOD means
    *re-materializing from the design record*, not decimating.
    - Sources: procedural-systems, cad-kernels, environment-generation.
 2. **Do not build or adopt a general NURBS CAD kernel.** Environment geometry is mostly
@@ -174,14 +174,14 @@ The consensus points, with the tracks that support each:
 5. **Columnar, index-based, copy-on-write storage** with versioned immutable snapshots.
    This gives caching, undo, concurrent readers, diffing and lineage.
    - Sources: brep-topology, attributes-and-queries, procedural-systems.
-6. **LOD is a vector and a tolerance, selected per query and per consumer.** It is not
-   one scalar per scene.
+6. **Each query and each consumer selects its own LOD, given as a vector and a tolerance.** A single
+   scalar for the whole scene is not enough.
    - Acoustics ≈ λ/8: 43 cm at 100 Hz, 4 cm at 1 kHz.
    - Cameras: at most half the pixel footprint.
    - Collision: an outer-conservative proxy.
    - Occlusion: an inner-conservative proxy.
-   - Detail below tolerance becomes **scattering, roughness or porosity attributes**; it
-     is not dropped.
+   - Simplification keeps detail below tolerance by turning it into **scattering, roughness or
+     porosity attributes**.
    - Sources: simulation-requirements, environment-generation, attributes-and-queries.
 7. **Generate-on-query.** Cheap proxies sit in the spatial index and are refined only
    where a query needs the detail.
@@ -193,8 +193,8 @@ The consensus points, with the tracks that support each:
 9. **Wires, fences and lattices stay as exact curves and wire edges** with attributes.
    They are drone hazards and camera confusers.
    - Sources: environment-generation, simulation-requirements, curves.
-10. **One material library serves all modalities**: acoustic band coefficients and
-    ground impedance, PBR, thermal layers, and RF permittivity. It supports layered
+10. **Build one material library for all modalities.** The library holds acoustic band coefficients
+    and ground impedance, PBR, thermal layers, and RF permittivity. It supports layered
     assemblies and records the uncertainty and source of every value.
     - Source: simulation-requirements.
 11. **Real data is the skeleton; procedural generation fills in detail**, with
@@ -217,8 +217,8 @@ The consensus points, with the tracks that support each:
 | # | Topic | Position A | Position B | Suggested resolution |
 |---|---|---|---|---|
 | D1 | **Coordinates and exactness** *(reshaped by DEC-007: the coordinate type is a template parameter, so this is now about which instantiations to use for which content)* | cad-kernels: integer homogeneous **plane-based** coordinates on a per-tile lattice (~26-bit inputs, ≤256-bit predicates), with tolerances only as explicit modelling ops | brep-topology / attributes: **f64** tile-local frames with **local journaled tolerances** (Parasolid-style) for mixed GIS/scan/CAD inputs | Use **both, by provenance**. Generated planar content uses the exact lattice. Imported, scanned or curved content enters through an explicit "import/snap" operation that records its tolerance. Prototype both before committing. |
-| D2 | **Vertex representation** | cad-kernels: vertices may be *implicit* (plane triples) and planes are first-class shared entities | brep-topology: explicit vertex points with curves and surfaces as geometry | Depends on D1. If plane-based, planes become a first-class geometry pool referenced by faces, and vertex points are cached roundings. |
-| D3 | **Float tile frames** | attributes: f32 is allowed in tile frames up to about 8 km for mm precision | cad-kernels: f32 only at the GPU boundary (camera-relative) | Keep the f32 boundary at GPU and render only. All kernel computation uses f64 or exact arithmetic. |
+| D2 | **Vertex representation** | cad-kernels: vertices may be *implicit* (plane triples) and planes are first-class shared entities | brep-topology: explicit vertex points with curves and surfaces as geometry | Depends on D1. If D1 picks plane-based coordinates, store planes in a first-class geometry pool that faces reference, and treat vertex points as cached roundings. |
+| D3 | **Float tile frames** | attributes: f32 is allowed in tile frames up to about 8 km for mm precision | cad-kernels: f32 only at the GPU boundary (camera-relative) | Use f32 only for the GPU and rendering. All kernel computation uses f64 or exact arithmetic. |
 | D4 | **Boolean back end** | cad-kernels: build our own plane-based exact arrangement, with Manifold as fallback | brep-topology: arrangement-and-select on our complex | These are compatible. The open risk is that no permissively licensed production implementation exists. Mitigate with differential testing against Manifold and CGAL Nef_3 (CGAL only as an offline oracle, per DEC-002). |
 
 ---
@@ -237,7 +237,7 @@ the design.
 2. **Reproducibility:** is bit-identical output across machines, thread counts and GPUs
    required, or is statistical reproducibility enough? The designs assume bit-identical
    for discrete decisions.
-3. **Scale:** what is the largest contiguous site, and the finest detail that matters?
+3. **Scale:** how large a contiguous site must UberTopo handle, and how fine must the detail be?
    This sets tile size, lattice resolution and tolerance defaults.
 4. **Workload:** batch scenario generation (farm throughput) or interactive editing
    (latency, UI)? Who writes procedural rules: engineers, artists or LLM agents?

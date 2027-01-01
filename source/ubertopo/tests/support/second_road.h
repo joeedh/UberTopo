@@ -94,7 +94,7 @@ struct SecondRoad {
     }
     return least;
   }
-  /** Straight across the road, from the foot. Infinite if the point isn't beside it anywhere. */
+  /** Straight across the road, from the foot. Returns infinity if the road never passes beside the point. */
   double across(Place2 p) const
   {
     double least = INFINITY;

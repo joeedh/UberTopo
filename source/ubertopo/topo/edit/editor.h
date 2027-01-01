@@ -247,9 +247,9 @@ public:
   EditCode flip_face(FaceRef f);
   /** Sets (@p on) or takes away the mark face_flags::MayCross: faces that have it and bound no solid may cross each
    * other (may_cross.h). A face that bounds a solid gets the mark too, which does nothing until it bounds none. Taking
-   * it away is an edit of the face: Invalid while it crosses another, with both in the report. If all faces have the
-   * asked state already, nothing is journaled. BadArgument: no faces; DeadElement: names the dead one, and none is
-   * changed. The regions stay as they are. */
+   * it away is an edit of the face: Invalid while it crosses another, with both in the report. The call journals
+   * nothing when every face already has the requested state. BadArgument: no faces; DeadElement: names the dead one,
+   * and none is changed. The regions stay as they are. */
   EditCode set_may_cross(std::span<const FaceRef> faces, bool on);
 
   /* ---- primitives (P3b W6) ---- */
@@ -605,7 +605,7 @@ private:
   /** @p replay: the recorded op, for a barrier with arguments (EditColumns). */
   EditCode run_barrier(OpKind kind, uint64_t *id = nullptr, const OpRecord<C> *replay = nullptr);
   EditCode apply_edit_columns(OpRecord<C> &op);
-  /** k_ = snapshot, keeping the live geometry store (plan P4a §5.2). */
+  /** Replaces k_ with the snapshot and keeps the live geometry store (plan P4a §5.2). */
   void restore_snapshot(Complex<C> &&snapshot);
   /** The collect behind collect_geometry and barriers. */
   bool collect_internal(std::span<litestl::attr::RefRoot *const> extra, const char **err);

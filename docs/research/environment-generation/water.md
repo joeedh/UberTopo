@@ -13,16 +13,17 @@ so citations marked *(verify)* come from prior knowledge and were not re-checked
 
 - **Acoustics:** a calm water surface is an almost perfect acoustic reflector (impedance far above
   that of air), so sound over water carries far. Low-level temperature inversions over cool water
-  bend sound downward, adding range. Moving water (rivers, weirs, surf) is a **broadband noise
-  source** that masks drones. Shorelines are impedance discontinuities.
+  bend sound downward, adding range. Moving water (rivers, weirs, surf) emits **broadband noise**
+  that masks drones. Shorelines are impedance discontinuities.
 - **Cameras:** specular reflections (a drone's mirror image on water, false detections), sun
   glint, and low-contrast backgrounds. Water lacks texture, which hurts stereo/optical-flow methods.
 - **Vulnerability:** waterways are approach corridors (low, open, unobstructed, often unwatched),
   ports and dams are targets, and sensor placement is constrained (no mounting on water without
   buoys or platforms).
-- **Topology:** water bodies are **volumes** bounded by terrain (bed) and a free surface. Bridges,
-  piers and dams sit across them. This is a case for a cellular / 3-manifold-capable B-rep:
-  the water cell shares the bed faces with the ground solid and the surface face with the air.
+- **Topology:** we need to represent each water body as a **volume** whose boundary consists of the
+  terrain (the bed) and a free surface. Bridges, piers and dams sit across water bodies. Water
+  needs a cellular / 3-manifold-capable B-rep: the water cell shares the bed faces with the ground
+  solid and the surface face with the air.
 
 ---
 
@@ -95,7 +96,7 @@ breaching.
 
 ## 4. Lakes, reservoirs, ponds
 
-- **Natural lakes**: depressions of the terrain that fill to a spill level. Compute with
+- A **natural lake** fills a depression of the terrain up to the spill level. Compute lakes with
   priority-flood / **fill-spill-merge** (Barnes, Callaghan, Wickert 2021, "Computing water flow
   through complex landscapes — Part 3: Fill–Spill–Merge", Earth Surface Dynamics, *verify DOI*)
   given a water budget. Not every depression is full (endorheic basins, seasonal lakes).
@@ -207,8 +208,9 @@ breaching.
    on any DEM, real or synthetic.
 3. River centrelines are intrinsic curves (sine-generated / curvature-defined), handled by the
    same curve machinery as roads: width/depth functions along arc length.
-4. Water level, tide, ice and sea state are **scenario parameters**, not baked geometry. The free
-   surface face is regenerated from the level.
+4. Each scenario chooses its own water level, tide, ice and sea state, so keep those values as
+   **parameters** outside the geometry. The system regenerates the free surface face from the
+   water level.
 5. Attach acoustic (hard reflector; ambient noise source spectra for rivers/surf) and visual
    (specular, wave spectrum) properties.
 

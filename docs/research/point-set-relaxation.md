@@ -1,8 +1,9 @@
 # Point-set relaxation: dart throwing, then a kernel relaxation pass
 
-Status: **high-level survey, not a design.** Nothing here is scheduled for implementation.
-It records the idea, the prior art found so far, and the open questions, so the work can
-start from it later. Written 2026-12-05 from a conversation with the owner.
+Status: this page is a **high-level survey** and does not contain a design. Nobody has scheduled
+any of it for implementation. The page records the idea, the prior art found so far, and the open
+questions, so the work can start from these notes later. Written 2026-12-05 from a conversation
+with the owner.
 
 Related docs:
 
@@ -49,8 +50,8 @@ Related docs:
 - **Multi-class blue noise (Wei 2010):** no documented use in a shipped game was found.
   Practice is priority-ordered greedy placement per class.
   *(unverified: based on memory of GDC talks, not searched.)*
-- **Houdini Scatter "relax iterations":** believed to be simple neighbor repulsion, not
-  Lloyd. *(unverified)*
+- **Houdini Scatter's "relax iterations"** probably push neighbouring points apart rather than
+  run Lloyd relaxation. *(unverified)*
 - **Rendering use of blue noise** (dither masks, TAA jitter, stochastic sampling) is
   widespread but is a different problem from object placement.
 
@@ -133,8 +134,8 @@ abstracts was not read unless noted.
   - Fixed iteration count and fixed-order reductions.
   - A tile halo of at least iterations × maximum step, so tile edges agree.
   - Candidate IDs must stay stable per the keyed-stream rules in
-    [design/procedural-core.md](../design/procedural-core.md) §4.2. Relaxation moves
-    points but must not rename them.
+    [design/procedural-core.md](../design/procedural-core.md) §4.2. Relaxation may move
+    points, but every point must keep its ID.
 - **Surfaces.** Points must be projected back onto the surface each iteration. Heightfields
   are trivial. General B-rep faces need a closest-point query on `T(f)`, which the face BVH
   could supply (see [design/spatial-queries.md](../design/spatial-queries.md)). Tangent-plane

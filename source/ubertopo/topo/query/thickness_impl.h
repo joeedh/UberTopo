@@ -296,7 +296,7 @@ template <typename Side> Eval ball(const Side &side, const Ctx &cx, const BTri &
       above = m * (1 + opt.rel_width / 4) + eta_of(bt, p, m) + 2 * eps_c(bt, p, m);
     }
     if (ub - lo <= 0x1p-40 * ub && !(above > lo && above < hi)) {
-      break; /* an uncertain band at the error level, and nothing to certify above it */
+      break; /* Only an uncertain band at the error level remains; nothing above is left to certify. */
     }
   }
   ev.lo = lo;

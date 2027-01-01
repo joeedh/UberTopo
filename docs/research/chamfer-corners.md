@@ -4,12 +4,12 @@ Checked on 2026-12-30 for the question whether chamfers need a patch at such cor
 [corner-styles.md](../plans/2026-12-30-chamfers/corner-styles.md).
 
 - **[run]** means that the program was run on our own test corners, with all distances 1 unless a line says otherwise.
-- **[page]** means that the program's help page says so.
+- The tag **[page]** marks a statement that comes from the program's help page.
 
 ## The corners
 
-- **Box on a slab:** the upright edge is convex, the two at its foot are concave. Seen as empty space, the inside corner of an L is the same corner.
-- **Three edges** means that all edges at the vertex are chamfered. **Two edges** means the upright one and one at the foot.
+- The **box on a slab** model puts a box on top of a slab. At the corner we study, the box's upright edge is convex, and the two edges where the box meets the slab are concave. If you treat the inside corner of an L as empty space, that corner has the same shape.
+- In the results table below, the column "Three edges" reports runs that chamfer all three edges at the studied vertex of the box on a slab. The column "Two edges" reports runs that chamfer the upright edge and one of the two concave edges.
 
 ## Results
 

@@ -17,8 +17,8 @@ using litestl::hash::Hasher128;
 
 class OpTable;
 
-/** The content of a value that ops make, such as a body. Nobody changes it after an op gave it:
- * the cache, the state and other nodes hold the same object. Make one with make_object(). */
+/** The content of a value that ops make, such as a body. Code must never modify the content after an op returns the
+ * content, because the cache, the state and other nodes share the same object. Make one with make_object(). */
 class Object {
 public:
   Object() = default;
@@ -138,7 +138,7 @@ public:
   {
     map_.add_overwrite(from, to);
   }
-  /** What @p id is now; itself if it keeps its id. */
+  /** Returns the current id for @p id (unchanged if the id is kept). */
   PersistentId operator()(PersistentId id) const
   {
     const PersistentId *to = map_.lookup_ptr(id);
@@ -164,7 +164,8 @@ struct ReadContext {
 /** An object that a value holds and that other values can hold too, such as a column of a table. */
 struct Part {
   const Object *object = nullptr;
-  /** An estimate for this object alone, without its own parts. It is called only if nobody has the number yet. */
+  /** An estimate for this object alone, without its own parts. The caller invokes the function only while the estimate
+   * is still unknown. */
   int64_t (*bytes)(const Object &object) = nullptr;
 };
 

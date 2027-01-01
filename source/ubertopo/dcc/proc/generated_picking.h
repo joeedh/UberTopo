@@ -28,9 +28,9 @@ namespace ubertopo::dcc {
  *
  * - The search structures are made when somebody first picks: an index over the placements, and one structure for each
  *   different body. A slider that makes a new building in every frame doesn't pay for them.
- * - The same goes for faces(), a small list that finds a face by its ids. Whoever only picks doesn't make it.
- * - So it changes when it is asked for the first time, though nobody can see that. Use it only on the document's
- *   thread, as coredcc uses a Spatial.
+ * - The same goes for faces(), a small list that finds a face by its ids. Picking alone never builds that list.
+ * - A GeneratedPicking therefore modifies itself on first use, although callers cannot observe the change. Use a
+ *   GeneratedPicking only on the document's thread, as coredcc uses a Spatial.
  */
 class GeneratedPicking {
 public:

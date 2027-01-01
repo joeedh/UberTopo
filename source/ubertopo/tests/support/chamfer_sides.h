@@ -151,7 +151,7 @@ private:
       /* two faces are one plane if they go away from the edge in opposite directions */
       const D3 a = into_face(body_.faces.at(e.faces[0]), e).dir, b = into_face(body_.faces.at(e.faces[1]), e).dir;
       const double bend = len(plus(a, b));
-      /* The operator can't see that a face which is exactly flat was rounded as well. All triangles are. */
+      /* The operator cannot detect rounding in an exactly flat face. Every triangle is rounded. */
       double seen = 0;
       for (const PersistentId &f : e.faces) {
         seen += flat_exactly(f) ? 0 : tilt(f);
@@ -193,9 +193,9 @@ private:
     return out;
   }
 
-  /* Whether the gap between two rim edges lies in the plane of @p own's face. It does if @p other lies in it. If both are in one
-   * line that says nothing. Then the gap is on the other side of the line than the faces beside it, so it is in the plane of
-   * either only if both are in one plane. */
+  /* Whether the gap between two rim edges lies in the plane of @p own's face. It does if @p other lies in it. The test
+   * gives no answer when both edges lie on one line. Then the gap is on the other side of the line than the faces
+   * beside it, so it is in the plane of either only if both are in one plane. */
   bool gap_in_plane(PersistentId vertex, const EdgeShape &own, const EdgeShape &other) const
   {
     const auto away = [&](const EdgeShape &e) { return sub(e.at[e.ends[0] == vertex ? 1 : 0], e.at[e.ends[0] == vertex ? 0 : 1]); };
@@ -211,7 +211,7 @@ private:
     return off <= 1e-9 || (doubt_ == Doubt::SamePlane && off <= 5 * rounding);
   }
 
-  /* On a lattice, all numbers here are whole and below 2^53. */
+  /* Lattice input keeps every number in this code a whole number below 2^53. */
   bool flat_exactly(PersistentId face) const
   {
     if (!std::is_same_v<C, geom::Lattice>) {
@@ -289,8 +289,8 @@ private:
     }
     for (const auto &[id, faces] : line.parts) {
       if (a < 0 && body_.edges.at(id).faces.size() == 2) {
-        /* Seen from outside, the face with the smaller id is on the left, or else the other one is. Outside is in front of
-         * that face if only the side behind it is solid, or if nothing is known. */
+        /* Seen from outside, the face with the smaller id is on the left, or else the other one is. The code treats the
+         * front of the smaller-id face as outside if only the back side is solid, or if solidity is unknown. */
         const int smaller = faces[0] < faces[1] ? 0 : 1;
         const FaceShape &f = body_.faces.at(faces[size_t(smaller)]);
         const bool from_behind = f.solid_in_front && !f.solid_behind;

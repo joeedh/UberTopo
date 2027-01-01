@@ -20,9 +20,9 @@ Each generator was walked through its nodes.
 **G3's whole path is proven:** plan 7 ran it from texts without coredcc, as a tile with a road, and with G2's power line and G1's building beside the road
 ([stage 7](../../plans/2026-12-25-terrain-and-road-outcome/stage-7-proof.md)).
 
-**G4's whole path is proven:** plan 8 ran it from texts without coredcc, as a wood of 2 km × 2 km with a road, a clearing and a power line
-([stage 9](../../plans/2026-12-27-vegetation-stand-outcome/stage-9-proof.md)). The spacing comes before the masks, and not after them as this table had it: a mask
-then takes plants out and moves no other one.
+Plan 8 proved the whole path of G4 by running it from texts without coredcc, as a wood of 2 km × 2 km with a road, a clearing and a power line
+([stage 9](../../plans/2026-12-27-vegetation-stand-outcome/stage-9-proof.md)). Unlike the earlier order in this table, the spacing step runs before the masks, so that a mask
+only removes plants and moves none of the others.
 
 **G5's whole path is proven:** plan 9 ran it from texts without coredcc, as a compound with a road and a wood on 18 different sites
 ([stage 5](../../plans/2026-12-28-small-site-outcome/stage-5-site.md)). It needed neither `profile.inset`, which came later, nor `merge`.

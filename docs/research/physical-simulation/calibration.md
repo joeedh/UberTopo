@@ -4,9 +4,10 @@ Calibration is feasible for ordinary users if the system does most of the work. 
 slice them with the user's own profile, say what to weigh and what to tap, and do the fitting. Stiffness is the easier
 half. By our calculation, nine small beams, a scale, calipers and a phone microphone should give five of the six
 stiffness constants of a solidly printed material to within about 5%, for small and fast movements. Slow loads need a
-bending test as well, because plastic is softer under them, in one PLA study by 30 to 40%. Strength is the hard half,
-above all strength between layers. It scatters, it can depend on how hot the previous layer still was, and tapping or
-weighing a part doesn't reveal it. A strength figure therefore needs broken specimens and a statistical margin.
+bending test as well, because plastic is softer under them, in one PLA study by 30 to 40%. Strength is harder to
+calibrate than stiffness, and the strength between layers is hardest. Strength scatters, it can depend on how hot the
+previous layer still was, and tapping or weighing a part doesn't reveal it. A strength figure therefore needs broken
+specimens and a statistical margin.
 
 Four conclusions follow.
 
@@ -18,8 +19,8 @@ Four conclusions follow.
   an example below shows.
 - **Parts must be calibrated before joints.** In an assembly test, a small error in a part's stiffness turns up as a
   large error in the joint's.
-- **Every calibration needs a test it was not fitted to.** Without one, the system can say the model has been tuned,
-  but not that it predicts.
+- **Every calibration needs a test it was not fitted to.** A system that skips such a test can claim to have tuned the
+  model. The system cannot claim that the model predicts.
 
 ## Four activities that are often confused
 
@@ -89,8 +90,8 @@ more widely, a new printer mostly needs a scale factor, not a full set of tests.
 
 ### Noticing that a calibration is stale
 
-Hashing the slicer settings is the obvious method, and it is only half right. OrcaSlicer and PrusaSlicer can [write
-their full settings into the
+Hashing the slicer settings is the obvious method, but a hash solves only half of the problem. OrcaSlicer and
+PrusaSlicer can [write their full settings into the
 G-code](https://github.com/OrcaSlicer/OrcaSlicer/wiki/printer_basic_information_advanced), and a header line gives the
 slicer's name and version. However, a hash of everything changes when a profile is renamed, and stays the same when a
 new slicer version generates different paths from identical settings.
@@ -242,7 +243,7 @@ A value of 30% means that the measurement taught us nothing. As a check, we simu
 measurements and refitted each by plain least squares. That gave 1.6% to 1.7% for the Young's moduli, and 2.1%, 3.1%
 and 25% for the shear moduli, so the pattern holds but the best figures depend on weighting the data well.
 
-Flat prints, then, say nothing about stiffness between layers, however many are made. Bending alone says nothing about
+Printing more flat specimens therefore cannot reveal the stiffness between layers. Bending alone says nothing about
 shear, so the twist frequency is needed. G₂₃ stays poorly known, because a beam's twist is governed mostly by shear in
 its wide face; an 8 mm thick beam reduced its error from 13% to 3.5%. Poisson's ratios hardly affect these
 frequencies. Once the measurements are careful, scatter between specimens dominates, so another copy is worth more
@@ -283,12 +284,12 @@ follow such a pattern, the system should suggest missing physics instead of fitt
 **Use surrogates where a run is slow.** A *surrogate* is a cheap approximation trained on a few full simulations.
 Contact, creep and fracture will need one; linear stiffness hardly will.
 
-**Choose the next test by what it does for the question.** This is called optimal experimental design. It has been
-used, on simulated data, to [choose load paths for calibrating anisotropic
+**Choose the next test by what it does for the question.** Statisticians call such planning optimal experimental
+design. The method has been used, on simulated data, to [choose load paths for calibrating anisotropic
 plasticity](https://arxiv.org/pdf/2308.10702). We tried a simple version on the beams, for a part whose deflection
 depends mostly on E₁ (weight 0.6) and E₃ (0.3). With ±25% priors, the prediction was uncertain by 17%. Tapping the
-beam with beads along it edgewise brought this to 8%, tapping the upright beam edgewise brought it to 3.4%, and three
-further tests only to 2.3%. The system could use this to advise which beam to print next.
+beam with beads along it edgewise brought this uncertainty to 8%, tapping the upright beam edgewise brought it to 3.4%,
+and three further tests only to 2.3%. The system could use the method to advise which beam to print next.
 
 ## Strength needs its own statistics
 
@@ -298,12 +299,12 @@ is therefore not a safe design value.
 The first correction needed is for *few specimens*. Aerospace uses *allowables*: a B-basis value is one that [at least
 90% of the population exceeds, with 95% confidence; for A-basis it is
 99%](https://ntrs.nasa.gov/api/citations/20070031963/downloads/20070031963.pdf). For normally distributed strengths,
-B-basis is the mean minus a multiple of the standard deviation, which we computed by simulation: 6.2 for three
-specimens, 3.4 for five, 2.4 for ten and 2.0 for eighteen. If strength scatters by 10%, five specimens justify only
-66% of their mean and three justify 38%. Formal requirements are stricter, because they must also capture variation
-between batches. The composites handbook MIL-HDBK-17 asks for at least five batches and 55 specimens for A-basis, even
-under its reduced sampling (same source). Five coupons from one spool are one batch, so the system should call its
-result a "lower estimate for this spool" and never an allowable.
+a B-basis value lies several standard deviations below the mean. We computed the number of standard deviations by
+simulation: 6.2 for three specimens, 3.4 for five, 2.4 for ten and 2.0 for eighteen. If strength scatters by 10%, five
+specimens justify only 66% of their mean and three justify 38%. Formal requirements are stricter, because they must also
+capture variation between batches. The composites handbook MIL-HDBK-17 asks for at least five batches and 55 specimens
+for A-basis, even under its reduced sampling (same source). Five coupons from one spool are one batch, so the system
+should call its result a "lower estimate for this spool" and never an allowable.
 
 The second is for *size*. A larger stressed volume is likelier to contain a bad spot. The Weibull distribution
 describes this with one number, the modulus *m*: high means consistent. With 100 times the volume, strength falls to
@@ -331,9 +332,10 @@ cords. Then test a small joint coupon, two short bars with the real bolt, insert
 joint is the softest thing in it. Only then test the assembly. If its frequency doesn't respond to the joint's
 stiffness, the joint can't be calibrated from it.
 
-What to measure depends on the joint. For bolts it is stiffness and damping at two or three vibration levels, because
-slip makes both depend on amplitude. For heat-set inserts it is pull-out and twist-out strength, and preload after
-days. For adhesives it is shear stiffness at the real bond thickness.
+What to measure depends on the joint. For bolts the system should measure stiffness and damping at two or three
+vibration levels, because slip makes both depend on amplitude. For heat-set inserts the quantities are pull-out and
+twist-out strength, and preload after days. An adhesive joint needs a measurement of shear stiffness at the real bond
+thickness.
 
 In a *modal test* the structure is tapped at many points to find its natural frequencies, damping and mode shapes. The
 *modal assurance criterion* (MAC) then compares a measured shape with a computed one, giving 1 for identical shapes
@@ -363,7 +365,7 @@ The system also needs a domain in which it has evidence, described by quantities
 time, temperature, humidity, stress direction, stress level as a fraction of strength, load duration, wall thickness
 and joint type. Inside the domain it answers. Slightly outside, it widens the range and says why. Far outside, it
 should decline to give a number and say which test would allow one. An example is a load held for a year when creep
-was measured for a week. It should decline single results, not the whole model.
+was measured for a week. The system should decline individual results and keep using the model for the rest.
 
 A stored record should let anyone retrace a result: raw measurements (including the sound file), G-code and
 fingerprint, slicer version, filament and drying history, instruments, fitted distribution, model and mesh version,

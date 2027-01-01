@@ -6,7 +6,8 @@
 
 namespace {
 
-/* A courtyard, whose floor and roof have a hole, at three places: as it is, turned about two axes, and mirrored. */
+/* Places a courtyard (with a hole in its floor and roof) three times: unchanged, turned about two axes, and
+ * mirrored. */
 inline Recipe courtyard_recipe()
 {
   Recipe r("yard");

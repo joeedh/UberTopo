@@ -4,7 +4,7 @@ Status: **built** by [plan 6](../plans/2026-12-24-barriers-and-power-lines-outco
 
 - [A power line](#a-power-line), [a fence](#a-fence), [a noise wall](#a-noise-wall) and [a crash barrier](#a-crash-barrier) along a road have the order of the nodes. [Join or place?](#join-or-place) says when parts should become one body. [What can go wrong](#what-can-go-wrong) lists what to look out for when users can change the inputs.
 - [ops.md](../plans/2026-12-24-barriers-and-power-lines/ops.md) has every op with its inputs, outputs, ids and errors. [procedural-placements.md](procedural-placements.md) explains frames, prototypes and connectors, and [procedural-buildings.md](procedural-buildings.md) shapes and bodies.
-- **Four whole examples** are in `source/ubertopo/tests/data/proc/`:
+- The folder `source/ubertopo/tests/data/proc/` has four complete examples:
   - `power_line.graph.txt`: poles, cross-arms, insulators and wires, all as placed parts
   - `joined_pole.graph.txt`: the same line with poles that are one body each
   - `barriers.graph.txt`: a closed fence with posts, a noise wall with a coping, and one body of both
@@ -40,7 +40,7 @@ Status: **built** by [plan 6](../plans/2026-12-24-barriers-and-power-lines-outco
 | 9. Pairs for the wires | `place.connectors` of the insulators, `column.has_ref` of `next`, `filter`, `attr.join` with `by` = `next` and `prefix` = `to_` | For each wire a row with `frame` and `to_frame`. The last pole of an open path starts no wire |
 | 10. Wires | `wire.span` | A hanging wire for each row, as an instance |
 
-- **The stations and the heights are inputs of the group.** A column fits only the rows it was made for. If the group made the stations itself, no height from outside would fit them. So the spacing isn't an input of the group either.
+- The group takes the stations and the heights as inputs. A column of heights fits only the rows that the column was made for. If the group made the stations itself, no height from outside would fit those stations. So the spacing isn't an input of the group either.
 - **Masts that are copies of a finished assembly,** each with its own pose, or two kinds of mast in one line: find the pairs with `attr.join_equal` in place of step 9 ([how](procedural-assembly-copies.md#wires-between-copies)).
 - **Give each kind of wire its own `wire.span`,** for example the earth wire. One node has one sag, one radius and one material.
 - **`sag` and `of_span`:** with `of_span` = 0 every wire hangs down by `sag`. Otherwise `sag` is right for a span of that length, and longer spans hang lower.
@@ -56,8 +56,8 @@ Status: **built** by [plan 6](../plans/2026-12-24-barriers-and-power-lines-outco
 | 4. Placing | `proto.make.body`, `place.set` with the frame of the origin | One instance |
 | 5. Posts | `curve.stations` with `even` on the same path, `place.at` with a turned post | A post at each corner and between them |
 
-- **A closed path** gives a fence all around. Every post then has a `next`.
-- **A sheet has a front and a back.** The front is on the left of the path. For a yard whose points run counter-clockwise, that is the inside. A renderer that draws only fronts shows nothing from the other side.
+- A closed path gives a fence that goes all around. Every post then has a `next`.
+- Each sheet has a front and a back, and the front is on the left of the path. For a yard whose points run counter-clockwise, that is the inside. A renderer that draws only fronts shows nothing from the other side.
 
 ## A noise wall
 
@@ -84,11 +84,11 @@ It follows the line of a road through bends and over hills. `sweep` takes only s
 | 4. Places of the posts | `curve.stations` **on the path from step 1** and not on the road's line, with `exact`, a `spacing` and an `anchor` | Posts at equal distances. `even` would put one at the end of each piece |
 | 5. Posts | `place.turn` with a `frame.make` whose `at` is (0, distance to the left, height), then `place.at` | A post behind the beam |
 
-- **`deviation`** (2 cm) is the largest distance between the road's line and the pieces, and **`angle`** (5 degrees) the largest turn between two of them. The stricter one decides: `angle` in bends with a radius below 21 m, `deviation` in wider ones.
+- The parameter `deviation` (2 cm) is the largest distance allowed between the road's line and the pieces. The parameter `angle` (5 degrees) is the largest turn allowed between two pieces. The stricter one decides: `angle` in bends with a radius below 21 m, `deviation` in wider ones.
 - **`to` = 0 means the end of the line,** and -4 means 4 m before the end. If your graph calculates `to` from the start, keep it above 0, or the barrier ends somewhere else.
 - **A gap for a gate:** let the fence's line begin and end in the middle of the gate, and cut half of the opening from both ends: `from` = 4 and `to` = -4. The gate of the [site](procedural-sites.md#make-the-drive-and-the-gate-wider) works this way.
 - **The line begins outside the tile.** So choose `from` and `to` so that the barrier stays inside.
-- **Let the posts end about 5 cm below the top of the beam.** Close to a corner between two pieces a post isn't exactly at the beam. In tight bends that is up to 4 mm outside and 17 mm inside, and on a slope of 10% up to 4 cm in height. A smaller `angle` makes it less.
+- End the posts about 5 cm below the top of the beam, because a post close to a corner between two pieces isn't exactly at the beam. In tight bends that is up to 4 mm outside and 17 mm inside, and on a slope of 10% up to 4 cm in height. A smaller `angle` makes it less.
 - **The last post can be missing.** The pieces are a few centimetres shorter than the arc. If the barrier is 160 m long along the road and the spacing is 2 m, no post stands at 160 m. Make `to` 1 m larger and set `anchor` to 0.5: then the beam reaches about 0.5 m beyond the first and the last post.
 - **A curb** works in the same way. Let it reach at least 3 cm below the surface of the road, or a gap can show.
 - **A handrail or a pipe** too: any path with bends or a profile will do, and any closed section.
@@ -101,14 +101,14 @@ It follows the line of a road through bends and over hills. `sweep` takes only s
 
 **Place parts as instances if you can.** A host draws them directly, each kind is stored once, and nothing has to be calculated for the places where they touch.
 
-**Join them with `body.realize`** if a simulation needs one valid body, or if a later op has to change the whole.
+Use `body.realize` to join the parts if a simulation needs one valid body, or if a later op has to change the whole.
 
-- **Join one pole, and place it many times.** One takes about 70 ms, and then 1,000 of them can be placed and get their wires in another 80 ms on level ground. 100 poles that are joined in one call take 7 s.
+- Join a single pole, and then place copies of that pole. Joining one pole takes about 70 ms. Placing 1,000 copies and adding their wires then takes another 80 ms on level ground. 100 poles that are joined in one call take 7 s.
 - **How to join:**
   1. Put one pole at the origin with `place.set`, and attach its parts with `place.mate` as in a line.
   2. Add each table with `assembly.add`.
   3. Use `body.realize` and `proto.make.body`.
-- **The order counts.** Where two parts overlap, the one that comes first keeps its volume. A pole before its arm cuts the arm in two. With the arm first, the arm goes through the pole.
+- The order of the parts changes the result: where two parts overlap, the part that comes first keeps its volume. A pole before its arm cuts the arm in two. With the arm first, the arm goes through the pole.
 - **Set a material for every table.** Faces without one get that of the instance's column `material`.
 - **Every part has to be solid:** `body.finish` makes empty bodies if `inside` doesn't say otherwise. Empty parts become rooms in the result.
 - **The new body has no connectors.** Calculate their places in the graph from the sizes of the parts, as the group `joined_pole` does.
@@ -126,7 +126,7 @@ It follows the line of a road through bends and over hills. `sweep` takes only s
 
 - **So give a fence or a wall as an instance:** `proto.make.body` and `place.set` in the group. A graph can still join it with other parts.
 - **Give a pole as a prototype,** because the group outside decides where poles stand.
-- **A group at another depth** makes its prototypes again. Make a prototype once and pass it on.
+- If a group is used at another depth, the group makes its prototypes again. Make a prototype once and pass it on.
 
 ## What can go wrong
 
@@ -143,7 +143,7 @@ An error stops the run, and there is no result. A host whose users change the in
 | A sharp corner in a fence or a wall | `sweep: the path turns by 178.8 degrees at the corner "q", but 150 is the most` | A second point close to the corner |
 | A fence or a wall that crosses itself or comes too close | `sweep: the run from "a" to "b" and the run from "c" to "d" meet, seen from above, or are less than 1 mm apart` | Two sweeps, also if one passes over the other |
 | A road's line without `curve.chords` | `sweep: the path has a bend, "b", and only a path of straight runs can have a shape along it`, or `sweep: the path has a profile, …` | Put `curve.chords` before it |
-| A barrier near the center of a tight bend, or a very short bend beside a much wider one | `sweep: the run from "b/1" to "b/2" is too short for the turns at its ends` | Move the barrier away from the center, or remove the tiny bend. The message names the point of the road, here `b` |
+| A barrier near the center of a tight bend, or a very short bend beside a much wider one | `sweep: the run from "b/1" to "b/2" is too short for the turns at its ends` | Move the barrier away from the center, or remove the tiny bend (in this message, `b` is the key of a road point) |
 | `from` or `to` beyond the ends of the road | `curve.chords: to is 340, but the curve goes from 0 to 275.4 m` | Limit them |
 | `from` behind `to` | `curve.chords: from is 50, but has to be at least 1 cm before the end, which is at 40 m` | Limit them |
 | A sag of 0 | `wire.span: sag is 0, but has to be at least 0.001 m` | – |
@@ -158,8 +158,8 @@ An error stops the run, and there is no result. A host whose users change the in
 **No error, but not what was meant:**
 - **Parts without `inside` = `solid`** look right, but are hollow for a simulation. They are also slower to show: a program can draw detailed parts that are placed 8 times or more as copies of one mesh, but only solid ones.
 - **Repeated parts with several spaces** aren't drawn as copies either, such as two solid blocks in one body. Make a prototype of each block.
-- **Parts at different heights don't fit by themselves.** A fence follows the heights of its path's points, and not the ground between them.
-- **A wire can hang into the ground.** Nothing compares it with the terrain.
+- Parts don't adjust to each other's heights automatically. A fence follows the heights of its path's points, and not the ground between them.
+- A wire can hang into the ground, because no check compares wires with the terrain.
 - **With `of_span` the sag is kept** between 1 mm and the length of the span, without a message.
 - **`is_last` is true for one station of a closed path too,** although it has a `next`. Use `column.has_ref` on `next` to find out where a wire or a span starts.
 - **Two lines with the same seed and the same keys** get the same random materials. Give each a seed of its own.
@@ -174,5 +174,5 @@ Medians on one machine, for poles 40 m apart with a cross-arm, three insulators,
 | Another sag | 17 ms | 181 ms |
 | One pole moved | 160 ms | 484 ms |
 
-- **On uneven ground the wires take most of the time and memory,** about 0.17 ms and 33 KB for each different one.
+- On uneven ground the wires use most of the time and memory: each different wire costs about 0.17 ms and 33 KB.
 - **One moved pole costs as much as a first run,** because each op works on its whole table. For a long line that is edited often, make several shorter ones.

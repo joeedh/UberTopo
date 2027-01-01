@@ -3,8 +3,8 @@
 /* Incremental Delaunay triangulation in 2D with ghost triangles (plan P2
  * amendment A1 §12.2). Internal to geom/cdt/; see cdt.h for the public API.
  *
- * Vertices 0..n-1 are the input points; G = n is the symbolic vertex at
- * infinity. A triangle (v0, v1, v2) is counter-clockwise; a ghost triangle is
+ * Vertices 0..n-1 are the input points, and index G = n stands for a symbolic
+ * vertex at infinity. A triangle (v0, v1, v2) is counter-clockwise; a ghost triangle is
  * a rotation of (a, b, G) where the hull lies to the right of a -> b, so a
  * point p is beyond that hull edge iff orient2d(a, b, p) > 0.
  *

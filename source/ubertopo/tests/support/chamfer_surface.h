@@ -104,7 +104,7 @@ struct Surface {
     return best;
   }
 
-  /* +1 if a point is behind the faces, -1 in front of them, 0 if that isn't clear */
+  /* Returns +1 for a point behind the faces, -1 for a point in front, and 0 if unclear. */
   int inside(const V3 &p) const
   {
     int sum = 0, hits = 0;

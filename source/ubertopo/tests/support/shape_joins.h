@@ -21,7 +21,7 @@ using topo::Occupancy;
 struct Mesh {
   struct Face {
     std::vector<std::vector<int>> loops;
-    /** The spaces in front and behind: 0 is the outside, and 1 is the first of `spaces`. */
+    /** Gives the front and back space numbers, where 0 means outside and 1 means the first entry of `spaces`. */
     int front = 0, behind = 1;
     std::string name = "side";
   };

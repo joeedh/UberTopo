@@ -20,8 +20,8 @@ struct Circle {
  * chance would decide about plants that stand exactly as far apart as they may. */
 inline constexpr double kTouching = 1e-6;
 
-/** Whether the distance of two circles is less than the sum of their radii, by more than kTouching of the sum. It is the
- * same for (a, b) and (b, a), and on every machine. Two circles of radius 0 are never too close. */
+/** Whether the distance of two circles is less than the sum of their radii, by more than kTouching of the sum. The
+ * result is the same for (a, b) and (b, a), and on every machine. Two circles of radius 0 are never too close. */
 inline bool too_close(const Circle &a, const Circle &b)
 {
   constexpr double kLimit = (1 - kTouching) * (1 - kTouching);

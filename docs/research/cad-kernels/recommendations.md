@@ -31,8 +31,8 @@ Reasoning:
      UberTopo needs least.
    - The open-source attempts to rebuild that design either stalled (Fornjot)
      or inherited the same tolerance problems (Truck, SolveSpace, OCCT).
-2. **The geometry of environments is mostly planar, 2.5D, swept or
-   statistical.** Polyhedral exactness is achievable for planar content. As of
+2. **Environments consist mostly of planar, 2.5D, swept or
+   statistical geometry.** A polyhedral method can handle planar content exactly. As of
    2021–2025 exact polyhedral Booleans are also *fast*: EMBER is
    interactive on million-triangle meshes, Cherchi et al. are interactive at
    200K triangles, and Nehring-Wirxel reports 2.5 M plane cuts per second per
@@ -40,8 +40,8 @@ Reasoning:
 3. **Procedural generation makes "consistent by construction" possible.**
    - No healing is needed for generated content.
    - LOD becomes re-evaluation rather than decimation.
-   - Generators can emit **planes** directly, which is exactly the input form
-     of the plane-based exact methods.
+   - Generators can emit **planes** directly, and the plane-based exact methods
+     take planes as their input.
 4. **Simulation consumers need validity more than accuracy.**
    - Watertight acoustic models, consistent LOS, and deterministic
      reproducible worlds.
@@ -66,7 +66,7 @@ owned by the topology research track. The constraints this track places on it:
   coplanarity is intent rather than coincidence.
 - **Vertices may be implicit** (plane triples), with cached rounded doubles.
 - Faces need **inner loops** (holes).
-- It needs **regions/3-cells** for arrangement output.
+- Store arrangement output in **regions (3-cells)**.
 - It needs **provenance ids** on every face and edge.
 - It needs **attribute slots for analytic carriers**.
 

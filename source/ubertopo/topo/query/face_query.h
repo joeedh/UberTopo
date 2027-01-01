@@ -103,7 +103,7 @@ struct Hit {
   /** The side the segment comes from: 1 if it goes to the front (side 0). */
   uint8_t side = 0;
   uint32_t tri = 0; /* in T(f) */
-  /** In (0, 1]; the relative error is below hit_t_rel. */
+  /** Lies in (0, 1] and has a relative error below hit_t_rel. */
   double t = 0;
   /** p + t (q - p), in to_double units. */
   litestl::math::double3 pos;

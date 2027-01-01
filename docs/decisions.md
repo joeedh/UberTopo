@@ -70,16 +70,16 @@ Homes are as decided in DEC-003: everything goes into litestl except B-splines.
 | Ray tracing and BVH | Embree / OptiX / hardware RT | **Build** | Own binned-SAH BVH (f64 option, TLAS/BLAS instancing), batch query API. A GPU path can come later through our own compute layer. |
 | Sparse volumes (vegetation media, ESDF, fields) | OpenVDB / NanoVDB | **Build** | A simple two-level sparse brick grid (hash of 8³ bricks) covers the needs. VDB's full generality isn't required. |
 | Mesh simplification and clustering | meshoptimizer | **Build** | Quadric simplification with attribute and feature-edge constraints. Acoustic proxies need custom rules anyway. |
-| Clothoid fitting | Wrap or port Bertolazzi–Frego `Clothoids` | **Port algorithms** | Re-implement from the papers. The original library may be used **only as an offline test oracle**, never linked. |
+| Clothoid fitting | Wrap or port Bertolazzi–Frego `Clothoids` | **Port algorithms** | Re-implement from the papers. Never link the original `Clothoids` library. Tests may run that library **only as an offline test oracle**. |
 | Curve API ideas | kurbo (Rust) | **Design reference only** | No code reuse is possible from Rust anyway. |
 | NURBS / STEP import | OCCT or SMLib adapters | **Defer** | Only needed if exact CAD/BIM import is required (open question 16). |
-| CGAL | Test oracle | **Offline oracle only** | GPL, so never linked into UberTopo. Used in separate test tooling, if at all. |
+| CGAL | Test oracle | **Offline oracle only** | Because CGAL uses the GPL license, do not link CGAL into UberTopo. Separate test tooling may call CGAL, if any tooling needs CGAL. |
 | Linear algebra | — | **Use Eigen** | Already vendored in litestl. |
 | Compression | — | **Use lz4** | Already in litestl. |
 
 ### Role of Manifold
 
-Manifold is the best candidate exception, but it cannot be the core Boolean engine:
+Manifold has the strongest case for an exception, but Manifold cannot serve as the core Boolean engine:
 
 - It requires **manifold (closed, oriented) input** and produces manifold output. UberTopo's
   master model is a **non-manifold cell complex** (shared walls, laminae, wires, regions;
@@ -111,7 +111,7 @@ built:
   substantial work. Prefer pre-decompressed LAS or a conversion step outside UberTopo.
 - **Exports:** glTF / 3D Tiles, CityJSON and OpenDRIVE are JSON or XML plus binary
   buffers. A small JSON and XML reader and writer is needed.
-- **Projections:** WGS84 ↔ ECEF ↔ ENU are formulas we own. UTM and other projections
+- **Projections:** we write the WGS84 ↔ ECEF ↔ ENU formulas ourselves. UTM and other projections
   (normally PROJ) are a bounded set of formulas we would implement as needed.
 
 A pragmatic option is to keep heavyweight format conversion **outside** UberTopo, as
@@ -147,7 +147,7 @@ only simple, documented formats. See Q-C.
 - **Decision:** these refine DEC-002. The following third-party categories are
   acceptable:
   - **Protobuf** (e.g. for OSM PBF).
-  - **Compression and decompression** libraries.
+  - Libraries for **compression and decompression**.
   - **Third-party format converters.**
   - **A third-party compressed-LiDAR (LAZ) library**, "for now".
 - **Answers:** Q-C.
@@ -177,7 +177,7 @@ OpenDRIVE writers are still ours, since they are simple.
     binding support. It is not compiled to WASM, so the WASM32 4 GB memory and
     threading limits do not apply.
 - **Answers:** Q-A.
-- **Known state:** the N-API support is "somewhat hackish" and we may need to improve it.
+- The current N-API support is known to be "somewhat hackish", and we may need to improve it.
 
 ### Where the N-API code lives today (Sculptcore `d508c0b`, read 2026-11-17)
 
@@ -234,10 +234,10 @@ coredcc's is undecided (coredcc allows one addon per process; see its `docs/embe
 - **Decision:**
   - **Chromium shell = NW.js**, following Sculptcore (Electron kept as a fallback, as
     Sculptcore does).
-  - **The N-API migration into litestl is deferred.** It happens later, not as a
-    prerequisite of early UberTopo work. Until then, UberTopo has no UX or N-API
+  - **We deferred the N-API migration into litestl.** The migration will happen later,
+    and early UberTopo work does not depend on it. Until then, UberTopo has no UX or N-API
     dependency.
-  - **Python is not needed yet.** Q-E is deferred.
+  - **UberTopo does not need Python yet,** so we deferred Q-E.
   - **The B-rep uses a struct-of-arrays approach similar to Sculptcore's**, and
     Sculptcore's mesh (`source/mesh/`) may be used as a reference. See
     [research/sculptcore-brep-reference.md](research/sculptcore-brep-reference.md) for
@@ -255,7 +255,8 @@ coredcc's is undecided (coredcc allows one addon per process; see its `docs/embe
   1. **The coordinate numeric type is a template parameter** of the topology/geometry
      core rather than a fixed `float`/`double`. **C++20 concepts** constrain template
      parameters throughout the codebase, rather than SFINAE or unconstrained templates.
-  2. **Ordering faces around an edge is a solved, local problem**, not a design driver.
+  2. We do not shape the design around **ordering faces around an edge**, because a known
+     local method solves that problem.
      Sort the radial cycle by angle around the edge on insert, or in a frozen-mode
      rebuild.
   3. **The attribute system is modular and open.** Custom attribute classes can be
@@ -274,8 +275,8 @@ coredcc's is undecided (coredcc allows one addon per process; see its `docs/embe
   exact or lattice type for generated planar content, and `float` for light tools and
   tests. D1 now means "which instantiations exist, and which is the default for which
   content".
-- **Predicates come with the type.** The concept must carry the geometric predicates,
-  not just arithmetic. Orientation and in-circle tests are exact for integer and lattice
+- The coordinate concept must provide the **geometric predicates** of its type as well
+  as arithmetic. Orientation and in-circle tests are exact for integer and lattice
   types and adaptive-exact for `double`. A traits or concept pair (sketch below) keeps
   algorithms such as arrangements and CDT written once.
 - **Wider intermediates.** Exact types need intermediate types: products widen, e.g.
@@ -329,8 +330,8 @@ template <ExactPredicates Coord> struct Complex { /* SoA domains, positions: Vec
   [attributes-and-queries/recommendations](research/attributes-and-queries/recommendations.md)).
   Registration and metadata use litestl's binding descriptors where possible, so that
   custom attribute classes are also bindable.
-- **Q-H, partly answered.** The new system is a **modular redesign modelled on**
-  Sculptcore's attributes, not a straight move of them. Whether Sculptcore later adopts
+- **Q-H, partly answered.** We will write a **modular redesign modelled on**
+  Sculptcore's attributes instead of moving Sculptcore's code over unchanged. Whether Sculptcore later adopts
   it is left open.
 
 ---
@@ -523,8 +524,8 @@ template <ExactPredicates Coord> struct Complex { /* SoA domains, positions: Vec
     triangulation of that projection, not a best-fit plane.
   - **The triangulation is a canonical exact CDT**, chosen over ear clipping and built
     in P2b. It is also the intended render triangulator.
-  - **Degenerate `double` shells are reported**, not computed exactly (§9.1 of the
-    plan).
+  - For **degenerate `double` shells**, the code reports the shell and does not attempt an
+    exact computation (§9.1 of the plan).
   - **litestl is merged after P2b.**
 - **Decisions:**
   - **Projected faces**: the `ProjAxis` flag bits (`(axis + 1) << 4`) are set only by
@@ -632,7 +633,7 @@ template <ExactPredicates Coord> struct Complex { /* SoA domains, positions: Vec
   - **Validation.** Every primitive validates: `Full` (the oracle) or `Local` (the whole
     combinatorial layer plus the geometric layers restricted to the touched
     elements). The random test checks that both agree.
-  - **The journal is a pool root** (`JournalRoots`, DEC-015). Ref columns are found
+  - **The journal counts as a pool root** (`JournalRoots`, DEC-015). Ref columns are found
     again by recorded name and type.
 - **Goldens:** `test_edit_random` (seed 1, 600 steps, `double`) =
   `{0x09421988ba58a022, 0x96f79940201fa554}`. The P0–P2 and P1b goldens are unchanged.
@@ -735,7 +736,7 @@ template <ExactPredicates Coord> struct Complex { /* SoA domains, positions: Vec
     - An end vertex must lie within eval_error + √3·rounding_C(p) + curve_tol of the
       carrier.
     - The skeleton validator keeps checking straight chords (OI-P4a-1).
-  - **The editor never renumbers the live store.**
+  - **The editor never assigns new numbers to elements of the live store.**
     - `intern_curve` is not journaled.
     - `set_edge_curve` and `split_edge_at` are journaled.
     - Barrier undo and rollback restore the groups and keep the store.
@@ -812,8 +813,8 @@ template <ExactPredicates Coord> struct Complex { /* SoA domains, positions: Vec
   - **UTCX format 4.** The new kinds are appended to the store and `.g.skeleton_tol`
     joins the global schema. Format 3 reads through a migration that checks its hash
     over the first 6 pools (litestl `PoolStore::hash_into` with a pool limit).
-  - **The topology hash leaves out `.g.skeleton_tol`**, which is in frame units, as it
-    leaves out positions.
+  - The topology hash omits positions, and for the same reason it omits
+    **`.g.skeleton_tol`**, a value in frame units.
 - **Goldens:**
   - `test_edit_random` (600 steps, `double`):
     - seed 1: `{0x43da9c3224b285d1, 0x11a35c20a48e069f}`;
@@ -848,12 +849,12 @@ template <ExactPredicates Coord> struct Complex { /* SoA domains, positions: Vec
   - **What isn't a tessellation isn't presented as one** in the API (D4). `topo` owns
     `T(f)`, for every face, since radial order and the geometry of projected faces depend
     on it. DEC-014 defined it for projected faces only.
-  - **Loop fans** of planar faces are signed chains: good for sums (volume, winding), wrong
-    for "is this point on the face" and "a point inside the face". Code that uses them
-    exposes no triangles.
+  - The **loop fans** of a planar face form a signed chain. A signed chain gives correct
+    sums (volume, winding) and wrong answers to "is this point on the face" and "find a
+    point inside the face". Code that uses loop fans exposes no triangles.
   - **Results may change** where fans gave wrong ones (D3): false `TouchingShell` errors,
     shells in the wrong region, and points off a face accepted as on it.
-  - **The box tree lives in UberTopo** (`spatial/`), not in litestl (D1).
+  - We put the **box tree** in UberTopo (`spatial/`) and kept it out of litestl (D1).
   - **Incremental updates and treelets** are decided from measurements of the static tree
     (D2).
   - **Precedence between overlapping bodies** is provided by the client.
@@ -909,14 +910,15 @@ template <ExactPredicates Coord> struct Complex { /* SoA domains, positions: Vec
   evaluation; homogeneous integer points in the engine only. No stored plane pool.
 - **Modelling frame:** a CSG tree is modelled in its object's frame, and one rotation is applied when
   the result is rounded, so flush contact survives any orientation.
-- **Rounding** fails visibly (`RoundingFailed`), never silently, and a finer output quantum is the
-  first remedy. Buildings: none of 3000 models fails at 2^-13 m, shift 0, in any of three orientations.
+- When **rounding** fails, the operation returns `RoundingFailed` and never fails silently.
+  Try a finer output quantum first. Buildings: none of 3000 models fails at 2^-13 m, shift 0, in any of three orientations.
   Random tetrahedra: 4.5% at shift 0, 0.4% at shift 4.
 - **Repair after rounding** (OI-BOOL-2, S7; [plan](plans/2026-11-25-boolean-repair.md)): the rounded faces
   are arranged again exactly, and cells get the label with the largest winding number. On by default,
   and reported. 5710 of 5711 failures of the benchmark are repaired. The result is valid, but it isn't
   the exact one's topology: features under a quantum can vanish.
-- **The CSG tree is the stored model** (owner's request). Solids are derived, and never operands.
+- The model stores the **CSG tree** (owner's request). The evaluator derives solids from
+  the tree and never uses a solid as an operand.
 - **Names** are made of source elements, and sorted by ID before hashing, so the order of children
   matters at coincidences only. Regions are named by labels.
 - **Open:** S5 (speed), for which the face BVH is now on master, and the comparison with Manifold or CGAL (OI-BOOL-1) is put off
@@ -941,8 +943,8 @@ template <ExactPredicates Coord> struct Complex { /* SoA domains, positions: Vec
   - coredcc's `SceneBvh` stays the scene-level tree. UberTopo doesn't build one of its own
     for coredcc scenes. Tile hand-off (bvh plan §4.9) is unaffected.
 - **Rules for the adapter:**
-  - **Frame.** A primitive's bounds are in the object's local frame, which is the complex's
-    tile-local metres. The tile origin (`TileFrame::origin`) goes in the object's transform,
+  - **Frame.** A primitive states its bounds in the object's local frame, which uses the
+    complex's tile-local metres. The tile origin (`TileFrame::origin`) goes in the object's transform,
     so bounds stay small and precise.
   - **Lattice trees** store raw lattice values (`BlockScalar`). Convert them with
     `TileFrame::to_local`, which is exact because the quantum is a power of two.
@@ -969,8 +971,8 @@ template <ExactPredicates Coord> struct Complex { /* SoA domains, positions: Vec
   2026-11-29-p4c-daylighting.md, §2 (D1–D7) and
   §12 (implementation notes). Builds on DEC-019 and DEC-020. The owner confirmed D1–D3,
   and chose the daylit road as the acceptance case.
-- **D1 — `heightfield` is a C1 bicubic through the samples (owner).** It is a Catmull–Rom
-  tensor-product bicubic over a regular grid, with linearly extrapolated ghosts and a
+- **D1 — `heightfield` interpolates the samples with a C1 bicubic (owner).** The surface
+  uses a Catmull–Rom tensor-product bicubic over a regular grid, with linearly extrapolated ghosts and a
   one-cell margin. Its (u, v) are the frame's (x, y). The cell holding a point is decided
   exactly, so second-derivative error bounds hold next to a grid line without a jump term.
 - **D2 — T(f) of a heightfield face holds interior points (owner).**
@@ -990,12 +992,12 @@ template <ExactPredicates Coord> struct Complex { /* SoA domains, positions: Vec
     function certifies on the final edges.
 - **D4 — Pcurves on heightfield faces are implicit:** the edge's own xy projection. Those
   coedges store none (`SurfaceKindOps::implicit_pcurves()`).
-- **D5 — `slope3`: one entry per side of the road, over its whole domain.**
+- **D5 — `slope3` has one entry for each side of the road, and each entry covers the side's whole domain.**
   - The hinge is the road border's own `Fn1D` pair, bit for bit, so the hinge edge lies on
     both the road and the slope structurally.
   - The cross slope g is piecewise constant. It jumps only at the cut/fill switches, where
     the daylight distance is 0.
-- **D6 — The daylight edge is a P4a curve within `.e.tol` of both surfaces.**
+- **D6 — The builder represents the daylight edge by a P4a curve that stays within `.e.tol` of both surfaces.**
   - Its carrier is `alignment3(offset2(reference, b_h + σ·d), Z_h + g·d)`, with a
     `graph2` pcurve on the slope. Its tolerance comes from the shared certifier
     (`curves/deviation.h`).
@@ -1006,7 +1008,7 @@ template <ExactPredicates Coord> struct Complex { /* SoA domains, positions: Vec
   junctions or ramps (P4d).
 - **Format:** UTCX format 5 adds `.e.tol` and `.g.max_edge_tol`. Formats 3 and 4 read
   through a migration.
-- **Open:** OI-P4c-1 to OI-P4c-7 in the plan's §10. They cover:
+- The plan's §10 lists the **open** items OI-P4c-1 to OI-P4c-7. The items cover:
   - no gap bound for `road3` and `slope3` faces;
   - no walls or bridges;
   - no road ends on terrain;
@@ -1125,7 +1127,7 @@ template <ExactPredicates Coord> struct Complex { /* SoA domains, positions: Vec
   2026-12-19-region-occupancy.md.
 - **Decided:** an optional region attribute with three values. Whatever makes a complex states it,
   and nothing guesses. Materials come later, beside it.
-- **The four behaviours the owner accepted with the plan:**
+- The owner accepted the plan together with **these four behaviours:**
   1. **Doubt gives unknown.** After an edit a region keeps its value only if all its older faces
      agree.
   2. **Operators that add, attach or remove a solid state the result.** The rebuild can't always
@@ -1143,8 +1145,8 @@ template <ExactPredicates Coord> struct Complex { /* SoA domains, positions: Vec
 - **Owner decisions (2026-12-02):**
   - Order of SP2 and SP3: `pick` first, then `elementsInRegion` (OQ-S2).
   - The frame origin goes into the object's transform, put there by UberTopo in
-    `ubertopo.complex.newObject` (OQ-S3). Before this, nobody did it, so the bounds and forgedcc's
-    mesh extraction were both off by the origin whenever it was not zero.
+    `ubertopo.complex.newObject` (OQ-S3). No code added the origin before this change, so a nonzero origin shifted both the
+    bounds and forgedcc's mesh extraction by that amount.
 - **Decided in the plan:**
   - Hits name rows, not persistent IDs (OQ-S1 is still open; the change needs coredcc's
     `NearHit::element` widened).
@@ -1167,7 +1169,7 @@ template <ExactPredicates Coord> struct Complex { /* SoA domains, positions: Vec
 - **Scale:** mechanical parts are a supported scale. `shape/` keeps its 0.12 mm grid and 1 cm shortest side for
   buildings. How parts get finer limits, and which grid step they use, is not decided yet.
 - **Printed test bracket:** the owner will install a slicer for it and has a Prusa MK4. The filament is still open.
-  PrusaSlicer is our suggestion, since it is the maker's own slicer and the only one we have run.
+  We suggest PrusaSlicer, since the printer's maker publishes PrusaSlicer and we have run no other slicer.
 
 ---
 
@@ -1194,7 +1196,7 @@ template <ExactPredicates Coord> struct Complex { /* SoA domains, positions: Vec
 
 - **Date:** 2026-12-28, by the owner, on the plan [2026-12-28-crossing-sheets.md](plans/2026-12-28-crossing-sheets.md).
 - **Before:** no two faces of a complex could cross or touch, except at the edges and corners that they share. That also forbade leaf cards, grass and overlapping cloth in one mesh.
-- **The rule:** two faces may cross, touch or lie flat on each other if both
+- DEC-032 allows two faces to cross, touch or lie flat on each other if both
   - have the mark `face_flags::MayCross`, which an author has to set, and
   - bound no solid: both sides of the face are in the same region.
 - **All other pairs are refused as before:** a sheet with a solid, a solid with a solid, and a marked sheet with an unmarked one.
@@ -1214,7 +1216,7 @@ template <ExactPredicates Coord> struct Complex { /* SoA domains, positions: Vec
 - **Date:** 2026-12-29, by the owner.
 - **Decision:** UberTopo may use [OpenSubdiv](https://github.com/PixarAnimationStudios/OpenSubdiv). This is an exception to DEC-002.
 - **License:** Tomorrow Open Source Technology License 1.0, which is Apache 2.0 with a different trademark section (since OpenSubdiv 3.7.0).
-- **Not decided:** what it is used for and how it is integrated. There is no integration plan yet.
+- We have yet to **decide** on a use for OpenSubdiv or on a way to integrate OpenSubdiv. There is no integration plan yet.
 
 ---
 

@@ -31,9 +31,9 @@ inline constexpr int kMostSources = 65000;
  * The cells of a lake's body reach 2 gaps beyond its wet nodes, and at a corner that is filled up 3 (body_cells.h). With 7
  * there is a free node between two bodies in every arrangement, if water.body has steps = 4. */
 inline constexpr int kLeastGap = 7;
-/** The same between two rivers, or between a river and a lake that another river flows into. Both waters have surfaces
- * that fall, and both are Water::surface(). The body of the one needs samples up to 11 gaps beyond its wet nodes, so that
- * many on both sides have to be its own. */
+/** The least gap between two rivers, or between a river and a lake that another river flows into. Both waters have
+ * falling surfaces, which Water::surface() gives. Each water's body needs samples up to 11 gaps beyond its wet nodes,
+ * so each water needs that many samples of its own on its side. */
 inline constexpr int kLeastRiverGap = 24;
 
 /** What the water comes from. */
@@ -42,7 +42,7 @@ enum class WaterKind : uint8_t { Lake = 0, River = 1 };
 struct WaterSource {
   /** The element that water.lake made for the row, or that water.river made. */
   proc::PersistentId id;
-  /** The text of the row's `key`, for messages. It may be empty, and that of a river is. */
+  /** The text of the row's `key`, for messages. The text may be empty, and a river's text always is. */
   string key;
   WaterKind kind = WaterKind::Lake;
   /** The height of a lake's surface, in metres. A river has 0 here. */
@@ -65,8 +65,8 @@ public:
    * two lakes, and a little of that reaches into a lake that is less than two samples from another one. So the surface
    * of a lake is WaterSource::level and not this.
    *
-   * For a river, and for a lake that one flows into, it is this (joined.h). All samples up to four gaps between samples
-   * from such a water have its height, even if a lake with one level is nearer. */
+   * For a river, and for a lake that a river flows into, the water's surface is surface() (joined.h). All samples up to
+   * four gaps between samples from such a water have its height, even if a lake with one level is nearer. */
   const curves::Heightfield &surface() const
   {
     return surface_;

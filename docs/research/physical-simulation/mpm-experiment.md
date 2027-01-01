@@ -1,15 +1,16 @@
 # Testing a small MPM program against flows with known answers
 
-We wrote a 2D material point program and ran it on five flows whose exact solutions are known. Three results matter
-for the question in [material-point-method.md](material-point-method.md), which also explains the terms used here.
+Our team wrote a 2D material point program and ran it on five flows whose exact solutions are known. Three results of
+those runs matter for the question in [material-point-method.md](material-point-method.md), which also explains the
+terms used here.
 
 * The numerical viscosity that MPM is known for is harmless in very viscous flow if the time steps are implicit. With
   explicit steps and the oldest transfer (PIC) it is fatal, and a finer grid doesn't help.
 * Walls set on grid nodes gave torque errors of 27% with 16 cells across a gap. A penalty on the true wall surface
   brought the error to 1%, or 0.1% with more particles, before the particles had moved far.
 * As the fluid circulates, the particles lose their regular spacing and the computed velocity gets worse. In a mixing
-  flow this error did not shrink when the grid was refined. It shrank only with more particles per cell. The same
-  program with integration points that stay still, and separate tracers carried along, had about a tenth of the
+  flow this error did not shrink when the grid was refined. It shrank only with more particles per cell. A variant of
+  the same program (with integration points that stay still and separate tracers carried along) had about a tenth of the
   stretching error or less.
 
 The third result counts against using MPM to compute the flow in a full, steady mixer. It didn't show up

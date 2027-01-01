@@ -71,8 +71,8 @@ to UV) and its singular values σ₁ ≥ σ₂:
 ## 5. Packing and multiple atlases
 
 - **Shape packing:** charts are rasterized at a working resolution, dilated by the padding,
-  and placed by scanning for free positions, trying several rotations. This is how xatlas
-  and Unity's default packer work. Unity's documentation says xatlas "packs UV charts
+  and placed by scanning for free positions, trying several rotations. xatlas and Unity's
+  default packer both use shape packing. Unity's documentation says xatlas "packs UV charts
   according to their shape and orientation rather than their bounding boxes". Bounding-box
   skyline packing is the fast fallback.
 - **Texel density:** one scale for all charts, so a texel covers the same 3-D area

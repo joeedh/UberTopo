@@ -5,8 +5,8 @@
  *
  * Every rule here is exact integer arithmetic on fixed-point coordinates, so a
  * render is the same, byte for byte, on every compiler, platform and thread
- * count (P1). The only floating point is the mapping of a UV to fixed point,
- * which uses IEEE +, -, * and floor and so is itself reproducible.
+ * count (P1). Floating point appears only in the mapping from a UV to fixed point.
+ * The mapping uses IEEE +, -, * and floor, so the mapping is also reproducible.
  *
  * Coordinates:
  *  - A Viewport maps a UV rectangle onto a grid of w by h cells (pixels, or

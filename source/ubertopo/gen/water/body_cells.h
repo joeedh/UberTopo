@@ -37,7 +37,7 @@ class BodyCells {
 public:
   /** Faces of the surface and of the bed that lie on top of each other: cells of one block that hang together. */
   struct Part {
-    /** Whose it is: of the lakes and rivers with cells in it, the one with the smallest id. */
+    /** The part's owner: among the lakes and rivers that have cells in the part, the one with the smallest id. */
     int source = 0;
     int block_row = 0, block_column = 0;
     /** Counts the parts of this source in this block, and all parts there, in the order of their first cells. */
@@ -54,8 +54,8 @@ public:
     int number = 0;
   };
 
-  /** False if two waters are too close, which @p conflict then says. Of several places it is the first one that is
-   * found, and always the same one. */
+  /** False if two waters are too close, and then @p conflict describes the clash. If waters clash at several places,
+   * @p conflict reports the first place found, and repeated calls report the same place. */
   bool make(const Water &water, int steps, CellConflict &conflict);
 
   int steps() const

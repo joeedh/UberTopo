@@ -321,8 +321,8 @@ inline int classify(const Mid &p, const Plane &q)
 /** The largest t of ray_direction. */
 inline constexpr int64_t kMaxRay = int64_t(1) << 12;
 
-/** Directions such that each plane through the origin of a ray, and each line
- * that doesn't pass through it, rules out at most two. */
+/** Directions such that each plane through the origin of a ray (and each line
+ * that doesn't pass through that origin) rules out at most two of the directions. */
 inline I3 ray_direction(int64_t t)
 {
   return I3(1, t, t * t);

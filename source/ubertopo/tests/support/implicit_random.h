@@ -127,8 +127,8 @@ inline Vector<double> random_shape(Random &r, Op op)
   return v;
 }
 
-/** A box about a place that matters: anywhere, at an axis, on the back side of the angle, or at one of the numbers in
- * @p special. Its size is anything from tiny to larger than the shapes, and it is flat at times. */
+/** Returns a random box around an interesting place: anywhere, at an axis, on the back side of the angle, or at a
+ * number from @p special. The box size ranges from tiny to larger than the shapes, and some boxes are flat. */
 inline Box random_box(Random &r, const Vector<double> &special)
 {
   Box box;

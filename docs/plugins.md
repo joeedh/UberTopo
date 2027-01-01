@@ -132,8 +132,8 @@ COREDCC_PLUGIN("mytools", setup)
 
 - **`EditSession` checks every edit** made in its `txn`, around what it touched. What isn't valid is refused, and the
   transaction is rolled back, so the complex is as it was:
-  - after `on_commit()`: once, when the transaction commits. The steps on the way don't have to be valid, and the error
-    says what is wrong and names an element;
+  - after `on_commit()`: once, when the transaction commits. The intermediate steps may leave the complex invalid. If
+    the check fails, the error describes the problem and names an element;
   - without it: after each call that changes the topology or a position.
 - **An open shell is valid.** An operator that forgets a face is not refused. `ubertopo.complex.validate` counts the
   edges that are open (`openEdgeCount`).
@@ -156,7 +156,7 @@ import {addUbertopoBuildHandler} from '<ubertopo>/source/ubertopo/dcc/ts/plugin_
 addUbertopoBuildHandler(addPluginBuildHandler)
 ```
 
-- **`ubertopo/dcc/complex_ops.h` is in the precompiled header,** with all that it includes. A plugin can include any other
+- The precompiled header contains `ubertopo/dcc/complex_ops.h` and everything that this header includes. A plugin can include any other
   header of UberTopo's too, and compiles slower for it.
 - **The host's image needs UberTopo's include folders** in the flags that it gives to plugins (`FLAGS_FROM` in coredcc's
   guide), and has to export UberTopo's symbols.

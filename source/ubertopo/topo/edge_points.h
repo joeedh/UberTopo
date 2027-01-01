@@ -7,8 +7,8 @@
  * Preparing a curve means building its evaluator (curves::curve3). For a
  * road's border that costs far more than flattening one edge, and all pieces
  * of the border share the curve. An evaluator may point into the complex's
- * geometry store, which any later intern or collect can move. So nobody keeps
- * one: for_each_curved_edge owns those it prepares, and drops them at its end. */
+ * geometry store, which any later intern or collect can move. Callers therefore keep no evaluator.
+ * for_each_curved_edge owns the evaluators that it prepares and drops them when it returns. */
 
 #include <algorithm>
 #include <cstdint>

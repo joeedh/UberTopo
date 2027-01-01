@@ -1,7 +1,7 @@
 #pragma once
 
-/* Literals and other values that a text can hold. What flows between nodes at run time (bodies,
- * points) is the evaluator's and isn't here. */
+/* Literals and other values that a text can hold. The evaluator defines the run-time values
+ * that pass between nodes (bodies, points), so this file omits those types. */
 
 #include "ubertopo/proc/value/object.h"
 

@@ -56,17 +56,16 @@ Part of [the UV debugging guide](../debugging-uv.md): charting, seams, cuts, ove
   8 s per coordinate type. Filling the shared grid still took 7 s of that, since each segment
   spans much of a grid that is sized for all of them. Since 2026-12-30 each chart has a
   grid of its own when `between_charts` is off, and the unwrap takes 0.2 s. To find a hang like this, put timing prints between a
-  run's stages (build, chart set, solve, acceptance, evaluation). The step that grows
-  with the chart count, not the triangle count, is the culprit.
+  run's stages (build, chart set, solve, acceptance, evaluation). Look for a step whose time grows
+  with the number of charts (rather than with the number of triangles), because that step causes the hang.
 
 ## A chart flips between accepted and rejected when the solve changes by rounding
 
 - **Symptom:** after a change that moves a layout only by rounding (another
   elimination order, 1.5·10⁻¹⁵ of the layout's size), T4 kind=0 is rejected as "the
   chart overlaps itself" by LSCM and ARAP, where it was accepted before.
-- **Cause:** the case sits on acceptance's boundary by construction. T4 kind=0 is a
-  bow-tie pinched at a vertex, and the pinch is two UV vertices that the exact layout
-  puts at the same point. In float they land about 10⁻¹⁵ apart, and acceptance's exact
+- **Cause:** the case sits on acceptance's boundary by construction. The case T4 kind=0 has the shape of a bow-tie pinched at
+  a vertex. At the pinch, the exact layout puts two UV vertices at the same point. In float they land about 10⁻¹⁵ apart, and acceptance's exact
   touch test (`uv/metrics/overlap.h`) fires when one lies on a boundary segment through
   the other. Which side of the segment it lands on is decided by the last bits of the
   solve.
@@ -124,7 +123,7 @@ Part of [the UV debugging guide](../debugging-uv.md): charting, seams, cuts, ove
 
 ## The seam pipeline's long sweep spends 50 s on one case
 
-- **Symptom:** `test_uv_expect_unwrap --all` takes about a minute, 52 s of it on K1 n=100.
+- **Symptom:** `test_uv_expect_unwrap --all` takes about a minute, and the case K1 n=100 accounts for 52 s of that time.
 - **Cause:** K1 n=100 has 10⁴ one-face charts, and ABF++ (step 1) is slow on that many
   tiny charts: `test_uv_expect_abf --case K1` takes 20–27 s per coordinate type on its
   own. This predates W14; the pipeline adds little on top.
@@ -183,8 +182,8 @@ Part of [the UV debugging guide](../debugging-uv.md): charting, seams, cuts, ove
   (its corners are cocircular), so the overlay's flips (`tess_overlay.h`, strict test)
   leave either one; only the operator could change, and T(f), the judge set, never
   does.
-- **Technique:** an axis map is exact, but T(f) of cocircular faces is not invariant
-  under it, so a different chart outcome there is a tessellation tie, not rounding.
+- **Technique:** an axis map introduces no rounding, but the map can change T(f) of cocircular faces.
+  A different chart outcome on such faces therefore comes from a tie in the tessellation.
   Reported to the owner (W18's built log), not fixed.
 
 ## Feedback splits still follow the loop heads after W18b (accepted as a tie effect)
@@ -224,7 +223,7 @@ Part of [the UV debugging guide](../debugging-uv.md): charting, seams, cuts, ove
 ## A merge pass joins a cube's flat sides into a cross
 
 - **Symptom (predicted in the W15b plan review, then ruled out by the rule):** with merging on, the six planar sides of a cube would merge into a cross, and C4's cube entries (`Charts <= 6`, `Exact`) would fail.
-- **Cause:** a fold between two flat charts is developable, so a solve of the union is accepted within the bound even though the union is not flat.
+- **Cause:** two flat charts that meet at a fold form a developable surface. Acceptance therefore passes a solve of the union within the bound, although the union is not flat.
 - **Fix / technique:** two coplanar charts merge only into a coplanar union, which `chart_is_coplanar` decides with no solve. Counted as `MergeReport::rejected_fold`. A coplanar chart may still merge into a curved one.
 
 ## A pin on a flat chart has no effect in Auto mode

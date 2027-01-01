@@ -51,8 +51,8 @@ private:
 /* A stretch of the road that is left out. */
 struct OpenPiece {
   int piece = 0;
-  /* Where it begins (0) and where it ends (1), by border: the lower corners of the walls. At the foot of a slope that
-   * is the corner of the road. */
+  /* The lower corners of the walls, where the piece begins (0) and ends (1), by border. At the foot of a slope the
+   * road's corner serves as the lower corner. */
   Vector<uint32_t> low[2];
 };
 

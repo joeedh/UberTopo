@@ -68,7 +68,7 @@ struct Item {
   spatial::Box box; /* in the world; a little too large */
   std::unique_ptr<topo::PlacedSolid> placed;
   int last = -1; /* the last pair that needs it */
-  double coarse = 0; /* the tolerance its numbers need, if that is over the one asked for */
+  double coarse = 0; /* the tolerance that the pair's coordinates need, when above the requested tolerance */
 };
 
 struct Pair {

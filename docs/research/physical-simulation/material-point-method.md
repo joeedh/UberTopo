@@ -1,7 +1,7 @@
 # Is the material point method good enough for physical answers?
 
-The material point method (MPM) can give physically valid answers, but for very viscous mixing it is seldom the method
-to choose, and we found nobody who has shown it to be right there. Our recommendation depends on the question.
+The material point method (MPM) can give physically valid answers, but engineers should seldom choose MPM for very
+viscous mixing, and we found nobody who has shown MPM to be right there. Our recommendation depends on the question.
 
 * **A full vessel of thick, simple fluid** (torque, pressure, stretching, how well it mixes): compute the flow with
   finite elements or a boundary method, and carry tracer particles in it. MPM adds errors here and solves no problem
@@ -62,15 +62,16 @@ equations per step, and long steps).
 ## Which errors matter in thick fluids
 
 Mixing silicone, epoxy or dough is creeping flow. The Reynolds number, inertia divided by viscous force, is far below 1.
-With a blade speed of 0.1 m/s, a 0.1 m vessel, a density of 1000 kg/m³ and a viscosity of 1000 Pa s it is 0.01. This
-changes which of MPM's known errors are important.
+For example, a blade speed of 0.1 m/s, a 0.1 m vessel, a density of 1000 kg/m³ and a viscosity of 1000 Pa s give a
+Reynolds number of 0.01. Such low numbers change which of MPM's known errors are important.
 
-**Smoothing by the transfer** is what MPM is most criticised for, and in this case it depends entirely on the time
-stepping. Our analysis and tests agree that PIC with explicit steps triples the viscosity at half the step limit, at
-every grid size. No refinement helps. APIC and FLIP converge. With implicit steps that move the material a fifth of a
-cell, PIC's false viscosity is about Re_h, the Reynolds number of one cell, as a fraction of the real one. For the mixer
-above on a 1 mm grid that is 0.0001. A creeping fluid doesn't remember its velocity, so little harm comes from smoothing
-it. The usual advice to avoid PIC is right for splashing water and irrelevant for implicit creeping flow.
+Critics of MPM complain most about **smoothing by the transfer**, and in creeping flow the amount of smoothing depends
+entirely on the time stepping. Our analysis and tests agree that PIC with explicit steps triples the viscosity at half
+the step limit, at every grid size. No refinement helps. APIC and FLIP converge. With implicit steps that move the
+material a fifth of a cell, PIC's false viscosity is about Re_h, the Reynolds number of one cell, as a fraction of the
+real one. For the mixer above on a 1 mm grid, the false viscosity is 0.0001 of the real viscosity. A creeping fluid
+doesn't remember its velocity, so little harm comes from smoothing the velocity. The usual advice to avoid PIC is right
+for splashing water and irrelevant for implicit creeping flow.
 
 **Walls** then become the largest avoidable error. The usual graphics shortcut sets the velocity on grid nodes inside
 the solid, which with B-splines lets the fluid slip. In our test between two cylinders the torque was 59% low with 4
@@ -90,7 +91,7 @@ pair of shape functions ([an example with B-splines](https://www.osti.gov/pages/
 velocity didn't lock but pressure noise grew with stiffness, and averaging cut it by up to 16 times. Averaging also made
 the stretching of mixed fluid worse, so it isn't free.
 
-**Particle spacing** is the error we would worry about most. Shear and stagnation points pull the particles into
+We would worry most about the error from **particle spacing**. Shear and stagnation points pull the particles into
 streaks and open gaps, and the integrals over those cells go wrong. Chandra and others say so plainly: MPM fluid
 simulation ["often faces challenges related to poor numerical integration, primarily due to particle clustering in
 regions with significant shearing"](https://arxiv.org/abs/2402.11719). In our mixing test the spacing became random,
@@ -218,8 +219,9 @@ indexes isn't proof, but it agrees with the state of the methods. The nearest wo
 
 * [DiffStir](https://arxiv.org/abs/2311.05137) has a robot stir liquids with a rod and fits their viscosity with
   differentiable MPM. The fitted model had a mean error of 349 mPa s, and 56 only after a learned correction for
-  systematic error. The final values were 5 to 18% low for five fluids and 15% high for the sixth, none above 3 Pa s.
-  It is a fit of one force, not a prediction of mixing, but the need for a correction is informative.
+  systematic error. DiffStir's final viscosity values were 5 to 18% low for five fluids and 15% high for the sixth,
+  none above 3 Pa s. The study fits one force and does not predict mixing, but the need for a correction is
+  informative.
 * [Sandoval and Ganzenmüller](https://publica.fraunhofer.de/entities/publication/c34b582f-9d54-4b8e-bedc-f83000b91b3e)
   tested APIC on Couette and pipe flow for hot-melt extrusion, and compared the extrusion itself with experiment only
   qualitatively.
@@ -253,12 +255,12 @@ latter. Such code is a good starting point and not evidence.
 ## Elsewhere in this project
 
 **FDM bead deposition.** A molten bead squashed onto a cold layer has a free surface, cooling, and a viscosity that
-rises steeply. That suits MPM, and it is small enough to resolve. We found a [thesis on MPM for extrusion
+rises steeply. These traits suit MPM, and a bead is small enough to resolve. We found a [thesis on MPM for extrusion
 printing](https://escholarship.org/uc/item/46x82947) and no MPM comparison with measured printed beads. Concrete
 printing has been compared with real prints using PFEM and
-[SPH](https://www.sciencedirect.com/science/article/abs/pii/S0045782524000173). It could serve offline, to learn how
-bead shape and contact width follow from settings. It isn't a way to simulate a print, for which switching elements on
-along the toolpath is the right tool ([fdm-parts.md](fdm-parts.md)).
+[SPH](https://www.sciencedirect.com/science/article/abs/pii/S0045782524000173). MPM could serve offline, to learn how
+bead shape and contact width follow from settings. MPM isn't a way to simulate a whole print, for which switching
+elements on along the toolpath is the right tool ([fdm-parts.md](fdm-parts.md)).
 
 **Crash with fragments, crushed foam, soil and snow** are the best uses, if the
 project ever attempts them. Crash is not proposed as a first step ([drones.md](drones.md)).
@@ -324,8 +326,8 @@ The checks, in order of cost:
 
 If we ever build this, the order that follows from the evidence is an implicit creeping-flow solver on a fixed grid with
 walls on the true surface, still integration points in full cells and separate tracers, with moving material points only
-near free surfaces and in materials with memory. That keeps MPM where it is needed and FEM accuracy elsewhere. It is our
-proposal and not a published, tested design.
+near free surfaces and in materials with memory. That keeps MPM where it is needed and FEM accuracy elsewhere. Nobody
+has published or tested the design proposed here.
 
 ## Sources and limits
 

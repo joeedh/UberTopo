@@ -34,7 +34,7 @@ slab     = corridor.deck(corridor: corridor)
 deck     = body.finish(shape: slab, inside: solid, check: full)
 ```
 
-- **`room` is the free room under the deck plus its thickness.** Here it is 2 m and 0.8 m. If you make the deck thicker, make `room` larger too, as nothing does it for you.
+- The value `room` is the free space under the deck plus the thickness of the deck. In this example the free space is 2 m and the thickness is 0.8 m. If you make the deck thicker, make `room` larger too, as nothing does it for you.
 
 ### The piers
 
@@ -62,8 +62,8 @@ group pier(row) gives prototype, corner
 ```
 
 - **The group runs once for each pier,** so each has its own height and width.
-- **The box begins at a corner,** but the frame of a pier is in its middle. The output `corner` moves it there.
-- **The 1 m in `outline`** is the length of a pier along the road. Use the same number as `pier_length` of `corridor.supports`, and half of it in `corner`.
+- A box begins at a corner, but the frame of a pier is in the middle of the pier. The output `corner` therefore moves the box.
+- In `outline`, the 1 m gives the length of a pier along the road. Use the same number as `pier_length` of `corridor.supports`, and half of it in `corner`.
 - **The box has no material.** Set one with `shape.faces`, `attr.set` and `shape.set_faces` before `body.finish`, as for [buildings](procedural-buildings.md).
 
 ### The railings
@@ -96,8 +96,8 @@ group railing_left(row, corridor) gives prototype, origin
   prototype = proto.make.body(content: joined)
 ```
 
-- **The right side** needs a second group, the same but for `side: right` in both `corridor.edge`. `side` is a parameter, so no link can go to it.
-- **0.3 is the height of the raised edges.** The posts stand on them, and the bar is 1 m higher.
+- To cover the right side, add a second group. The second group differs only in having `side: right` in both `corridor.edge` nodes. Because `side` is a parameter, no link can set `side`.
+- The value 0.3 is the height of the raised edges. The posts stand on the raised edges, and the bar is 1 m higher than the edges.
 - **The group joins the bar and the posts into one body,** because a group that runs for each row can't give a table of parts. This is the slowest step: 100 to 150 ms for a railing of 100 m.
 - **For one bridge whose name you know,** leave out `row` and `key`, and write the name into `gap`. The group is then an ordinary one, and can give `all` as an assembly. Then all posts share one prototype and nothing is joined. The example [`bridge_and_culvert`](procedural-culverts.md#the-example-bridge_and_culvert) does it. There `corridor.edge` is outside of the group, so one group does for both sides.
 
@@ -141,7 +141,7 @@ group railing_left(row, corridor) gives prototype, origin
 | `distance` | In metres along the road's line |
 
 - **Rows keep their ids** when a gap moves or another one is added.
-- **No pier stands where the deck is almost on the ground,** with less than 10 cm between them. The other piers keep their numbers.
+- The op puts no pier where less than 10 cm separates the deck from the ground. The other piers keep their numbers.
 - **A pier gets narrower** than the lanes where the slab is so steep across that a level top wouldn't fit into it. On a wide road with crossfall it was 65% of the width.
 
 ### `corridor.edge`
@@ -154,8 +154,8 @@ group railing_left(row, corridor) gives prototype, origin
 | `height` | 0.3 | Above the edge of the lanes, −10 m to 10 m. With the default it is on top of the raised edge |
 | `side` | | `left` or `right`, as seen along the road |
 
-- **The line has straight pieces** that begin and end where those of the deck do. So it stays on the deck in bends, and where a lane changes its width.
-- **It goes from abutment to abutment.** The deck's 5 cm inside them aren't in it.
+- The line consists of straight pieces that begin and end where the pieces of the deck do. So the line stays on the deck in bends, and where a lane changes its width.
+- The line goes from one abutment to the other. The line leaves out the 5 cm of the deck inside each abutment.
 
 ## What is refused
 
@@ -177,6 +177,6 @@ group railing_left(row, corridor) gives prototype, origin
 
 ## For code
 
-- **`gen/road/bridge/`** has all of it. `bridge_gaps.h` finds the gaps, says where a deck is cut (`deck_cuts()`), and refuses what folds in a bend. `deck_op.cc`, `supports_op.cc` and `edge_op.cc` are the ops. `culvert_op.cc` and `head_wall.*` are for [culverts](procedural-culverts.md).
-- **What follows a deck** has to use `deck_cuts()` too, so that it has the same straight pieces.
+- All of the bridge code is in `gen/road/bridge/`. `bridge_gaps.h` finds the gaps, says where a deck is cut (`deck_cuts()`), and refuses what folds in a bend. `deck_op.cc`, `supports_op.cc` and `edge_op.cc` are the ops. `culvert_op.cc` and `head_wall.*` are for [culverts](procedural-culverts.md).
+- Any op that follows a deck has to use `deck_cuts()` too, so that the op gets the same straight pieces as the deck.
 - **Tests:** `test_road_bridge` in `ut_tests_road`, and `test_proc_bridge_and_culvert` in `ut_tests_proof`, which runs an example with a bridge.

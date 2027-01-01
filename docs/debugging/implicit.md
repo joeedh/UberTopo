@@ -18,16 +18,16 @@ Problems in `implicit/eval/` (values, intervals and shortened graphs of distance
 - **Cause:** the usual unknown of the search for the nearest point, t, is close to -r² there (r is the shortest half axis). The needed value t + r² is the difference of two nearly equal numbers.
 - **Fix / technique:** take s = t + r² as the unknown (`ellipsoid_lanes` in `implicit/eval/shapes.cc`), and calculate the distance from a formula that has its maximum at the
   root, so that a small error of s hardly matters.
-- **How to spot it:** compare interval and values with points exactly on and right next to the planes of symmetry.
+- **How to spot it:** write a test that samples points on the planes of symmetry and beside those planes, and check that the interval contains each sampled value.
 
 ## Rounding spoils a whole flat face of a contoured mesh
 
 - **Symptom:** after rounding to the grid of 2⁻¹³ m, dual contouring gives many touching or crossing triangles on one grid position, and few on another. Moving the grid by part of a cell changes their number a lot.
-- **Cause:** a flat face lies right at the border between two layers of cells. The surface switches between the layers, and vertices of both are kept only 2 % of a cell from the border. At 20 to 40 grid
+- **Cause:** the border between two layers of cells runs along a flat face. The surface switches between the layers, and vertices of both are kept only 2 % of a cell from the border. At 20 to 40 grid
   steps per cell that is about one step, so rounding puts them on the same points.
 - **Fix / technique:** since vertices may leave their cells, those of such a face lie on it (`test_zero_at_grid_points`). In the mesh with the old places (`safe`) it still happens. Smaller cells make it
   worse there, since they have fewer steps.
-- **How to spot it:** express the places of the bad pairs in cells. If one coordinate is nearly the same whole number for most of them, this is the cause.
+- **How to spot it:** express the places of the bad pairs in cells. You have this cause if most of the bad pairs share nearly the same whole number in one coordinate.
 
 ## A model that is minus infinity inside gets vertices far from its surface
 
@@ -42,7 +42,7 @@ Problems in `implicit/eval/` (values, intervals and shortened graphs of distance
 - **Symptom:** the vertices of two implementations are equal to 1e-11 cells, but a few quads at straight edges have the other diagonal.
 - **Cause:** three corners of such a quad lie on a straight edge of the shape. One diagonal gives a triangle without area. Its normal is only rounding error, and so is the answer to whether it is folded.
 - **Fix / technique:** a triangle without area counts as folded, in the mesher and in `mdc.py`. So the other diagonal is taken, and both give the same triangles for all test shapes.
-- **How to spot it:** calculate the areas of the triangles that differ.
+- **How to spot it:** compute the area of each triangle that differs between the results.
 
 ## A thin sheet of a contoured mesh can't be repaired
 
@@ -50,7 +50,7 @@ Problems in `implicit/eval/` (values, intervals and shortened graphs of distance
 - **Cause:** the part is thinner than one grid step. After the rounding, both of its sides lie on the same grid points over a larger area. One move or one joined side can't separate them,
   and doesn't leave fewer faults. In a test with 200 sheets for each thickness and 6 steps in a cell, 46 failed at 0.06 steps, 7 at 0.6 steps, and none from 0.9 steps on.
 - **Fix / technique:** none in the repair. The part has to be thicker, or the grid finer.
-- **How to spot it:** compare the thickness at the place of the error with one grid step.
+- **How to spot it:** compare the local thickness of the shape with the grid step. You should suspect this cause when the part at the error is thinner than one grid step.
 
 ## A fold within one fan of triangles is hidden from random tests
 
@@ -62,19 +62,19 @@ Problems in `implicit/eval/` (values, intervals and shortened graphs of distance
 ## The repair of a contoured mesh takes minutes
 
 - **Symptom:** `make_mesh()` hardly ends for a small model of waves or noise. With 28 cells on each axis it took 30 s, and ended with `cant_be_repaired`.
-- **Cause:** the waves were about two cells long, so the surface crossed itself everywhere: 15,600 bad pairs in one small mesh. For half of them no change helps. Each of these costs about a millisecond, and is tried
+- **Cause:** a grid cell was about half as long as a wave of the surface. At that resolution the mesh crossed itself all over, with 15,600 bad pairs in one small mesh. For half of them no change helps. Each of these costs about a millisecond, and is tried
   again in every round.
 - **Fix / technique:** the repair ends after 1,000 tries that found no change (`kMostHopeless` in `implicit/mesh/repair.cc`). Repairs that succeed had 8 of them at most, in 600 random graphs, 22 models and the damaged meshes of
   `test_implicit_repair`.
   Waves about three cells long can be repaired, but with thousands of changes at 3 ms each, so there is also a limit of 2,000 changes (`kMostChanges`).
-- **How to spot it:** print the number of bad pairs. The models of the experiment have about 100.
+- **How to spot it:** count the bad pairs, and compare your count with the counts from the experiment's models. The models of the experiment have about 100.
 
 ## Two equal faults differ in `memcmp`
 
-- **Symptom:** `test_implicit_mesh` says that one thread and four give different `MeshFault`s, though all their numbers are equal.
+- **Symptom:** `test_implicit_mesh` reports different `MeshFault`s for one thread and for four, although every number in the two faults matches.
 - **Cause:** there are unused bytes between the kind and the place. An assignment from a temporary object needn't copy or clear them.
 - **Fix / technique:** compare with `==`.
-- **How to spot it:** the struct has a small member before a larger one.
+- **How to spot it:** look for a struct that declares a small member before a larger member.
 
 ## A surface moves by half a cell when the values are large
 
@@ -88,7 +88,7 @@ Problems in `implicit/eval/` (values, intervals and shortened graphs of distance
 - **Symptom:** `test_implicit_owner` fails on Linux, at the first line of a text that is right.
 - **Cause:** a reader that keeps a pointer into a `std::string` was given a temporary one, which was gone after that line. On Windows its memory happened to be untouched. The ASan job of the push tier doesn't run this test, as it is `san_slow`.
 - **Fix / technique:** the constructor for temporary strings is deleted, so this no longer compiles.
-- **How to spot it:** run the test under ASan.
+- **How to spot it:** AddressSanitizer reports the fault when you run the test in an ASan build.
 
 ## The names of two flush parts are speckled
 
@@ -112,7 +112,7 @@ Problems in `implicit/eval/` (values, intervals and shortened graphs of distance
 - **Cause:** the mesher kept each vertex 2 % inside its cell, also if the edge runs just outside.
 - **Fix / technique:** vertices may lie up to a cell outside their own ([plan](../plans/2026-12-31-implicit-edges.md)). The mesher also makes a second mesh with the old places. Where the repair fails or
   drops a piece, vertices go back towards them, and as a last resort the whole second mesh is used (`clean_mesh` with `safe` in `implicit/mesh/clean.cc`).
-- **If edges are still jagged:** the angle is under about 25° (`solve_planes` leaves out directions that the planes hardly say anything about), or the second mesh was used. Then `MeshReport::dropped_pieces`
+- Edges can stay jagged for two reasons. The angle may be under about 25°, where `solve_planes` drops the directions that the planes barely constrain. The mesher may also have used the second mesh. Then `MeshReport::dropped_pieces`
   is often more than 0.
 - **How to spot it:** measure the distance from points on the true edge to the mesh, in cells. Checking only the vertices hides it, because they lie near the surface on both sides of the edge.
 
@@ -121,4 +121,4 @@ Problems in `implicit/eval/` (values, intervals and shortened graphs of distance
 - **Symptom:** some quads of a mesh have the other diagonal with another number of threads, or from run to run. All vertices are the same.
 - **Cause:** if both diagonals are equally good and equally long, the keys of the vertices decide. The mesh had no keys, so the code read past the end of an empty `Vector`, whose `operator[]` doesn't check the index.
 - **Fix / technique:** both meshes use the keys of the first one (`QuadSplitter` in `implicit/mesh/contour.cc`).
-- **How to spot it:** print both diagonals' values for a quad that differs. If they are the same in both runs, the decision uses something else. AddressSanitizer finds it at once.
+- **How to spot it:** for a quad that differs between the runs, print the value of each diagonal. If they are the same in both runs, the decision uses something else. AddressSanitizer finds it at once.

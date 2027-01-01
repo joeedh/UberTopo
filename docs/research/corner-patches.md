@@ -15,12 +15,12 @@ How to read the evidence marks:
 - **Use one N-sided transfinite patch built from corner interpolants**: the Gregory /
   Charrot–Gregory patch (1984–86), which Plowman and Charrot adapted to setback vertex blends
   (1996) and which ACIS is reported to use [1][5][6].
-- Its input is exactly what §5.4 of the design has: a loop of curves and the neighbours' tangent
-  planes along them. It needs no control points and no linear solve.
+- The patch takes as input a loop of curves and the neighbours' tangent planes along those
+  curves, and §5.4 of the design has exactly that data. It needs no control points and no linear solve.
 - It meets any boundary curve kind exactly, in whatever parameter the curve already has, and its
   tangent plane equals the neighbour's along every tangent side by construction. Circular arcs
   need no rational form.
-- It is one face over a polygon in (u, v). It adds no vertices and no edges inside the corner.
+- The patch forms a single face over a polygon in (u, v). It adds no vertices and no edges inside the corner.
 - Certified bounds are practical but are real work: the patch is a rational function of (u, v)
   composed with the boundary curves, so bounds come from interval arithmetic on value-and-derivative
   sets, not from a control net.
@@ -30,7 +30,7 @@ How to read the evidence marks:
 - Second risk: **an active US patent** on blending ribbons round a loop of curves (§8). The
   recommended construction was published 22 years before its priority date, but a lawyer should
   read the claims.
-- G2 is not worth buying: it cannot hold at the patch's corners, whatever the construction (§7).
+- Skip G2 continuity. No patch construction can keep G2 continuity at the patch's corners (§7).
 
 ## 2. What the patch must do
 
@@ -60,8 +60,8 @@ These decide more than the choice of formula does.
   the vertex makes every spring curve a circular arc tangent to both contact lines, of radius
   H − r_i − r_j. H is the one free size. Every side is then a circular arc and every corner of
   the loop is a right angle. (derived, checked)
-- At a general corner the three "equal tangent length" conditions may not agree, and one spring
-  curve must be a conic or the cut must be slanted. The loop rule is a separate design task (§9).
+- At a general corner the three "equal tangent length" conditions may conflict, and then either one
+  spring curve must be a conic or the cut must be slanted. The loop rule is a separate design task (§9).
 
 ### 3.2 Twists agree for analytic neighbours
 
@@ -151,7 +151,7 @@ These decide more than the choice of formula does.
 - For us: this is the form with the easiest bounds, since `bspline_surface` will already have
   them. But it has every topology cost of §4.3, polynomial pieces cannot meet arcs, and the
   NURBS route is G1 only to a tolerance.
-- Rejected as the stored kind. It is the natural **output** of "convert to NURBS" (§9).
+- Rejected as the stored kind. Use this surface kind as the **output** of "convert to NURBS" (§9).
 
 ### 4.5 Control-point patches over a polygon (S-patch, generalized Bézier)
 
@@ -166,7 +166,8 @@ These decide more than the choice of formula does.
 - For us: the rational S-patch is the strongest alternative. Its bounds would be simpler and
   tighter. But it needs rational Bézier boundaries and planar faces, so it does not extend to
   "later general curves", and its control point count grows fast with N and depth.
-- Not chosen. **Revisit it if the prototype rejects §4.1 on shape**, and get the paper first.
+- This report does not choose the scheme. **Revisit the scheme if the prototype rejects the §4.1
+  patch on shape**, and obtain the paper first.
 
 ### 4.6 Energy and fairing fills
 
@@ -349,8 +350,8 @@ Not legal advice. Status and dates are Google Patents' own estimates.
 
 ## 9. What has to be built
 
-1. **The loop rule**: where to cut each fillet, the spring curves, which sides are tangent and
-   which sharp, and the setback size. Fixed and versioned. Not part of OQ-2 but the patch is
+1. **The loop rule** decides where to cut each fillet, which spring curves to use, which sides are
+   tangent and which sharp, and how large the setback is. Fixed and versioned. Not part of OQ-2 but the patch is
    useless without it.
 2. **Normal-along-curve** on every surface kind a corner can touch, with bounds to order 2.
 3. **Interval jets** (two variables, order 2), probably in litestl.
@@ -381,7 +382,8 @@ Risks:
 - **Shape.** No sphere or torus reproduction, so results jump at the edge of the closed-form
   cases. Large setbacks flatten the corner: with H = 3 the middle sat at 0.67 on each axis where
   the rolling-ball sphere would be at 0.42.
-- **Rules that are choices**: twist, ribbon length, g, regular or irregular polygon. The 2011
+- Nothing in the literature fixes the twist, the ribbon length or g, and we may pick a regular or
+  irregular polygon. The 2011
   paper recommends irregular polygons for uneven sides [1]; a regular one keeps the constants of
   §6.7 fixed.
 - **Bound quality** near corners, and the cost of the regularity proof.
@@ -406,8 +408,8 @@ Prototype, before the plan:
 
 All derived here. The design was not edited.
 
-1. **Torus rows of §5.2, and §5.3's "torus cases where the faces aren't at right angles":
-   the condition is too strict.** (derived; the all-alike row was checked numerically at plan
+1. **§5.2 states too strict a condition in its torus rows, and §5.3 does the same for "torus cases
+   where the faces aren't at right angles".** (derived; the all-alike row was checked numerically at plan
    angles of 35°, 60°, 90° and 120°, and the other row follows by the same argument)
    - The torus appears because the first fillet is a cylinder square to the third face, so the
      other two fillets roll round a circle. That needs only the first edge to be perpendicular
@@ -416,7 +418,7 @@ All derived here. The design was not edited.
      at any plan angle.
    - As written, §5.3 sends those corners to the `corner` patch for no reason.
    - The all-alike row also needs R > r strictly; R = r is the sphere.
-2. **Mitre row of §5.2: equal radius is not enough.** (derived, checked)
+2. **The mitre row of §5.2 needs more than equal radius.** (derived, checked)
    - Two cylinders of equal radius always have crossing axes here, so they do meet in a plane
      ellipse.
    - But the ellipse reaches the third edge only if the two filleted edges have **equal dihedral
@@ -425,8 +427,8 @@ All derived here. The design was not edited.
    - Otherwise one fillet runs past the mitre and is cut by the third face in a second elliptical
      arc, with a short sharp edge there. Still conics only, but a different result from the
      table's.
-3. **§5.4: "tangent to every surface around it" cannot hold at partly selected vertices**
-   (§3.3). The patch input needs sharp sides.
+3. **§5.4 requires a patch "tangent to every surface around it", and no patch can meet that
+   requirement at partly selected vertices** (§3.3). The patch input needs sharp sides.
 4. **§5.3 lists two fillets of unequal radius as needing the patch.** A sharp mitre along the
    cylinder–cylinder intersection is exact and needs no new surface, only an intersection edge
    (`ssi3`, or the quadric pair of nurbs-surfaces.md §7.6). It matches the equal-radius mitre
@@ -465,8 +467,8 @@ All derived here. The design was not edited.
 6. DTIC ADP012035, a survey of n-sided patches: "ACIS also supports vertex blends using Charrot."
    Search snippet only; the PDF refused the fetch.
 7. Várady, Rockwood, "Geometric construction for setback vertex blending", *Computer-Aided
-   Design* 29(6) (1997) 413–425. Abstract via search only. Várady and Hoffmann, "Vertex
-   blending: problems and solutions" (1998), could not be obtained.
+   Design* 29(6) (1997) 413–425. Abstract via search only. I found no copy of "Vertex blending: problems and solutions" by Várady
+   and Hoffmann (1998).
 8. Piegl, Tiller, "Filling n-sided regions with NURBS patches", *The Visual Computer* 15 (1999)
    77–89; Yang et al., *Computer-Aided Design* 38 (2006). Abstracts via search only.
 9. Karčiauskas and Peters, papers at https://www.cise.ufl.edu/research/SurfLab/papers/

@@ -4,7 +4,7 @@ Status: **built** by [procedural plan 4](../plans/2026-12-24-placement-record.md
 [Joints](#joints-parts-that-turn-or-slide) were added by stage 3 of [plan 9](../plans/2026-12-28-small-site.md) ([outcome](../plans/2026-12-28-small-site-outcome/stage-3-joints.md)), and [copies of an assembly](procedural-assembly-copies.md) by its stage 4.
 The [outcome](../plans/2026-12-24-placement-record-outcome.md) has the measurements and what is open.
 
-This page is for people who write an op, a generator or a host. It says what exists and what to watch out for. The reasons are in the plan, whose
+This page is for people who write an op, a generator or a host. The page lists the available features and their pitfalls. The reasons are in the plan, whose
 [ops.md](../plans/2026-12-24-placement-record/ops.md) also lists every error and has graphs for common tasks. The evaluator itself is described in
 [procedural-core.md](procedural-core.md).
 
@@ -16,8 +16,8 @@ A power line has a thousand poles but only two kinds of pole. A graph makes each
 - **A connector** is a named place on the part where another part can be attached. It has a position, a direction that points out of the part (z), and a
   direction that lines up with the other part's (x).
 - **A frame** is a position and a turn.
-- **An instance** is one copy of a prototype at one place. It is a row of a collection, and its id is the row's id. The body isn't copied.
-- **A placement** is any row with a frame. It can be an instance, or only a frame, such as a station along a path or a connector.
+- Each **instance** places one copy of a prototype at one location. An instance occupies a row of a collection, and its id is the row's id. The body isn't copied.
+- Any row with a frame counts as a **placement**. A placement can be an instance, or only a frame, such as a station along a path or a connector.
 
 ```
 poles = place.at(stations, pole)
@@ -61,7 +61,7 @@ A frame moves a point v to `at` + R(`turn`) · v. Positions are in metres. x is 
 
 - **Quarter turns are exact:** the 24 turns along the axes, their products and their mirror images have the same bits on every machine, however they were
   reached.
-- **Other turns are rounded.** The same turn, reached in two ways, can have two forms and so two hashes. Compare such frames through `matrix_of`, not by
+- The frame stores all other turns with rounding. Two ways of computing the same turn can therefore give two stored forms with different hashes. Compare such frames through `matrix_of`, not by
   their hash.
 - **In C++:** `compose(a, b)` applies b first and then a. An op has to check every frame that it calculates with `is_finite`; `add_new_frame` does that and
   names the row.
@@ -148,7 +148,7 @@ them along.
 
 ## Size
 
-**The order:** the points of the prototype are multiplied by the size, then y becomes −y if the row is mirrored, and then the frame turns and moves them.
+The program transforms the points of the prototype in a fixed order. First it multiplies the points by the size, then it negates y if the row is mirrored, and finally the frame turns and moves the points.
 
 - **Connectors:** their positions grow with the part, and their directions stay.
 - **Lengths that a user types stay in metres,** whatever the size: `offset` and `offsets` of `place.mate` and `place.joint`, the value of a slider, the position in `by` and `each` of
@@ -161,7 +161,7 @@ them along.
   where they are, as a move does. The reader for hosts reports them.
 - **Before or after `place.move`, `place.offset`, `place.turn`, `place.twist` and `place.bend`** makes no difference.
 - **A size of 1** in every row gives the same frames and points as no column, bit for bit.
-- **Not possible:** a size that differs by direction, and a negative one. `mirrored` is the way to mirror.
+- A placement cannot have a negative size or a different size in each direction. To mirror a copy, set `mirrored`.
 - **An example** with a random size for each plant: [procedural-vegetation.md](procedural-vegetation.md#sizes).
 
 **What a size does where the instance is shown or joined:**
@@ -219,12 +219,12 @@ All of them are exact (`OpTier::Exact`), and their output is `items`.
 **`place.mate` in detail:**
 - **The two connectors meet face to face:** their z directions are opposite, their x directions are equal, and their origins are `offset` metres apart
   along the parent's z. The gap doesn't grow with the parent. `offsets` gives each row a gap of its own and replaces `offset`.
-- **The parent** is the row of `parents` that `connector_of` names. If the part is attached already, it is the one that `attached_to` names. So attached
+- The column `connector_of` names the **parent** row in `parents`. For a part that is already attached, the column `attached_to` names the parent row instead. So attached
   parts can be attached again, for example to poles that were moved.
 - **The parent's connector** is `parent_connector`. If that is empty, the column `connector` or `attached_connector` names it.
 - **It refuses** a table with neither `connector_of` nor `attached_to`, a null ref, a parent that isn't in `parents` or is among `items`, a connector that
   the part or the parent doesn't have, and a row without a value in `offsets`. The error names the row and the connectors there are.
-- **The part's old frame doesn't matter.** A turn before `place.mate` is lost.
+- The node `place.mate` ignores the part's old frame, so any turn applied before `place.mate` is lost.
 
 ### Joints: parts that turn or slide
 
@@ -238,10 +238,10 @@ All of them are exact (`OpTier::Exact`), and their output is `items`.
 | `name` | `names` | empty | What the joint is called. Several can have one name |
 
 - **`revolute`** turns the part about the z direction of the parent's connector, in degrees. **`slider`** shifts it along that direction, in metres, in addition to `offset`.
-- **The direction:** a positive angle turns the part counter-clockwise for someone who looks at the parent's connector from outside. On a hinge whose z points up, that is counter-clockwise on the map. On a mirrored parent it is the other way round.
+- **The direction:** a positive angle turns the part counter-clockwise for someone who looks at the parent's connector from outside. On a hinge whose z points up, that is counter-clockwise on the map. On a mirrored parent, a positive angle turns the part clockwise.
 - **If a column is given, the single number beside it isn't used.** The columns `values`, `leasts`, `mosts` and `offsets` take whole numbers or floats. `offsets` of `place.mate` takes only floats.
 - **Both leaves of a gate** can come from one node. Give the left one a positive value and the right one a negative value, with limits to match.
-- **The limits are allowed themselves.** A value outside is an error: `row 0 (id …): its joint "left" has the value 101, but 0 to 100 degrees are allowed`.
+- A joint may take a value equal to one of its limits. A value outside the limits is an error: `row 0 (id …): its joint "left" has the value 101, but 0 to 100 degrees are allowed`.
   - A value that is outside by at most 1e-9 becomes the limit, because a calculated value can be rounded that far.
   - A `least` above the `most` is an error of its own.
   - **The defaults are made for angles.** Give a slider limits of its own, because −180 to 180 means metres there. For more than half a turn, widen them.
@@ -284,8 +284,8 @@ behind. No op notices.
   - If the next instance has no connector of the same name, the ref becomes null. `column.has_ref` finds such rows.
 - **Wires** use this: `attr.join` by `next` with the prefix `to_` gives a row with both ends, `frame` and `to_frame`.
 - **Filter first, then place.** A `next` whose row was filtered out isn't changed, and `attr.join` stops there.
-- **A pole and a sign at one station have the same draw key.** Two `random.pick` nodes choose alike for them if their `seed` and `name` are equal.
-  Different names make them independent.
+- A pole and a sign at one station share one draw key. Two `random.pick` nodes with equal `seed` and `name` therefore make the same choice for the pole and the sign.
+  Give the nodes different names to make the choices independent.
 
 ## For hosts: listing and drawing
 
@@ -303,7 +303,7 @@ for (const AssemblyInstance &i : list.instances) {
 }
 ```
 
-- **The matrix** (3 × 4) has the size, the mirroring and the frame in it. So its columns can have another length than 1, and a normal has to be made one
+- The 3 × 4 **matrix** combines the size, the mirroring and the frame. So the matrix columns can have another length than 1, and a normal has to be made one
   unit long after it was turned. `AssemblyInstance::scale` is the size alone. If its determinant is negative, wind the triangles the other way.
 - **One mesh for each prototype.** Rows that share a prototype have the same `Prototype` object within a column. Two prototypes that differ only in their
   connectors have the same `content().content_hash()`, so they can share a mesh.
@@ -311,7 +311,7 @@ for (const AssemblyInstance &i : list.instances) {
 - **What a selection or an override stores** is the instance's id and, for a face, also the id inside the prototype. The place in the list changes when the
   graph does.
 - **The parent** (`parent`, `parent_at`) is there only for attached parts. Drawing doesn't need it.
-- **The list points into the tables,** so they have to stay alive as long as it does.
+- The list holds pointers into the tables, so the tables must stay alive as long as the list exists.
 - **It fails, with an empty list,** if one id is there twice, or if a table isn't one of instances.
 
 **What it reports,** beside the list. A reported part is in the list too:
@@ -342,7 +342,7 @@ coredcc has no list of instances yet. [host.md](../plans/2026-12-24-placement-re
   - **`frame_on`** is for a frame in metres along the part's own axes, such as a shift that a user typed. It has no size in it.
   - **`connector_frame`** is for a connector. `own_connector` gives the same place in the part's own space, for example to add a gap with `with_gap`.
 - **Match columns by the ids of their rows,** never by place (`nodes/column_call.h`).
-- **Name what you make by both ids,** `make_id(instance, inner id)`, if you copy the content of prototypes. Turn the loops of mirrored instances round.
+- If you copy the content of prototypes, build the id of each new element from both ids with `make_id(instance, inner id)`. Turn the loops of mirrored instances round.
 - **An op that attaches parts,** or moves them with their joints, calculates their frames with `attached_frame()` (`nodes/place/joint.h`). Then the bits are those of the other ops. `check_joint()` checks a value against its limits.
 - **An op that makes new rows from attached ones** takes the columns out with `remove_attachment()`, which knows all nine.
 - **An op that changes frames** calls `only_one_frame`, so that no second column of frames is left behind.

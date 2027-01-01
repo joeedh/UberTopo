@@ -50,8 +50,8 @@ struct DrawnFaces {
     uint32_t face = 0;
     /** A place in `materials`. */
     uint32_t material = 0;
-    /** Of length 1. Of the whole face, also if it is curved. As it is drawn: of a turned face (TurnedFaces) it is the
-     * opposite of the face's own. */
+    /** Of length 1. The normal covers the whole face, curved faces included.
+     * The normal follows the drawn orientation, so a turned face (TurnedFaces) gets the reverse of its own normal. */
     float normal[3] = {0, 0, 0};
   };
 

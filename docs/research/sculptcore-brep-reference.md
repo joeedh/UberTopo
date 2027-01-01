@@ -52,19 +52,19 @@ Supporting machinery:
 - **Corner = coedge** (oriented edge use in a face), with a **radial cycle**, so edges can
   have any number of faces (non-manifold). **Wire edges** (`e.c = NONE`) and isolated
   vertices are naturally representable.
-- **Side-bit-packed disk links.** This is the same economy the research recommends.
+- **Side-bit-packed disk links.** Sculptcore already saves space in the way the research recommends.
 - **Paged columns with lazily materialised pages.** This is the natural base for
   copy-on-write paging (see §3).
 - **Flag-driven attribute behaviour** (`TOPO`, `DERIVED`, `NOINTERP`) plus **per-layer
   merge policies.** This is the start of the schema-registered attribute behaviour
   recommended in [attributes-and-queries/recommendations](attributes-and-queries/recommendations.md).
-- **Interned side-table pool behind a slot-index column (`DeformPool`).** This is the
-  right template for UberTopo's **geometry pools**: curves on edges, pcurves on corners,
-  surfaces on faces, plane tables, material records. The column stays a plain int, so
+- **Interned side-table pool behind a slot-index column (`DeformPool`).** UberTopo's
+  **geometry pools** (curves on edges, pcurves on corners, surfaces on faces, plane tables,
+  material records) should follow the `DeformPool` design. The column stays a plain int, so
   reorder, swap and serialise keep working.
 - **Callback-driven topology journal (meshlog).** This matches the "journaled primitive
   ops" recommendation (R4) for undo, lineage and incremental validation.
-- **`FrozenTopo` CSR snapshots.** This is the "frozen mode" of R3, already prototyped.
+- **`FrozenTopo` CSR snapshots.** Sculptcore has already prototyped the "frozen mode" of R3.
 - **Validation report and versioned serialisation with migration.**
 
 ### Must change
@@ -82,13 +82,13 @@ Supporting machinery:
 
 ### Must be added (not in Sculptcore)
 
-1. **Shell and Region domains**, plus a **FaceSide** notion (`f.region[2]`). Every face
+1. Add **Shell and Region domains**, plus a **FaceSide** notion (`f.region[2]`). Every face
    names the region on each side. Shared walls exist once. There is always an unbounded
    region.
 2. **Inclusions**: vertices, edges or faces lying in the open interior of a face or
    region (sensors on walls, centrelines on terrain, power lines in air). These go
    either in container columns (`v.container`, `e.container`) or in CSR inclusion lists.
-3. **Geometry pools** on the `DeformPool` pattern:
+3. Add **geometry pools** that follow the `DeformPool` pattern:
    - transcendental and B-spline curves (on edges);
    - pcurves (on corners);
    - surfaces, including road (s, t) surfaces (on faces);
@@ -116,9 +116,9 @@ Per DEC-003, general-purpose pieces go into litestl. Sculptcore can adopt them l
 | Meshlog callback journal | UberTopo (pattern) | Becomes the journal of primitive ops for versions, lineage and undo |
 | Spatial tree | Reference only | UberTopo needs instanced TLAS/BLAS, f64, batch queries, and generate-on-query proxies |
 
-Whether to **move** Sculptcore's attribute system into litestl, rather than write a new
-generalised one there, is an open question in [decisions.md](../decisions.md). Moving it
-would also change Sculptcore.
+An open question in [decisions.md](../decisions.md) asks whether to **move** Sculptcore's
+attribute system into litestl (rather than write a new generalised one there). Moving the
+system would also change Sculptcore.
 
 ## 4. Open questions arising
 

@@ -21,7 +21,7 @@ The files are in `source/ubertopo/tests/data/proc/`:
 | `stand.large.values.txt` | Its numbers for a tile of 2 km × 2 km |
 | `hedge.graph.txt`, `hedge.values.txt` | A hedge along a line, with nest boxes |
 
-**The tile has** hills, a road with two bends, a clearing and a power line. The wood stands inside an outline that is a little smaller than the tile. These are the results:
+The example tile contains hills, a road with two bends, a clearing and a power line. The wood stands inside an outline that is a little smaller than the tile. These are the results:
 
 | | 600 m | 2 km |
 |---|---|---|
@@ -31,7 +31,7 @@ The files are in `source/ubertopo/tests/data/proc/`:
 | Plants on a hectare | 103 | 110 |
 | Share of the ground that is under crowns | 39% | 42% |
 
-- **It is an open wood.** A closed forest usually has more than twice as much leaf area ([more](#what-the-numbers-are-worth)).
+- The example produces an open wood. A closed forest usually has more than twice as much leaf area ([more](#what-the-numbers-are-worth)).
 - **The graph has five outputs:** `tile` (the ground with its road), `plants`, and three tables with numbers: `stand`, `species` and `layers`.
 
 ## The order of the nodes
@@ -44,13 +44,13 @@ The files are in `source/ubertopo/tests/data/proc/`:
 | 4. Placing | `d6`, used by `103` | Lifts each plant to the ground, turns it, and gives it one of its three shapes |
 | 5. Record | `d8`, used by `104` | Measures the plants and adds up |
 
-**Keep this order.** Each step has a reason:
+Build the graph in the order shown, because of the following reasons:
 
 - **The size and the species come before the spacing,** because the room that a plant needs depends on both.
-- **The spacing comes before the masks.** A mask then only takes plants out and never moves another one.
+- Run the spacing step before the masks. A mask can then only remove plants, and the other plants keep their positions.
   - The other way round, a moved road would also change plants up to about 30 m away from it, since plants that go make room for others.
   - It also would have to compare all plants again.
-- **The noise is the last mask.** Its limit is what people change most, and then only one `logic` runs again.
+- Apply the noise mask after all other masks. People change the noise limit more often than other values, and such a change reruns only one `logic` node.
 - **The shape is looked up at the end.** Changing the shape of a tree then runs neither the spacing nor the masks again.
 - **The masks come before the placing,** so that heights and turns are only worked out for plants that stay.
 
@@ -99,9 +99,9 @@ The addresses are those of the values text. `d9/101.2` is the input 2 of the nod
 - **Each plant takes a circle** with the radius of its species times its size. In the example an oak takes 2.8 to 5.2 m and a hazel 1.05 to 1.95 m.
 - **`prune.spacing`** begins with the largest circle and goes on to smaller ones. A plant stays if its circle overlaps none of those that stay already. Two circles may touch.
 - **`priority`** decides who is stronger. The example uses the radius of the circle. Without `priority` the order is random and comes from `seed`.
-- **The output `rest`** has the plants that went.
+- The removed plants are available in the output `rest`.
 
-**The shares that stand aren't the shares that you type:**
+The species shares among the surviving plants differ from the shares that you type:
 
 | | Oak | Pine | Hazel |
 |---|---|---|---|
@@ -109,18 +109,18 @@ The addresses are those of the values text. `d9/101.2` is the input 2 of the nod
 | After the spacing | 46.5% | 16.1% | 37.3% |
 
 - Oaks have the largest circles, so they win. Hazels fit into the gaps. Pines lose against the oaks and are too large for the gaps.
-- **There is no formula for this.** Change the shares, look at the table `species`, and correct them.
+- No formula predicts the surviving shares. Change the typed shares, check the table `species`, and correct the typed values.
 - The numbers in `choices` are weights. They don't have to add up to 1.
 
-**The circles never cover the whole ground.** In the example they cover 55% of it before the masks. Closer seedlings fill more of the gaps, but slowly. So the radius decides how dense the wood is, and not the noise or the seedlings.
+Some ground always stays outside the spacing circles. In the example the circles cover 55% of it before the masks. Closer seedlings fill more of the gaps, but slowly. So the radius decides how dense the wood is, and not the noise or the seedlings.
 
 ## Recipes
 
-All with the tile of 600 m. "Under crowns" counts ground below several crowns once. "Overlapping" is the share of plants whose crown runs into another one. "Leaves" is the leaf area index: square metres of leaves above a square metre of ground.
+All with the tile of 600 m. "Under crowns" counts ground below several crowns once. "Overlapping" is the share of plants whose crown runs into another one. The "Leaves" column gives the leaf area index, which counts the square metres of leaves above one square metre of ground.
 
 ### A denser wood, and crowns that overlap
 
-**Make the radii for the spacing smaller than the crowns.** That is the knob that matters.
+Set the spacing radii smaller than the crown radii. The spacing radii have the largest effect on the density of the wood.
 
 | Radii | Seedlings every | Noise | Plants | On a hectare | Under crowns | Overlapping | Closest trunks | Leaves | Time, memory |
 |---|---|---|---|---|---|---|---|---|---|
@@ -138,11 +138,11 @@ All with the tile of 600 m. "Under crowns" counts ground below several crowns on
 - **More seedlings help little.** Every 1 m instead of every 2 m gives 17% more plants, and the run takes 2.6 times as long.
 - **Crowns run into each other then.** Each tree stays a body of its own, so bodies overlap in the picture and in a cut.
 - **In the example 17% overlap** although the circles don't, because the crowns of some shapes are wider than the radius of their species: 4.4 m instead of 4 for the third oak.
-- **On 2 km** the closed wood has 92,316 plants and takes 3.0 s and 470 MB. With the radii × 0.5 it has 187,526 plants and takes 3.9 s and 508 MB. That is the limit of the cache, so every change becomes slower ([limits](#limits)).
+- A closed wood on a tile of 2 km has 92,316 plants, and the run takes 3.0 s and 470 MB. With the radii × 0.5 it has 187,526 plants and takes 3.9 s and 508 MB. The run then reaches the limit of the cache, so every change becomes slower ([limits](#limits)).
 
 ### An open wood with glades
 
-- **Raise the limit for the noise.** With 0.1 instead of −0.2 there are 1,410 plants, and 17% of the ground is under crowns.
+- To thin the wood, raise the noise limit. With 0.1 instead of −0.2 there are 1,410 plants, and 17% of the ground is under crowns.
 - **To switch the noise off,** set the limit to −1. The [table below](#noise) says how much ground each limit leaves.
 - The glades are empty and the wood between them stays as dense as before.
 
@@ -170,7 +170,7 @@ It needs five changes. With birches as a fourth species (weight 0.2, radius 2 m,
 5. A row in `d8/103.numbers` with the diameter of its trunk, and one in `d8/116.numbers` with the leaves in a cubic metre of its crown.
 
 - **A list without the new name is refused:** `column.by_text: ... has the text "birch", which has no number`.
-- **The name in the table of prototypes** has to be the species, a space and the number of the shape: `birch 1`.
+- Each name in the table of prototypes must consist of the species, a space and the shape number, for example `birch 1`.
 - About 38% of the old plants went, because the birches take room and other plants win or lose against them.
 
 ### Another shape
@@ -181,7 +181,7 @@ It needs five changes. With birches as a fourth species (weight 0.2, radius 2 m,
 
 ## Noise
 
-`field.noise` gives each plant a number from hills and hollows that don't repeat. A mask keeps the plants where it is above a limit.
+`field.noise` gives each plant a number from hills and hollows that don't repeat. A mask then keeps only the plants whose noise value is above a chosen limit.
 
 - **`size`** is about the distance from one hill to the next.
 - **`octaves`** adds smaller hills on top, each half as large and half as high as the ones before. They make the edges of the glades rougher. They hardly change the area.
@@ -201,10 +201,10 @@ It needs five changes. With birches as a fourth species (weight 0.2, radius 2 m,
 
 ## Why is a plant missing?
 
-> A plant is missing because a stronger plant stood closer to it than their two radii together. "Stronger" means a higher priority. A mask after the spacing, such as a road or a clearing, may have taken that stronger plant away since, so the gap can look as if it had no reason.
+> A plant is missing because a stronger plant stood closer to it than their two radii together. "Stronger" means a higher priority. A later mask (a road or a clearing, for example) may have removed the stronger plant after the spacing step, so the gap can look as if it had no cause.
 
 - **To see who took the room,** link the seedlings straight to the placing (`101 41` as the input 1 of `103`). Then all plants are shown that the masks take out.
-- **Gaps beside a road or a clearing** that look too large come from this. The large trees that stood there are gone, and what they had pushed out doesn't come back. That is the price for plants that stay when a road moves.
+- This rule causes the gaps beside a road or a clearing that look too large. The large trees that stood there are gone, and what they had pushed out doesn't come back. The graph accepts such gaps so that plants keep their positions when a road moves.
 - **If all plants are missing,** look at the limits: a limit above `farthest` ([below](#roads-areas-and-lines)), a noise limit of 1, or an outline on the wrong side of the tile.
 
 **How far does a change reach?**
@@ -236,7 +236,7 @@ Each of these ops takes the table of plants and gives a column. `column.compare`
   - **To keep the crowns out too,** give `column.compare` a column as its limit `b`: the radius of the widest crown of the species times the size. Tried with the road of the example, 15 plants went and 9 smaller ones came.
 - **Bends** are right to 1 mm.
 
-**A limit above `farthest` leaves nothing.**
+If you set a limit above `farthest`, no plants remain.
 - The ops measure up to `farthest`, which is 50 m if you don't change it. Everything that is farther away gets the next number above `farthest`.
 - So "more than 60 m from the line" with `farthest` = 50 is never true, and no plant stays. There is no message.
 - Set `farthest` to the limit or more. Much more makes the op slow: for a line of 6,000 pieces, any distance took 25 times as long as 50 m.
@@ -249,9 +249,9 @@ Each of these ops takes the table of plants and gives a column. `column.compare`
 
 A plant is an outline that is turned about an upright axis (`section.make`, `revolve`). Its corners go from the foot of the trunk to the top. In the group `d1` it becomes a finished body with the materials `bark` and `leaves`.
 
-- **One closed body.** Trunk and crown are one outline. Begin and end it on the axis (x = 0), so that no hole is left. `stand.layers` refuses a crown that isn't closed.
+- Model each plant as one closed body, with a single outline for the trunk and the crown. Begin and end it on the axis (x = 0), so that no hole is left. `stand.layers` refuses a crown that isn't closed.
 - **Name the parts.** The `class` of a corner belongs to the faces from there to the next corner: `trunk` or `crown`. The record needs to know what the crown is.
-- **Let the trunk begin below the ground:** 0.3 m for the trees and 0.1 m for the hazels. On a slope the lower side of the trunk would hang in the air otherwise. Heights count from the ground all the same.
+- Start each trunk below the ground, by 0.3 m for the trees and by 0.1 m for the hazels. On a slope the lower side of the trunk would hang in the air otherwise. Heights count from the ground all the same.
 - **At least 100 triangles.** A body that is drawn 8 times or more is drawn as a copy, which costs far less than a mesh of all plants. That needs at least 100 triangles and one closed solid space.
   - An outline of c corners that begins and ends on the axis has n × (2c − 4) − 2 triangles with n sides.
   - The outlines of the example have 7 corners. With 16 sides that is 158 triangles, with 12 sides 118, and with 10 sides 98. **With 10 sides no plant is a copy any more,** and the mesh has 313,404 triangles.
@@ -311,18 +311,18 @@ Three tables. `stand` has one row for the whole wood and `species` has one for e
 | `leaf_area_density` | m²/m³ | Area of the leaves in a cubic metre of air |
 
 **What counts and what doesn't:**
-- **Crowns that overlap count twice** in `crown_cover` and in `layers`. In a dense wood `crown_cover` can be above 1: it is 1.8 where 93% of the ground is under crowns.
+- The values `crown_cover` and `layers` count overlapping crowns twice. A dense wood can therefore give a `crown_cover` above 1, for example 1.8 where crowns shade 93% of the ground.
 - **The circle is a little too large.** A crown with 16 sides covers 2.6% less.
-- **The area is that of the whole outline,** with the clearing, the road, the strip under the power line and all glades in it.
-- **The crown** is everything in the body above the lowest point of the crown's faces, so the piece of trunk inside it counts too.
-- **The trunk below the ground counts nowhere.**
+- The measured area covers the whole outline, including the clearing, the road, the strip under the power line and all glades.
+- The tool counts as crown every part of the body above the lowest point of the crown's faces, so the piece of trunk inside the crown counts too.
+- No value counts the part of the trunk that lies below the ground.
 - **Nest boxes and other attached parts don't count.**
-- **Leaves:** `leaf_area_density` times the thickness of the layer, added up over all layers, is the leaf area index.
+- To get the leaf area index, multiply `leaf_area_density` by the layer thickness and add the products of all layers.
 - **Not in the record:** the basal area. It is the sum of π/4 × diameter², divided by the area.
 
 ### What the numbers are worth
 
-**The diameters of the trunks, the leaves in a cubic metre of crown (0.55, 0.8 and 0.7 m²) and the shares have no source.** They are plausible guesses, and what follows from them is no better.
+No source supports the trunk diameters, the leaf area in a cubic metre of crown (0.55, 0.8 and 0.7 m²) or the species shares. All of these values are plausible guesses, and results computed from them are no more reliable.
 
 | | The example, 600 m | What closed forests usually have |
 |---|---|---|
@@ -331,7 +331,7 @@ Three tables. `stand` has one row for the whole wood and `species` has one for e
 
 - The right column is general knowledge. No table was looked up.
 - **Before you use the numbers in a simulation,** take diameters, leaves and shares from a source. They are values in the graph.
-- There is no undergrowth, and a hazel is one stem and not many thin ones.
+- The example has no undergrowth, and it models a hazel as a single stem although a hazel has many thin stems.
 
 ## Limits
 
@@ -367,8 +367,8 @@ A desktop computer with 16 threads, release build, the example with its record:
 
 - "In a document" is an update of a block with the wood and its ground. It includes the triangles of the ground and the list of the copies.
 - "Graph" has the road fitted, but not put into the ground.
-- **A moved road is the slowest change.** In a document 0.25 s go into fitting it to the ground, 0.32 s into putting it into the ground, and 0.36 s into the mesh and the copies. The plants themselves take about 0.15 s.
-- **On a busy machine** the times can double.
+- Moving a road takes longer than any other change. In a document the program spends 0.25 s on fitting the road to the ground, 0.32 s on putting the road into the ground, and 0.36 s on the mesh and the copies. The plants themselves take about 0.15 s.
+- The times can double when the machine is busy.
 - **To work faster,** try the road on a tile of 600 m first.
 - **All outputs of a graph run,** also those that the block doesn't show.
-- **A change of the seedlings** runs the whole wood again, but not the road.
+- A change to the seedlings reruns the whole wood, while the road stays cached.

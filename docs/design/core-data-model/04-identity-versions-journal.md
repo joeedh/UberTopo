@@ -42,8 +42,8 @@ clash with `topo::Domain<Schema>`. See [07 §4](07-topology-api.md#4-identity-id
 (for openings) and Region. Coedges and shells don't need one: their identity is
 derivable from (edge, face) and from region and face-side membership respectively.
 
-**Derivation.** This is the procedural-research scheme, shared by generators and kernel
-operators:
+**Derivation.** Generators and kernel operators share the following scheme, which comes from
+the procedural research:
 
 ```
 generator-emitted:   id = H128(parent_id, op_site_id, discriminator)
@@ -86,10 +86,10 @@ bits = Philox4x32-10( key = fold64(H128(world_seed, op_site_id, stream_name)),
 ```
 
 - **Counter-based and stateless.** It is order-independent and thread-count-independent.
-  Philox4x32-10 is the proposal (well studied, simple); Squares is the alternative.
-  It is re-implemented in litestl (`litestl::rng`, DEC-009). The weak LCG in `util/rand.h`
+  We propose Philox4x32-10 (well studied, simple) and keep Squares as the alternative.
+  litestl re-implements the generator (`litestl::rng`, DEC-009). The weak LCG in `util/rand.h`
   is left in place for existing users.
-- **Named streams** mean that adding a new random attribute never shifts existing ones.
+- Because the generator uses **named streams**, adding a new random attribute never shifts the values of existing attributes.
 
 ## 5. Versions: editable and frozen
 
@@ -118,13 +118,13 @@ refcount increments.
 
 Freezing always produces a **new** snapshot; old readers are unaffected.
 
-**Thaw** is just copying a frozen snapshot and editing it. Columns are the same, so there
+To **thaw** a frozen snapshot, copy the snapshot and edit the copy. Columns are the same, so there
 is no conversion. Freelists start empty.
 
 ## 6. Journal
 
 An optional journal per editable complex records the **primitive operations**
-([01 §7](01-cell-complex.md#7-primitive-operations)) as they execute. This is the
+([01 §7](01-cell-complex.md#7-primitive-operations)) as they execute. The journal follows the
 Sculptcore `MeshCallbacks` → meshlog pattern.
 
 ```cpp

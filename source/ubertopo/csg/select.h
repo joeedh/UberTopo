@@ -47,7 +47,7 @@ struct Expression {
   {
     return kinds[int(label)] == LabelKind::Solid;
   }
-  /** The label if it is a solid one, else kVoid. */
+  /** Returns @p label for a solid label, and kVoid otherwise. */
   uint32_t solid_part(uint32_t label) const
   {
     return solid(label) ? label : kVoid;

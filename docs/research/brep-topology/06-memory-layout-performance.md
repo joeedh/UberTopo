@@ -59,7 +59,7 @@ Region   : first_shell[u32] | first_incl[u32] | medium[u32] | flags (unbounded)
 ```
 
 `*` Positions in tile-local coordinates (see [07 §6](07-geometry-embedding.md)). For
-geometry-backed vertices, `pos` is a cache of the evaluated point.
+geometry-backed vertices, `pos` caches the evaluated point.
 
 Per-element sizes (approximate, with `gen` and flags): vertex ≈ 48 B, edge ≈ 56 B,
 coedge ≈ 28 B, loop 12 B, face ≈ 52 B. For a typical *quad-dominant closed* model
@@ -114,8 +114,8 @@ stateDiagram-v2
   ray casting, region classification, tessellation, simulation export.
 * **Editable:** the same SoA tables plus free-lists, tombstones, and small-vector
   adjacency, for the tiles being edited only.
-* The two forms share the column layout. Freezing is compaction plus renumbering,
-  **not** a format conversion. This is the anti-BMesh lesson.
+* The two forms share the column layout. To freeze a complex, the code compacts and renumbers the columns.
+  Freezing keeps the format, so UberTopo does **not** repeat BMesh's format conversion.
 
 ## 5. Persistence: immutable versions for procedural caching and undo
 
@@ -179,12 +179,12 @@ The build is:
    using parallel union-find over face-sides with the edge-wedge adjacency. Then nest
    the shells by point-in-shell queries on a BVH. Parallel per shell.
 
-This is the same structure as Dupuy & Vanhoey's GPU half-edge construction and
-refinement. Every step is a sort, scan, or map: **GPU-implementable** if needed.
+Dupuy & Vanhoey's GPU half-edge construction and
+refinement use the same structure. Every step is a sort, scan, or map: **GPU-implementable** if needed.
 
 ### 6.2 Parallel editing
 
-* **Spatial tiles** are the unit of concurrency. Each tile is an independent complex
+* Edits run concurrently at the granularity of **spatial tiles**. Each tile is an independent complex
   with its own arenas. Tiles share **virtual boundary faces and edges** that are
   replicated in both neighbours with a common persistent ID.
 * Edits that stay within a tile run concurrently. Edits that cross tiles take tile
@@ -199,10 +199,10 @@ refinement. Every step is a sort, scan, or map: **GPU-implementable** if needed.
 * Frozen SoA columns upload as-is: coedge `edge/next/radial_next`, face
   `first_loop/region`, CSR arrays. GPU kernels can run region classification, ray
   queries (with a BVH over the tessellation), and visibility on them.
-* Topology *edits* on the GPU are not worth it, except for regular refinement
+* Running topology *edits* on the GPU does not repay the effort, except for regular refinement
   (subdivision, adaptive tessellation), where half-edge refinement rules are known to
   map well (Dupuy & Vanhoey 2021).
-* Most GPU work will consume **derived tessellations** with per-triangle
+* Most GPU programs will consume **derived tessellations** with per-triangle
   `(face_id, side→region)` tags, not the B-rep itself.
 
 ## 7. Topological naming and persistent IDs

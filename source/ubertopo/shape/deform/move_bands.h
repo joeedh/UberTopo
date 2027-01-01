@@ -7,7 +7,8 @@
 
 namespace ubertopo::shape {
 
-/** Not an agreed column, but one that move_bands() writes: an int, the band that a face is in (BandCuts::Piece). */
+/** move_bands() writes this int column, which is not an agreed column. Each value gives a face's band
+ * (BandCuts::Piece). */
 inline constexpr const char *kBandColumn = "band";
 
 /** The most that one band may turn. */
@@ -18,14 +19,14 @@ inline constexpr double kMostBandDegrees = 45;
  * than kMostBands. */
 double automatic_bands(double degrees);
 
-/** Where a place goes, both in the frame of the axis and in metres. The change begins at z = 0, and at z = @p length
- * everything has turned by @p angle, in radians.
+/** Where a place goes, both in the frame of the axis and in metres. The function applies the change from z = 0 on. The
+ * rotation grows until z = @p length, where the total reaches @p angle (in radians).
  *
- * - What is before the beginning stays, and what is beyond the length moves as one rigid piece.
- * - Every plane square to the axis stays flat and keeps its form, as the points between two cuts go to places on a
- *   straight line between what the formula says at both.
- * - An angle of 0 moves nothing, and the formula has to say so itself.
- * - The bits have to be the same on every machine: + - * /, std::sqrt and detmath. */
+ * - Geometry before z = 0 does not move. Geometry past @p length moves as one rigid piece.
+ * - Every plane square to the axis stays flat and keeps its shape. The function places each point between two cuts
+ *   on the straight line that joins the formula's results at the two cuts.
+ * - The formula itself must leave every place unmoved for an angle of 0.
+ * - Results must match bit for bit on every machine, so the code uses only + - * /, std::sqrt and detmath. */
 using BandFormula = double3 (*)(const double3 &p, double length, double angle);
 
 /** Whether the numbers are finite, and the bands neither too many nor too few or too narrow. The call fails if not, and

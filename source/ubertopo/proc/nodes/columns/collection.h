@@ -176,7 +176,7 @@ using CellsPtr = Shared<const Cells>;
 
 /** Which row of one collection each row of another is. */
 struct RowMap {
-  /** Both have the same ids in the same order: every row is itself. */
+  /** True if both collections have the same ids in the same order, so that every row maps to the same index. */
   bool same = false;
   Vector<int, 1> at;
   /** The first row that isn't there, or -1. */

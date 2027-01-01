@@ -33,9 +33,10 @@ inline constexpr double kCulvertInside = 0.05 * terrain::kSteps;
 /** The height of the slope on @p side at an offset from the road's line. Beyond its foot it goes on evenly. */
 double slope_height(const Corridor &corridor, const Vector<SectionPoint> &section, int side, double offset);
 
-/** The wall on @p side of a culvert in @p gap whose roof is @p roof high. It is where the slope is nearly level along the
- * wall, and as far from the road as it can be if at least @p earth are to be between the roof and the slope behind it. It
- * is closer to the roof only where it would come into the lanes. In steps. */
+/** Finds the wall on @p side of a culvert in @p gap whose roof is @p roof high. The wall stands where the slope is
+ * nearly level along the wall, as far from the road as possible while at least @p earth separates the roof from the
+ * slope behind the wall. The wall moves closer to the roof only where it would otherwise reach into the lanes.
+ * Lengths are in steps. */
 HeadWallFault find_head_wall(const Corridor &corridor, const RoadFrame &frame, const Gap &gap, int side, double roof,
                              double earth, HeadWall &out);
 

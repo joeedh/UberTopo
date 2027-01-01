@@ -163,7 +163,7 @@ Part of [the debugging guide](../debugging.md): commands, scripts, complex block
 - **Why `Local` and not `OnCommit` for a block:** an interactive drag keeps one outer transaction open
   for its whole length. `OnCommit` would check nothing until the drag ends, then fail its commit and lose
   the whole drag. `Local` refuses the bad update and leaves the drag open.
-- **A complex that is already invalid somewhere** can now be edited elsewhere. Reading a file checks
+- Suppose **a complex is already invalid somewhere.** Users can now edit other parts of that complex. Reading a file checks
   its topology, not its geometry, so call `validate(k, ValidateLevel::Global)` where that matters.
 
 ## A command with an optional pointer input or output is refused before it runs
@@ -184,8 +184,8 @@ Part of [the debugging guide](../debugging.md): commands, scripts, complex block
 - **Cause:** coredcc's TS `run` (and `invoke`) fills every input a call doesn't give from the command's last
   successful run (`LastUsedStore`), and remembers every input but Pointers, Collections and NotRemembered ones.
   Optional inputs are remembered too.
-- **Fix / technique:** mark a command's inputs `PropAccess::NotRemembered` unless remembering one is the point (a
-  tool's settings in a UI). To check, run the command once and ask `rt.ext<LastUsedStore>().get(def, name)` for each
+- **Fix / technique:** mark a command's inputs `PropAccess::NotRemembered`, except for inputs that the command
+  should remember (a tool's settings in a UI). To check, run the command once and ask `rt.ext<LastUsedStore>().get(def, name)` for each
   input (`test_dcc_make`, `test_dcc_positions`). A native test that runs through `CommandExecutor::run` doesn't
   apply the store, so it never shows the symptom.
 

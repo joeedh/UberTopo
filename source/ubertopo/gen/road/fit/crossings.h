@@ -10,7 +10,8 @@ namespace ubertopo::road {
 struct InTile {
   /** The first and the last one. -1 if there is none. */
   int first = -1, last = -1;
-  /** If some between them are outside: the last one before those, and the first one after them. */
+  /** If some samples between `first` and `last` are outside, these are the last sample before the outside ones and the
+   * first sample after them. */
   int left_at = -1, back_at = -1;
 };
 
@@ -34,8 +35,8 @@ template <typename Place_> InTile places_in_tile(const TileEdge &tile, int count
   return out;
 }
 
-/** The first place outside, between one in the tile and one that isn't. It is so close to the outline that it is on it
- * once it is rounded to a whole step. */
+/** Returns the first place outside the tile between a place inside and a place outside. The result is so close to the
+ * outline that rounding it to a whole step puts it on the outline. */
 template <typename Place_> double cross_edge(const TileEdge &tile, double inside, double outside, Place_ &&place)
 {
   for (int i = 0; i < 80; i++) {

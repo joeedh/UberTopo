@@ -20,8 +20,8 @@ public:
   Filling(const terrain::Terrain &terrain, const FineGround &ground, Vector<uint16_t> marks);
 
   /** The wet node where a lake begins that has the @p level (in steps) at @p place: the nearest one within two gaps of
-   * the fine grid from which a straight line to the place is under water. Of nodes that are equally near it is the first
-   * one. -1 if there is none. The place has to be on the samples. */
+   * the fine grid from which a straight line to the place is under water. Among equally near nodes, the function picks
+   * the first. It returns -1 if no node qualifies. The place has to be on the samples. */
   int start(PlaceInSteps place, double level) const;
 
   struct Filled {

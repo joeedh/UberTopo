@@ -2,16 +2,17 @@
 
 /* Which waters are one, because a river flows into a lake (docs/plans/2026-12-30-water/stage-3-rivers.md).
  *
- * The surface of a lake is level, and the ops use WaterSource::level for it. The surface of a river falls. It is
- * Water::surface(), and so is that of a lake that a river flows into, so that the two have no step between them. */
+ * The surface of a lake is level, and the ops use WaterSource::level for a lake. The surface of a river falls, and
+ * Water::surface() gives that surface. Water::surface() also gives the surface of a lake that a river flows into, so
+ * that no step separates the river from the lake. */
 
 #include "ubertopo/gen/water/water.h"
 
 namespace ubertopo::water {
 
 struct JoinedWaters {
-  /** By source, from 0: waters with the same number can touch. Lakes with one level have the same one, and so do a river
-   * and the lake that it flows into. */
+  /** By source, from 0: waters with the same number can touch. Lakes with one level share a number, and so do a river
+   * and the lake that the river flows into. */
   Vector<int> water;
   /** By source, from 0: whether the height of the water is WaterSource::level. Else it is Water::surface(). */
   Vector<uint8_t> is_level;

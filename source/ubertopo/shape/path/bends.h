@@ -53,7 +53,7 @@ class BendCurve {
 public:
   BendCurve(const Bend &bend, double from_x, double from_y, double to_x, double to_y);
 
-  /** At a part of its length from 0 to 1. At 0 and at 1 it is exactly the two points. */
+  /** At a part of its length from 0 to 1. The function returns the two end points exactly for the fractions 0 and 1. */
   void at(double part, double place[2], Direction &direction) const;
   Direction start() const
   {

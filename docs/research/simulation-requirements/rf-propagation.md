@@ -22,12 +22,13 @@ knowledge, not re-verified online.
 | S-band / X-band / Ku-band radar | 3 / 10 / 15 GHz | 10 / 3 / 2 cm |
 | Ka / W-band radar | 35 / 94 GHz | 8.6 / 3.2 mm |
 
-**Key observation:** drone acoustics (≈ 100 Hz-16 kHz, λ ≈ 3.4 m - 2 cm) and drone RF
-(≈ 0.4-15 GHz, λ ≈ 70 cm - 2 cm) span **almost the same wavelength range**. The same
+Drone acoustics uses ≈ 100 Hz-16 kHz (λ ≈ 3.4 m - 2 cm), and drone RF uses ≈ 0.4-15 GHz
+(λ ≈ 70 cm - 2 cm). The two therefore cover **almost the same wavelength range**. One set of
 "λ-relative LOD" machinery (simplify to λ/8, convert sub-λ detail into roughness/
-scattering, keep diffracting edges, sensor-centric refinement) serves both. That is a
-strong argument for building the LOD system around a **tolerance parameter in metres**
-plus edge preservation, not around visual criteria.
+scattering, keep diffracting edges, sensor-centric refinement) can therefore serve both
+acoustics and RF. The shared wavelength range argues strongly for building the LOD system
+around a **tolerance parameter in metres** plus edge preservation, not around visual
+criteria.
 
 ## 2. Propagation methods and their geometry needs
 

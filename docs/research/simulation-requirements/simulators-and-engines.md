@@ -36,12 +36,12 @@ engine; it would be a dependency of a solver rather than a propagation tool.
 
 **Observations.**
 
-* None of the real-time engines model **atmospheric refraction, turbulence or physically
-  based ground impedance** — the factors that dominate outdoor drone detection at
-  100-500 m. Noise-mapping tools model them but output levels (energy), not
-  phase-coherent multichannel signals. A C-UAS acoustic simulator will likely be a
-  **custom hybrid**: GPU GA (on top of OptiX/Embree/Vulkan RT) + BTM/UTD diffraction +
-  low-band wave solver + atmospheric module, consuming UberTopo exports.
+* At 100-500 m, outdoor drone detection depends mostly on **atmospheric refraction,
+  turbulence and physically based ground impedance**. None of the real-time engines above
+  models any of these three. Noise-mapping tools do model them, but report only levels
+  (energy) instead of phase-coherent multichannel signals. A C-UAS acoustic simulator will
+  likely be a **custom hybrid**: GPU GA (on top of OptiX/Embree/Vulkan RT) + BTM/UTD
+  diffraction + low-band wave solver + atmospheric module, consuming UberTopo exports.
 * Material models in game engines use **3 bands** (Steam Audio) or free curves (Meta).
   The environment model should store **at least octave bands 63 Hz-8 kHz** (preferably
   1/3-octave, 50 Hz-16 kHz) and physical parameters (σ, layer depth) from which band

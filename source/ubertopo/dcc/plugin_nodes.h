@@ -109,7 +109,8 @@
 namespace ubertopo::dcc {
 
 /** The default of an input or a parameter, written as in C++: `true`, `3`, `2.5`, `"concrete"`, or `{0, 0, 1}` for a
- * vector. An item of an enum is its name, as in `"gable"`. A whole number is fine for a float, but not the reverse. */
+ * vector. An item of an enum is its name, as in `"gable"`. A float accepts a whole-number default, but an integer
+ * does not accept a fractional default. */
 class PluginValue {
 public:
   enum class Kind : uint8_t { Bool, Int, Numbers, Text };

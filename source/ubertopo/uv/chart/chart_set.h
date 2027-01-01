@@ -136,7 +136,7 @@ struct ChartInfo {
   uint32_t b = 0;          /* boundary loops */
   int32_t g = 0;           /* orientable: handles, (2 - chi - b) / 2; else crosscaps, 2 - chi - b */
   uint32_t conflicts = 0;  /* chart edges whose faces' signs disagree with their coedges */
-  int32_t scale_log2 = 0;  /* uv_pos = (world - centre) * 2^scale_log2 */
+  int32_t scale_log2 = 0;  /* uv_pos is world minus centre, scaled by 2^scale_log2 */
   /* UV edges used by more than two judge triangles, plus boundary vertices
    * with other than two boundary edges, plus chains that didn't close: 0 on
    * every chart a manifold mesh gives */

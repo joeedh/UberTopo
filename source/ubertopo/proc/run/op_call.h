@@ -28,9 +28,10 @@ struct Records {
 };
 
 /** One call of an op. A function reads the inputs and parameters, and then either gives every
- * output or calls fail(). Equal inputs and parameters have to give equal outputs, as results are
- * cached: it may not look at a clock, a file or anything it changed itself. The one exception is what
- * it kept with keep(), which can only save time.
+ * output or calls fail(). The evaluator caches results, so the function has to give equal outputs for
+ * equal inputs and parameters. The function may not read a clock, a file or any state that it changed
+ * itself. The only exception is a value that the function stored with keep(), and a stored value may
+ * only save time.
  *
  * The ids in an output come from the inputs and snapshots, or from make_id(). Any other id is an
  * error. */
@@ -61,8 +62,8 @@ public:
     return *params_[i];
   }
   /** The list of a parameter, after that of the optional input @p before, which has the same type
-   * (-1: there is none). Two entries with one key, or too many entries, are an error: the result is
-   * then false, and the function has to return. */
+   * (-1: there is none). Two entries with one key (or too many entries) are an error. The returned
+   * Records then converts to false, and the function has to return. */
   Records records(int param, int before = -1);
   /** The samples of a grid parameter, by index in OpDef::params. Read the size here and not in param(),
    * which may have no samples. A grid that isn't given has 0 rows and 0 columns. */

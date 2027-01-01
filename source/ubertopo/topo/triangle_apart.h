@@ -6,8 +6,8 @@
  *
  * It only ever answers "apart", and that answer is certain: a plane or a line
  * separates the two, and every sign that this rests on is larger than its
- * rounding error can be. Otherwise it says nothing, and the exact test
- * (triangle_pair.h) has to answer. In a mesh without crossings it settles
+ * rounding error can be. If the quick test cannot separate the triangles, the caller
+ * must run the exact test (triangle_pair.h). In a mesh without crossings it settles
  * nearly every pair of neighbours, at a small part of the exact test's cost. */
 
 #include <algorithm>

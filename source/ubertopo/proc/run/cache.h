@@ -4,7 +4,7 @@
  * ops keep for their next calls (OpCall::keep()), all kept between runs
  * (docs/plans/2026-12-23-evaluator-core/runner.md, "The cache").
  *
- * - It counts bytes by estimate. An object, such as a body, counts once, however many entries hold it. So does
+ * - It counts bytes by estimate. An object (such as a body) counts once, however many entries hold it. So does
  *   each part that a type lists (TypeFns::parts), such as a column that several tables share. A Datum with its
  *   book and the entry around it count for each entry. Pages that two different bodies share count twice, so the
  *   cache can hold less than its limit.

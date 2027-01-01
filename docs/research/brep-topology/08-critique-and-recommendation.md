@@ -2,8 +2,8 @@
 
 Part of [B-rep topology research](README.md). This file pulls together
 [01](01-survey-classical.md)–[07](07-geometry-embedding.md). The requirements tell us
-to be skeptical of 1990s foundations, so first we sort the inherited ideas into
-**legacy cruft** and **essential insight**.
+to be skeptical of 1990s foundations, so this file first divides the ideas that older
+B-rep kernels pass down into **legacy cruft** and **essential insight**.
 
 ## 1. Legacy cruft (do not copy)
 
@@ -51,8 +51,8 @@ partial-entity-style economy:
 
 * Entities: **Vertex, Edge, Coedge, Loop, Face, Shell, Region**. Inclusions (vertices,
   edges, faces, or included bodies inside the open interior of a higher cell) are
-  first-class. "Body", "building", and "room" are **semantic groupings** in the
-  attribute layer, not topological entity types.
+  first-class. The attribute layer records "body", "building", and "room" as **semantic
+  groupings**, and topology has no entity types for them.
 * Faces are bounded by **zero or more cycles** (holes), with no outer flag and no seams.
 * Each face has **two sides**, each naming a region. Shared walls exist once.
 * **Radial cycles are angularly ordered.** The disk cycle is derived (CSR) in frozen
@@ -60,9 +60,9 @@ partial-entity-style economy:
 * Region cells may have genus and cavities. There is always one unbounded region and
   an optional symbolic world box.
 
-**Answer to the requirements question:** a 2-manifold is *not* enough. We need a
-**3D cell complex (explicit volumes)**. We do **not** need a volumetric
-*tessellation* (3-manifold mesh, tets) as the master model. Those are derived per
+The requirements ask whether a 2-manifold model suffices for UberTopo. A 2-manifold model does *not* suffice. We need a
+**3D cell complex (explicit volumes)**. We can leave volumetric *tessellations* (3-manifold mesh, tets) out of the
+master model. Those are derived per
 simulation ([04](04-surface-vs-volumetric.md)).
 
 ### R2 — Not generalized maps
@@ -155,8 +155,8 @@ dual_graph(complex) -> regions × aperture faces
 3. **P2 — Curved geometry**: pcurves, B-spline curves and surfaces, procedural
    alignment curves, roads imprinted on terrain via a 2D arrangement in parameter
    space.
-4. **P3 — Arrangement Booleans** (planar first with exact predicates, then curved),
-   healing and import (CityGML, IFC, OSM).
+4. **Phase P3** delivers arrangement Booleans (planar first with exact predicates,
+   then curved), healing and import (CityGML, IFC, OSM).
 5. **P4 — Tiles + inclusions at city scale**, mesh-backed faces for scan data, and
    simulation exports (voxel, BEM surface, volume mesh).
 
@@ -175,8 +175,8 @@ Each phase should go through the project's plan → fresh-context pressure-test 
 3. **Input data mix.** What share is procedurally generated vs. imported (OSM,
    CityGML, IFC, lidar/photogrammetry meshes)? A large scan share raises the priority
    of mesh-backed faces and healing.
-4. **Scale and precision.** What is the largest contiguous site (km), and the finest
-   detail needed (cm? mm?)? This sets tile size, tolerance defaults, and whether f64
+4. **Scale and precision.** How many kilometres does the largest contiguous site span, and does
+   the finest detail need cm or mm precision? This sets tile size, tolerance defaults, and whether f64
    suffices everywhere.
 5. **Interactive editing.** Is there a human-in-the-loop modeling UI, or is the system
    primarily procedural/batch? This changes how much to invest in the editable mode

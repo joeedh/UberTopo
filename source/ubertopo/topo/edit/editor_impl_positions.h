@@ -4,7 +4,7 @@
  * script geometry plan §3.5). set_position checks the faces at its vertex
  * right after writing it, so a quad's corners can't move one at a time; this
  * writes them all first, then classifies each face at them once, as make_face
- * does. Vertices that stay where they are cost nothing but the comparison.
+ * does. An unmoved vertex costs only one comparison.
  * Included only by editor.cc, after editor_impl_cycles.h. */
 
 #include <algorithm>

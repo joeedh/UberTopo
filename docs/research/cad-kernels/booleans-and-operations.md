@@ -60,8 +60,8 @@ will use it, which is not how often MCAD uses it.
   openings − courtyard". An arrangement computes all of it in one pass and
   evaluates any expression over the labelled cells. Iterated binary Booleans
   re-intersect the same faces many times.
-- **The output is a cell complex.** That is exactly a non-manifold B-rep with
-  regions. Shared walls between adjacent buildings, interior rooms, and
+- **The method outputs a cell complex,** and a non-manifold B-rep with regions
+  represents such a complex exactly. Shared walls between adjacent buildings, interior rooms, and
   multi-material layers all fall out naturally, and the cell labels *are*
   attributes (which operand, which material).
 - **Provenance.** Every output face comes from an input face, which carries the
@@ -75,7 +75,7 @@ will use it, which is not how often MCAD uses it.
 
 ### 1.3 Scaling to a city
 
-Do **not** compute a global Boolean of the whole world. Instead:
+We advise against computing one global Boolean of the whole world. Instead:
 
 - Booleans are **scoped to procedural objects**: a building, a junction, a
   bridge. They are cached by content hash of (rule, params, LOD).
@@ -100,8 +100,8 @@ cover polygons, road edges, water bodies, lane markings.
   match the tile fixed-point frames.
 - **Manifold's `CrossSection`** now uses its own "Boolean2" manifold-native 2D
   arrangement pipeline *(reported by an indexed docs mirror; unverified)*.
-- **CGAL 2D Arrangements and Snap Rounding** are the exact reference but GPL.
-- **Road networks.** A road network is a planar **arrangement of curves**
+- **CGAL 2D Arrangements and Snap Rounding** give an exact reference implementation, but CGAL licenses them under the GPL.
+- **Road networks** also need arrangements, because a road network forms a planar **arrangement of curves**
   (clothoid centrelines with widths). Junctions are faces of the arrangement of
   carriageway boundaries. The robust pipeline:
   1. Tessellate each alignment to a polyline with a chordal error suited to the
@@ -199,7 +199,7 @@ This is UberTopo's most important "CAD" operation.
    occur on tight hairpins and junction kerb returns. Resolve it by clipping
    in 2D: compute the swept region as a 2D offset/union in plan view (exact
    integer 2D), then lift to 3D using the vertical profile.
-4. **Lift to 3D and drape.** The road surface is a ruled surface between
+4. **Lift to 3D and drape.** Build the road surface as a ruled surface between
    stations. Terrain is then *conformed to the road*, not the road to the
    terrain: the carriageway edges become CDT breaklines in the terrain TIN, and
    cut/fill slopes are generated as their own swept profile out to the
@@ -219,7 +219,7 @@ This is UberTopo's most important "CAD" operation.
 ### 5.4 Power lines, cables
 
 - A catenary curve between pylons, with a radius attribute.
-- Never Booleaned and never voxelised: too thin.
+- The kernel never Booleans or voxelises them, because they are too thin.
 - Represented as **curve primitives** in the query layer: capsule chains in
   the BVH for drone-collision and LOS queries, and swept tubes at the visual
   LOD. This is a drone-specific concern, since cables are a major hazard and

@@ -36,7 +36,7 @@ coedge entity. Parasolid's fins and ACIS's coedges own their pcurves directly.
 Classic kernels treat the 3D curve as primary when it exists, require pcurves for
 curved faces (OCCT effectively always), and allow "tolerant" edges that have *only*
 pcurves (Parasolid SP-curves). The disagreement between representations is then
-**bounded by the edge tolerance**. This is the "same parameter" property in OCCT.
+**bounded by the edge tolerance**. OCCT calls this guarantee the "same parameter" property.
 
 **Recommendation:** allow either to be primary per edge, with an explicit flag:
 
@@ -47,19 +47,19 @@ pcurves (Parasolid SP-curves). The disagreement between representations is then
 * Invariant: for every coedge, ‖S_f(p(s)) − C(t(s))‖ ≤ tol(E) at sampled parameters.
   `t(s)` is the reparameterization, identity when "same parameter".
 
-## 3. Road networks: a case study for "the pcurve is the truth"
+## 3. Road networks: a case study for storing pcurves as the primary geometry
 
 A road centerline is designed in **plan** (2D, horizontal alignment: lines, circular
 arcs, clothoid transitions) plus a **profile** (vertical alignment: grades and
 parabolic vertical curves) as functions of **station** (arc length along the plan
 curve). The road surface is a sweep of a cross-section (lanes, crown or superelevation,
-shoulders, curbs) along that alignment. The terrain is a heightfield or a
-triangulated irregular network (TIN), whose natural parameter domain *is* the plan
-(x, y).
+shoulders, curbs) along that alignment. We model the terrain as a heightfield or a
+triangulated irregular network (TIN), and either one takes the plan (x, y) as its
+natural parameter domain.
 
 So:
 
-* The plan curve lives in the terrain face's parameter domain. **It is literally a
+* The plan curve lives in the terrain face's parameter domain. **The plan curve is therefore literally a
   pcurve**, and the 3D centerline is derived: S_terrain(p(s)) + profile adjustments.
 * Imprinting the road edges onto terrain is a **2D arrangement in the terrain's
   parameter domain**. That is robust and fast. A 3D surface-surface intersection is
@@ -100,10 +100,11 @@ Level 2  Tessellation   : polyline at LOD-dependent chord tolerance ε₂ ≥ ε
 * **Edge tolerance ≥ ε₁.** The approximation error must be part of the tolerance
   budget. This is how tolerant modeling (Jackson 1995) and procedural curves fit
   together.
-* **Offsets of clothoids** (lane edges, curbs) are *not* clothoids. Define them
+* The offset of a clothoid curve (a lane edge or a curb, for example) is generally *not* a clothoid curve. Define each offset
   procedurally ("offset d of curve C"). Their B-spline approximation is computed from
   the definition, not by offsetting the approximation, so the error does not compound.
-* **G2 continuity across segments:** this is the reason to use clothoids at all.
+* **G2 continuity across segments:** clothoids can join with G2 continuity, which
+  justifies using them at all.
   Contiguous alignment segments become separate edges joined at vertices, with
   continuity flags (G0/G1/G2) as edge-junction attributes. Alternatively, one edge per
   alignment carries a multi-segment curve. Prefer **one edge per topologically
@@ -150,7 +151,7 @@ globally and marginal locally. `f64` (53 bits) is fine.
   Transforms live at tile level (frames) and object level (instances of included
   bodies, [04 §5.3](04-surface-vs-volumetric.md)).
 * Geodesy (Earth curvature over 10–20 km is about 8–30 m of drop) matters for
-  long-range line of sight and acoustics. Handle it in the CRS and tile frame, not in
+  long-range line of sight and acoustics. Handle Earth curvature in the CRS and tile frame, not in
   topology.
 
 ## 7. Tolerant modeling
@@ -158,10 +159,10 @@ globally and marginal locally. `f64` (53 bits) is fine.
 * **Per-entity tolerances** (vertex, edge, face) with nesting tol(V) ≥ tol(E) ≥
   tol(F) for incident entities (OCCT's rule; Jackson's Parasolid design).
 * Tolerances grow only through explicit operations (sewing imported data, merging
-  coincident items, approximation), and **each growth is journaled**. That lets you
+  coincident items, approximation), and **each growth is journaled**. The journal lets you
   find where precision was lost.
-* Tolerances should be **scale-aware**: GIS imports (OSM footprints, ±0.5–2 m) and
-  CAD-quality designed geometry (±0.01 mm) coexist. A designed road meeting a GIS
+* Tolerances should be **scale-aware**, because one model holds both GIS imports (OSM footprints,
+  ±0.5–2 m) and CAD-quality designed geometry (±0.01 mm). A designed road meeting a GIS
   terrain needs a tolerance at the junction that reflects the *worse* input, without
   polluting the designed side. Local tolerances support exactly that.
 * **Region classification under tolerance:** a point within tol of a face is "on"
@@ -188,7 +189,8 @@ globally and marginal locally. `f64` (53 bits) is fine.
    transcendental) → certified B-spline approximation → tessellation.
 3. **Native parameterizations** (station/offset, plan x/y) are stored alongside
    approximation parameters.
-4. Faces may be **mesh-backed**, so scanned and designed geometry can share topology.
+4. Let a face take its surface from a **mesh**, so that scanned geometry and designed geometry can
+   share topology.
 5. **No transforms inside topology.** Use f64 tile frames plus object-level instancing.
 6. Use **local, journaled tolerances** with nesting rules.
 7. Geometry lives in shared, immutable arenas, so coplanarity and co-curvature are

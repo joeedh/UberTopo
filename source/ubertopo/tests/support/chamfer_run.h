@@ -374,8 +374,9 @@ const char *wrong_chamfer(const Picture &before, const FaceShape &now, const Edg
   return nullptr;
 }
 
-/* What is wrong with the list of corners and with which vertices exist, or null. A vertex is gone, unless it has several fans
- * and one of them still needs it: a fan without a chamfered edge, or one with a point in the same place. */
+/* What is wrong with the list of corners and with which vertices exist, or null. The check expects each vertex to be
+ * removed. A vertex with several fans stays if one fan still needs the vertex (a fan with no chamfered edge, or with a
+ * point at the same place). */
 template <geom::CoordType C>
 const char *wrong_verts(const Picture &before, const Picture &now, const std::set<PersistentId> &corners, const Fans &fans,
                         const ops::ChamferResult &r)
@@ -595,7 +596,7 @@ inline ops::ChamferResult::Closing end_face(const ops::ChamferResult::Corner &c)
   return {};
 }
 
-/* Chamfers, checks the result, undoes it and does it again. For a refusal, the body has to be as it was. */
+/* Chamfers, checks the result, undoes it and does it again. A refused chamfer must leave the body unchanged. */
 template <geom::CoordType C>
 ops::ChamferResult checked(Body<C> &b, const std::vector<ChamferEdge> &edges, const char *what, std::string_view seed = {},
                            const std::vector<ops::ChamferCornerChoice> &choices = {},

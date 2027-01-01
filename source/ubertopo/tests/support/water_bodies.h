@@ -17,7 +17,7 @@ struct DrawnTriangle {
   std::string name;
 };
 
-/** What a body with one space, or with several that don't touch, looks like. */
+/** Describes the shape of a body that has one space (or several spaces that don't touch). */
 class DrawnBody {
 public:
   explicit DrawnBody(const Body &body)
@@ -187,8 +187,9 @@ inline bool has_good_ends(const DrawnBody &water, const DrawnBody &ground, doubl
   return found.size() == ends;
 }
 
-/** Where the drawn ground is lower than the water beside it, so that one sees a side of the water: how long that is, of
- * how much, and how high. Not at the edge of the tile, which is at @p half_x and @p half_y. */
+/** Measures the visible water sides, which appear where the drawn ground lies below the water beside it. The result
+ * gives the visible length, the total length checked and the height. The measurement skips the edge of the tile, which
+ * lies at @p half_x and @p half_y. */
 struct ShoreGaps {
   double length = 0, all = 0, highest = 0;
 

@@ -148,8 +148,8 @@ All lengths are in metres. A value without a default has to be given.
 ## The grid and the tile
 
 - **Units and order:** heights are in metres. The first row is the southernmost, and a row goes from west to east.
-- **The tile has its own space:** the origin is in its middle, x goes to the east, y to the north and z up.
-- **Between the samples** the ground is a smooth surface that goes through every sample. It can go a little above or below its neighbours, so a grid of real heights has to be cleaned of single wrong samples first.
+- Each tile uses a local coordinate system with the origin in the middle of the tile. The x axis points east, y points north and z points up.
+- The ground forms a smooth surface that passes through every sample. The surface can rise a little above or dip below the neighbouring samples, so a grid of real heights has to be cleaned of single wrong samples first.
 - **`margin`** samples on each side belong to the surface but not to the tile. They give the ground beside the tile, which a neighbouring tile has inside. `margin` = 0 is allowed.
 - **`block`** is the size of a block, in gaps between samples. Each side of the tile has to be a whole number of blocks.
 - **Limits:** at least 4 x 4 samples, at least 0.1 m apart. No coordinate can be beyond ±8,192 m, also not between two samples.
@@ -157,11 +157,11 @@ All lengths are in metres. A value without a default has to be given.
 ## The body
 
 - **Faces:** the blocks on top (class `terrain`), four flat sides (`terrain_side`) and one flat bottom (`terrain_bottom`). Sides and bottom have the material `earth`.
-- **It is solid:** it has one space, so a cut view shows earth below the ground.
-- **The bottom** is `depth` metres below the lowest sample of the tile and its margin, and `depth` is at least 1 m.
+- The terrain body is solid and has one space, so a cut view shows earth below the ground.
+- The bottom of the body lies `depth` metres below the lowest sample of the tile and its margin, and `depth` is at least 1 m.
 - **Ids don't depend on heights.** A block's id comes from its row and column, counted from the south-west corner. A side's comes from its direction. So a selected block stays selected when the ground changes. Another size of `block` gives other blocks.
-- **Slopes of any steepness** work, but not overhangs, as each place has one height.
-- **Normals come from the surface,** not from the triangles. So no line shows where two blocks meet, or two pieces of a lane or slope.
+- The terrain supports slopes of any steepness. Overhangs are impossible, because each place has only one height.
+- The program computes normals from the smooth surface and not from the triangles. As a result, no line shows where two blocks meet, or two pieces of a lane or slope.
 - **It can't be cut or joined.** `body.realize` refuses a body with curved faces ([PD-035](../procedural-decisions.md#pd-035-to-pd-037-plan-7-a-terrain-tile-with-a-road-2026-12-26)).
 - **Keep it outside of groups,** or make a prototype of it inside the group. A body that leaves a group gets new ids and is built again.
 
@@ -182,10 +182,10 @@ All lengths are in metres. A value without a default has to be given.
 | 3. Stations | `curve.stations` | Rows with a `frame`, x along the road |
 
 - **`points`** are where the straight parts would meet. Each has a `key`, `x`, `y`, a `radius` and a `transition`, in metres. The line starts at the first point, ends at the last one, and turns near those between them, without going through them.
-- **`transition`** is the length over which the curvature grows from 0 to that of the arc, and falls again behind it. 0 gives a plain arc.
+- The parameter **`transition`** sets the length over which the curvature grows from 0 to the curvature of the arc. The curvature falls again over the same length after the arc. A `transition` of 0 gives a plain arc.
 - **Begin and end outside the tile,** or on its edge. The curve has to cross the tile exactly once.
 - **`ground.follow`** takes the height of the ground at equal distances of at most `spacing` between the two edges, adds `above`, and draws a smooth line through these heights. A larger `spacing` gives a smoother road, with more cut and fill. Beyond the tile the grade goes on.
-- **`curve.profile`** is for heights that you know. `at` is a table with one row for each height, with the columns `distance` and `height`. The first distance is 0, and the last one is the length of the curve. A changed height changes the line by at most two rows on each side.
+- **`curve.profile`** is for heights that you know. `at` is a table with one row for each height, with the columns `distance` and `height`. The first row must have the distance 0, and the last row must have the length of the curve as its distance. A changed height changes the line by at most two rows on each side.
 - **`curve.raise`** lifts such a line to a least height in some stretches, for example [over rivers](procedural-road-gaps.md#gaps-at-rivers).
 - **Distances** are measured on the map, not along the slope.
 - **Stations with `even`** stand at both ends of each bend, with the keys `KEY/in` and `KEY/out` in the column `corner`, and at equal distances between.
@@ -213,12 +213,12 @@ All lengths are in metres. A value without a default has to be given.
 - **`key`** names a lane. The names of its faces will be made from it, so don't change it later.
 - **`widths`** has at least one row with `key`, `distance` and `width`. Between two rows the width changes smoothly. Before the first and behind the last it stays.
 - **`crossfall`** is how many metres a lane rises for each metre outwards. -0.02 lets the water run off to the side.
-- **A shoulder** is a lane with `class` = `shoulder` and a material of its own.
+- To model a **shoulder**, add a lane with `class` = `shoulder` and give that lane a separate material.
 - **In a group,** link widths from outside to `widths_before`. The op `lane_width.add` makes them.
-- **`cut` and `fill`** say how many metres a slope goes outwards for each metre of height, where the road is below or above the ground. A larger number gives a flatter slope.
-- **`verge`** is the least width of a slope, and **`limit`** the largest one.
+- The parameters **`cut`** and **`fill`** set the horizontal metres of slope for each metre of height. `cut` applies where the road is below the ground, and `fill` where the road is above the ground. A larger number gives a flatter slope.
+- Every slope is at least **`verge`** wide and at most **`limit`** wide.
 - **Slopes can be flatter than asked for** beside a terrace or a bank, because their foot can't jump.
-- **`step`** is the greatest length of one piece of road. Pieces are counted from the middles of the bends, so a change at one bend leaves the names of nearly all others.
+- The parameter **`step`** limits the length of each piece of road. Pieces are counted from the middles of the bends, so a change at one bend leaves the names of nearly all others.
 - **To check the heights,** look at `deepest_cut` and `highest_fill`. Large numbers mean that the line should follow the ground more closely.
 
 | Mistake | Message of `corridor.fit` | What to do |
@@ -246,14 +246,14 @@ A lane can get wider where a drive arrives, and a piece of asphalt closes the ga
 | 3. Placement | `proto.make.body`, `frame.make`, `place.set` | As for ground alone |
 
 - **What it does:** it removes the blocks of ground that are closer than about 10 m to the slopes, puts lanes and slopes there, and closes the gap on each side with one face of ground. Lanes, slopes and sides end exactly at the edge of the tile.
-- **Classes:** `lane` and `shoulder`, or what `road.lane` says, `slope`, and `terrain` for the two closing faces. The rest is as in `terrain.body`.
+- The faces get the classes `lane` and `shoulder` (or the classes that `road.lane` sets) and `slope`. The two closing faces get the class `terrain`. The rest is as in `terrain.body`.
 - **Materials:** lanes have their own, slopes that of `corridor.fit`, and the closing faces that of the ground.
 - **`faces`** has a row for each piece of a lane or slope and for the closing faces, with `class`, `material`, `key` (the key of the lane, or `left` and `right`) and `number`, which counts the pieces along the road. The rows have the ids of the faces.
-- **The body has the column `number` too.** It is -1 for faces that aren't pieces of the road.
+- The road body also has the column `number`, which holds -1 for every face outside the road pieces.
 - **Ids:** the id of a piece comes from the name of the station where it begins and from the key of its lane, or from its side. So most pieces and blocks stay selected when the road moves. Blocks that it newly covers go, and those that it leaves come back with their old ids.
 - **With [gaps](procedural-road-gaps.md#what-comes-out)** there are walls of the class `abutment`, and one closing face with the key `beside`.
 - **`check` = `full`** also looks for faces that touch or cross. It takes about 1 minute for 2 km over smooth hills, and 4 minutes over rough ground. It found no fault in any road that was tried, so `quick` is enough for normal work.
-- **One road for each tile.** A ground that has a road already is refused.
+- Each tile can hold only one road. The op refuses a ground that already has a road.
 
 | Mistake | Message of `corridor.place` | What to do |
 |---|---|---|
@@ -269,12 +269,12 @@ A lane can get wider where a drive arrives, and a piece of asphalt closes the ga
 - **Posts along the shoulder:**
   1. `curve.stations` on the road's own curve, the one that `corridor.fit` gets, with `exact` and a `spacing`. Its rows lie on the line of the road, at the height of the road.
   2. `filter` on the column `distance`, to keep only the posts inside the tile. The line begins outside it, and no op says where the road enters. Read the distances from the picture, or calculate them from the points.
-  3. `place.turn` with a `frame.make` whose `at` is (0, distance to the left, height). To the right is negative. The height is that of the lane and the shoulder there: with a lane of 3.5 m at -0.02, and 1 m of shoulder at -0.04, it is -0.11 m.
+  3. `place.turn` with a `frame.make` whose `at` is (0, distance to the left, height). To the right is negative. Take the height from the lane and shoulder profile at that distance: with a lane of 3.5 m at -0.02, and 1 m of shoulder at -0.04, it is -0.11 m.
   4. `place.at` with the post.
 - **Poles of a power line on the ground:** `curve.stations` on a line of their own at z = 0, `ground.height` for these stations, and the heights into the group of the power line ([procedural-barriers.md](procedural-barriers.md)).
-- **A building:** `place.turn` moves its frame to its middle, `ground.height` gives the ground there, and `place.offset` lifts the building by this height. Its floor stays level, so one side stands in the ground and the other above it. In the example the corners are between 0.85 m below and 0.76 m above the ground. Give the building a base that goes down far enough, or [make the ground level](procedural-level-ground.md) there.
+- To place a building, let `place.turn` move the frame of the building to the middle of the building. Then read the ground height there with `ground.height`, and lift the building by that height with `place.offset`. The floor of the building stays level, so on a slope one side sinks into the ground while the opposite side stands above it. In the example the corners are between 0.85 m below and 0.76 m above the ground. Give the building a base that goes down far enough, or [make the ground level](procedural-level-ground.md) there.
 - **`ground.height` doesn't know the road.** It gives the ground as it was before. Things on a lane, a shoulder or a slope get their height from the road's curve.
-- **A road that comes too close to a building** is an error if `corridor.keep_clear` stands behind `corridor.fit` ([how](procedural-level-ground.md#a-road-beside-level-places)).
+- If you put `corridor.keep_clear` after `corridor.fit`, the graph reports an error when the road comes too close to a building ([how](procedural-level-ground.md#a-road-beside-level-places)).
 - **Nothing else keeps things away from the road by itself.** `corridor.clearance` gives each place its distance from the road with its slopes, and `filter` takes out those that are too close ([how](procedural-vegetation.md#roads-areas-and-lines)).
 
 ## Rough ground
@@ -294,7 +294,7 @@ Real heights are less smooth than hills from a formula. "Bumps of 0.6 m" means h
   | 2 m | 7.6 s | 6.1 s | 43.4 MB |
 
   These are medians of 5 runs on a machine that was also building other programs, so they can be off by a third. At 0.6 m the first run was measured six times, with 3.6 to 5.2 s.
-- **As a rule:** up to about 0.6 m the tile takes about 4 s. Up to 1.1 m its triangles stay below 25 MB. From about 1.7 m on, time and memory nearly double.
+- Up to about 0.6 m, the tile takes about 4 s. Up to 1.1 m, the triangles of the tile stay below 25 MB. From about 1.7 m on, time and memory nearly double.
 - **What helps:** smooth the heights before they go into the block, use fewer samples with a larger `spacing`, or make the tile smaller.
 - **Single wrong samples** make a peak or a hole. Clean them first, since the surface goes through every sample.
 - **Beside a step in the ground,** such as a terrace, slopes are flatter than asked for ([lanes and slopes](#lanes-and-slopes)).
@@ -306,7 +306,7 @@ Real heights are less smooth than hills from a formula. "Bumps of 0.6 m" means h
 - **No tunnels for roads, and no retaining walls.** A road can have [gaps](procedural-road-gaps.md) with abutments, and finds them itself at rivers. [Bridges](procedural-bridges.md) and [culverts](procedural-culverts.md) go into them. Without a gap it crosses a river [on a dam](procedural-water.md#water-and-roads). Where a slope doesn't meet the ground within `limit`, the road is refused.
 - **The ground can't be cut or joined** with other solids, so there is no cellar. For a level place under a building, change the heights first ([procedural-level-ground.md](procedural-level-ground.md)).
 - **Tiles that lie side by side** weren't tried. No op makes sure that the ground or a road goes on in the next tile.
-- **The crossfall is the same along a whole lane,** also in bends.
+- Each lane keeps one crossfall over its whole length, including in bends.
 - **A crash barrier along a bend has straight pieces.** So does its outline, up close. They turn by 5 degrees or less, and a smaller `angle` makes them finer ([how](procedural-barriers.md#a-crash-barrier)).
 - **Each change builds the whole tile again.** For ground much larger than 2 km use several tiles.
 
@@ -353,14 +353,14 @@ RelWithDebInfo with clang on the owner's machine, 421 x 421 samples of smooth hi
 - **Since plan 8 it is about 10% faster:** on smooth hills the first run takes 0.99 s instead of 1.10, and a number of the road 0.79 instead of 0.91 ([measured](../plans/2026-12-27-vegetation-stand-outcome/stage-9b-updates.md#the-terrain-tile-with-a-road-plan-7) one after the other). The table is older.
 - **In a document,** from a change to the finished mesh, the times are nearly the same: 1.2 s, 1.1 s and 1.5 s on smooth hills, and 3.9 s, 3.4 s and 4.4 s with bumps of 0.6 m.
 
-- **A change of the road** runs the fit, the placement and the triangles again, but not `terrain.body`.
+- A change to the road reruns the fit, the placement and the triangulation, while the result of `terrain.body` stays cached.
 - **Each change of a sample builds the whole tile again.** For larger ground, use several tiles.
 - **Very large blocks are slower too:** one block of 400 m takes three times as long as 64 blocks of 50 m.
 
 ## For code
 
-- **`gen/terrain/`** has the type and the ops. It is the target `ubertopo_terrain` and doesn't know coredcc. `add_terrain_ops` adds them to a table, and `generators::add_all_ops` (`gen/all_ops.h`) adds all ops that the kit has.
-- **`Terrain::field()`** is the surface, in steps of 2⁻¹³ m. All ops that get one terrain share it.
+- The directory **`gen/terrain/`** contains the terrain type and the terrain ops. The directory builds the target `ubertopo_terrain`, which does not depend on coredcc. `add_terrain_ops` adds them to a table, and `generators::add_all_ops` (`gen/all_ops.h`) adds all ops that the kit has.
+- The method **`Terrain::field()`** returns the surface in steps of 2⁻¹³ m. All ops that receive the same terrain share one field.
 - **`ground_body.h`** makes the parts of the body (`ground_parts`), and finds blocks, sides, bottom, surface and space in a body that `terrain.body` made (`find_ground_faces`). It doesn't use ids for that.
 - **`shape/path/bends.h`, `shape/path/heights.h` and `shape/path/path.h`** have bends, profiles and the type `curve`. `Measured` (`shape/path/measured.h`) gives the place and the direction at a distance.
 - **`gen/terrain/follow.h`** has `find_crossing`, where a path enters the tile and leaves it. **`shape/path/road_line.h`** makes the curves that `curves::build_road` takes.

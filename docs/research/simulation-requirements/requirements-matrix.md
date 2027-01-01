@@ -137,9 +137,9 @@ only single homogeneous materials.
 
 **LOD policy implied:**
 
-1. LOD is a **tolerance in metres + a list of preserved feature classes** (edges,
-   openings, thin structures), not an integer level. Integer "LoD0-4" (CityGML) can be
-   a label on top.
+1. A caller specifies LOD as a **tolerance in metres + a list of preserved feature classes**
+   (edges, openings, thin structures) instead of an integer level. Integer "LoD0-4"
+   (CityGML) can be a label on top.
 2. LOD is **selected per query**: by wavelength for S1/S2/S6/S7, by pixel footprint for
    S4/S5/S9, by clearance/conservativeness for S10/S12. Several sensors query the same
    scene at different LODs concurrently.

@@ -47,8 +47,9 @@ remains an open engineering and research problem.
 
 ### Principal findings
 
-1. **Semantic generation is a promising alternative to direct mesh generation.** It preserves
-   editability, supports procedural reuse, and permits deterministic geometry construction.
+1. **Semantic generation is a promising alternative to direct mesh generation.** Generating
+   semantics preserves editability, supports procedural reuse, and permits deterministic
+   geometry construction.
 2. **Multiscale diffusion offers a plausible mechanism for environmental composition.** Coarse
    models can establish large-scale organization while finer models introduce structures,
    infrastructure, and detail.
@@ -61,10 +62,10 @@ remains an open engineering and research problem.
    environments require global connectivity, geometric compatibility, and preservation of
    author intent.
 
-**Overall assessment:** The strongest research opportunity is not simply multiscale diffusion
-for 3D scenes. It is the integration of learned spatial composition with an extensible
-procedural modeling system in which geometric feasibility can influence generation at every
-scale.
+**Overall assessment:** Multiscale diffusion for 3D scenes is only part of the strongest
+research opportunity. The larger opportunity is to integrate learned spatial composition with
+an extensible procedural modeling system in which geometric feasibility can influence
+generation at every scale.
 
 ---
 
@@ -99,9 +100,8 @@ The system should:
 
 ### 1.2 Fundamental design principle
 
-The learned system determines **what** should exist, **where** it should exist, and **how its
-components relate**. Procedural systems determine **how the corresponding geometry is
-constructed**.
+The learned system chooses the objects, their locations and **how the components relate**.
+Procedural generators then **construct the geometry** that matches those choices.
 
 This distinction is not absolute. Some procedural systems may also make learned decisions,
 while some spatial relationships may be solved deterministically. Nevertheless, it provides a
@@ -547,7 +547,7 @@ approach.
 
 - **Relevance:** Demonstrates the value of generating editable scene-construction programs
   instead of only final geometry.
-- **Limitation:** It is not a bidirectional multiscale diffusion system.
+- **Limitation:** The method does not perform bidirectional multiscale diffusion.
 
 ### 6.8 Classical procedural modeling and constraint systems
 

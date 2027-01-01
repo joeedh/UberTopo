@@ -115,7 +115,7 @@ instead of the whole tree.
   order, repeats allowed) and an `OwnerMap`, face row → the treelets holding its blocks,
   which the caller keeps next to the tree. `build(k, size, map)` fills it.
   - It flattens the changed faces' edges on the calling thread, then builds their T(f) in
-    parallel. A row that is dead, or at or beyond the faces' capacity, has no blocks.
+    parallel. A row has no blocks if it is dead (or if its index is at or beyond the faces' capacity).
   - It retakes the stamps, so the tree is current afterwards. **The caller must name every
     face whose T(f) may have changed;** one left out stays as it was in a tree that says it
     is current.
@@ -149,8 +149,8 @@ instead of the whole tree.
      split, else rebuilt; then Refs, bounds, counts and quality. A refit copies the top
      tree's nodes and walks up from each changed leaf; its leaf and parent links are
      computed at the first refit and kept, as the shape doesn't change;
-  8. the map moves to the new generation: every owner of a rebuilt piece, and every changed
-     owner, gets its treelets again.
+  8. the map moves to the new generation: the map rebuilds the treelets of every changed owner and
+     of every owner of a rebuilt piece.
 - **Never on the band count:** every choice is serial and in a fixed order, and parallel
   work writes by index, so an update gives the same bytes at any number of bands.
 - **Copies** share buffers, and an update writes only new ones (and a new table, top tree,
@@ -178,7 +178,7 @@ instead of the whole tree.
     face;
   - a face or a face side: that face, whether or not it is still live, so the blocks of a
     face that was killed, or appended and then undone, go;
-  - a vertex with no edges, such as a sensor, maps to no face. Its edit only restamps the
+  - a vertex with no edges (a sensor, for example) maps to no face. Its edit only restamps the
     tree, so sensors and wires don't make the editor's tree stale (§4);
   - a `Global` row would mean every face. No editor call writes the global group today.
 - **Outside writes:** `face_bvh()` first compares the complex's version with the stamp
@@ -286,10 +286,11 @@ instead of the whole tree.
   - **a hit:** the face and its persistent ID, the side the segment comes from, the
     triangle of `T(f)`, t, the position, the triangle's unit normal (toward side 0), and the
     regions before and after;
-  - **t** = v_p / (v_p − v_q), from two values of `vol3_value_ext` of opposite sign, so the
-    subtraction doesn't cancel. `vol3_value_ext` is litestl's `orient3d_value`, whose
-    relative error is below 2⁻⁴⁵; t's is below `hit_t_rel` (about 2⁻⁴⁴), also at grazing
-    angles. The triangle's vertex is the base point, so the floating filter decides most
+  - The code computes **t** = v_p / (v_p − v_q) from two `vol3_value_ext` values of opposite sign,
+    so the subtraction doesn't cancel. `vol3_value_ext` calls litestl's `orient3d_value`, which has
+    a relative error below 2⁻⁴⁵. As a result, `hit_t_rel` (about 2⁻⁴⁴) bounds the relative error of
+    t, even at grazing angles. The triangle's vertex is the base point, so the floating filter
+    decides most
     crossings;
   - **order:** by t, then (face ID, side, triangle). Neighbours closer than `hit_group_rel` · t (about
     2⁻⁴³ t) form a group, as two t's of one exact point can differ by that much. A group
@@ -305,8 +306,8 @@ instead of the whole tree.
     `locate(q)` decides if p is on a face. If both are on faces, the result is `NoStart`,
     unless the caller gives a start. A start given by the caller must equal the computed
     one (`WrongStart`);
-  - **no rule looks at the faces at p:** the segment leaves p toward q, so p may lie on a
-    face. At an edge of f, q can be on one side of f and behind its neighbour.
+  - **the query applies no rule to the faces at p.** The segment starts at p and runs toward q, so p
+    may lie on a face. At an edge of f, q can be on one side of f and behind its neighbour.
 - **`hits(p, q, start, action, fn)`** calls `fn(hit)` in order, up to and including the
   first hit that `action(face, side)` blocks (`Blocked`). `Pass` still changes the region
   (apertures, virtual faces); which faces block is the caller's choice.
@@ -425,7 +426,7 @@ nodes) and 146.9 MB.
   STLB; LRU, inclusive, no prefetchers). Hardware counters need administrator rights on
   Windows, so these are modelled, not measured. Misses are those of a second, warm pass,
   with the queries in a batch's Morton order.
-- **Times** are the fastest of 5 runs on one thread unless a batch says otherwise. Other
+- Each reported time comes from the fastest of 5 runs on one thread, unless a batch says otherwise. Other
   sessions kept the machine at about 66 % load, so differences under about 30 % are
   noise.
 - **Per query, 10⁶-face city:**
@@ -504,8 +505,8 @@ nodes) and 146.9 MB.
   first layout also read each treelet's 72-byte table entry and order slot, which cost
   +41 % lines for `locate` on the city; the `Ref`s (§2.1) and one treelet per top-tree
   leaf removed that.
-- **The default is 96.** The plan's rule was the smallest size that loses no time beyond
-  the noise, which here would be 32. But the noise is about 30 %, and the model shows that
+- We set the default to 96. The plan's rule asked for the smallest size that loses no time beyond
+  the noise, and that rule would pick 32. But the noise is about 30 %, and the model shows that
   32's cost is real: 13–15 % more L3 misses on segments, against 6–7 % at 96. 224 reads
   least on long segments but more for near-first, and makes each rebuild in an update
   larger. W11a measures update times and may revisit it.

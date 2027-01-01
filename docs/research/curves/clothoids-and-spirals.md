@@ -154,8 +154,8 @@ implementation and should be used as a test oracle.
 
 ### 2.4 Clothoid properties relevant to a kernel
 
-* **Arc length is the parameter.** Arc-length queries, station queries and
-  "point at distance" are trivial — a big advantage over polynomials.
+* **The parameter of a clothoid is its arc length.** Arc-length queries, station queries and
+  "point at distance" are therefore trivial, which gives clothoids a big advantage over polynomials.
 * **Tangent angle is an explicit quadratic** in $s$: inflection points, total
   turning, monotonic-curvature tests and tangent-direction queries are closed form.
 * **Bounding:** a sub-segment whose total turning $|\Delta\theta|<\pi$ lies inside the
@@ -163,13 +163,14 @@ implementation and should be used as a test oracle.
   ("tangent triangle"). Bertolazzi, Bevilacqua & Frego (2020) build intersection
   hierarchies from these triangles.
 * **Not closed under offset.** The parallel curve at distance $d$ has
-  $\kappa_d = \kappa/(1-d\kappa)$ as a function of the *base* arc length; it is
-  not a clothoid. Lane edges are therefore *not* clothoids (see
+  $\kappa_d = \kappa/(1-d\kappa)$ as a function of the *base* arc length, while
+  the curvature of a clothoid grows linearly with arc length. The parallel curve therefore
+  fails to be a clothoid. Lane edges are therefore *not* clothoids (see
   [spline-approximation-and-offsets.md](spline-approximation-and-offsets.md)).
-* **Not closed under affine maps** other than similarities (scaling the map
-  anisotropically breaks the curvature law) — irrelevant for CAD but relevant for
-  map projections: a clothoid designed in a national grid is a clothoid only in that
-  projected plane, not on the ellipsoid.
+* **Clothoids are not closed under affine maps** other than similarities, because scaling the map
+  anisotropically breaks the curvature law. CAD work can ignore this limit, but map
+  projections cannot: a clothoid that an engineer designs in a national grid remains a
+  clothoid only in that projected plane, not on the ellipsoid.
 
 ---
 
@@ -178,8 +179,8 @@ implementation and should be used as a test oracle.
 ### 3.1 G1 Hermite: one clothoid through two poses
 
 Problem: given $(x_0,y_0,\theta_0)$ and $(x_1,y_1,\theta_1)$ find
-$(\kappa_0,\kappa',L)$. Three unknowns, three equations, and the solution is unique
-once you restrict total turning to $<2\pi$-ish branches.
+$(\kappa_0,\kappa',L)$. The fit solves three equations for three unknowns. Restricting the total turning
+to branches below roughly $2\pi$ leaves a single solution.
 
 Bertolazzi & Frego (2015, *Math. Methods Appl. Sci.* 38(5)) reduce it to **one
 scalar nonlinear equation**. With chord $\Delta = (x_1-x_0, y_1-y_0)$,
@@ -215,8 +216,8 @@ conditions; Levien's thesis surveys the history.
 ### 3.2 G2 Hermite: matching curvature too
 
 Matching $(\mathbf r,\theta,\kappa)$ at both ends is 8 constraints (including
-"curvature continuity" at both ends). One clothoid has only 3 free shape
-parameters, two clothoids are not always enough either. Bertolazzi & Frego, *On the
+"curvature continuity" at both ends). A single clothoid has only 3 free shape
+parameters, and even a pair of clothoids does not always satisfy the constraints. Bertolazzi & Frego, *On the
 G2 Hermite interpolation problem with clothoids* (J. Comput. Appl. Math. 341,
 2018) prove that one or two segments do not always admit a solution and give a
 **three-segment** scheme (8 equations, 10 unknowns), reduced to 2 equations solved
@@ -262,8 +263,8 @@ through-points (see [road-alignment-standards.md](road-alignment-standards.md)).
   candidate (log-aesthetic curves maybe slightly better in some cases). It defines
   extensionality, roundness, locality, and analyses existing splines (Bézier,
   Hobby, elastica, MEC, clothoid splines) against those criteria.
-* Levien & Séquin, "Interpolating splines: which is the fairest of them all?"
-  (CAD&A 2009) is the short version.
+* Levien & Séquin published a short version (CAD&A 2009) titled "Interpolating splines: which is
+  the fairest of them all?".
 
 ### 4.2 Spiro
 
@@ -329,8 +330,8 @@ derivative and moment integrals.
 
 ## 5. Polynomial spirals / generalised clothoids
 
-Generalise the clothoid to $\kappa(s) = \sum_{i=0}^{n} c_i s^i$, so
-$\theta(s)$ is a polynomial of degree $n+1$ and
+A polynomial spiral generalises the clothoid to $\kappa(s) = \sum_{i=0}^{n} c_i s^i$,
+which makes $\theta(s)$ a polynomial of degree $n+1$ and gives
 
 $$
 \mathbf r(s) = \mathbf r_0 + \int_0^s e^{i\theta(u)}du
@@ -377,8 +378,8 @@ $$
 $$
 
 with control points $P_0 + \tfrac{\rho}{3\tau}\,|P_1-P_0|\,R(\theta)\hat c$ etc.
-($\tau$ = tension, $\hat c$ = unit chord). It is the de-facto "nice curve through
-points" in MetaPost/TikZ. Relevance: a cheap, *polynomial-native* option for
+($\tau$ = tension, $\hat c$ = unit chord). MetaPost and TikZ users treat this
+construction as the de-facto "nice curve through points". Relevance: a cheap, *polynomial-native* option for
 procedural curves where exact engineering geometry is not needed (footpaths,
 field boundaries, fences, shorelines at coarse LOD). It approximates a clothoid
 spline's fairness at a fraction of the cost and emits Béziers directly.
@@ -533,7 +534,7 @@ Recommendations:
   <https://www2.eecs.berkeley.edu/Pubs/TechRpts/2008/EECS-2008-111.html>
 * Levien, R. *From Spiral to Spline.* PhD thesis, UCB/EECS-2009-162.
   <https://levien.com/phd/thesis.pdf>, <https://levien.com/phd/phd.html>
-* Levien, Séquin. *Interpolating splines: which is the fairest of them all?*
+* Levien, Séquin, fairness comparison of interpolating splines (CAD&A 2009):
   <https://levien.com/phd/LevienSequinCAD09_014.pdf>
 * Spiro: <https://github.com/raphlinus/spiro>
 * Levien, R. *How long is that Bézier?* (2018)

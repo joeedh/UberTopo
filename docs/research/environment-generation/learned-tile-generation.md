@@ -2,9 +2,9 @@
 
 Part of the [environment-generation research set](README.md).
 
-Research status: November 2026. This is a design evaluation, not a literature survey. Prior
-art is cited from memory and was not re-verified by search in this session; check the
-references before relying on details.
+Research status: November 2026. The document evaluates a design and does not survey the
+literature. Prior art is cited from memory and was not re-verified by search in this session;
+check the references before relying on details.
 
 ---
 
@@ -59,9 +59,9 @@ synthesis, no grid).
 
 ### Strengths
 
-- **All geometry is procedural.** The model selects and parameterises; it never produces mesh
-  data. So there are no learned mesh artefacts, and the output keeps its semantics,
-  editability, LOD ladder and determinism.
+- **Procedural code builds all the geometry.** The model selects and parameterises generators and
+  never produces mesh data. So there are no learned mesh artefacts, and the output keeps its
+  semantics, editability, LOD ladder and determinism.
 - **Passes produce LODs.** The output of each pass is itself a usable level of detail.
 - **The learned part is replaceable.** A pass can be swapped for a hand-written rule set, a
   different model, or manual authoring without touching the generators.
@@ -99,7 +99,7 @@ this approach.
 
 - Slicing finished geometry after generation cuts objects in half. Instead, each generator
   should take **boundary conditions as input**: an edge "port" describing what crosses each
-  cell edge. This is the WFC socket idea generalised to continuous data.
+  cell edge. Such ports generalise the socket idea of WFC to continuous data.
 - A port carries, per edge:
   - terrain height and slope profile along the edge,
   - ground-cover class intervals,
@@ -161,7 +161,7 @@ drivers or batch sizes, and a tiny logit difference can flip a sampled token.
 
 ## 5. Recommended variant: learned semantic refinement
 
-The suggested change is to have each pass output **semantics, not tiles**:
+We suggest changing each pass so that the pass outputs **semantics, not tiles**:
 
 - Pass *k* reads the semantic grid at resolution *k* plus constraints from the global solves.
 - It outputs a semantic grid at resolution *k+1*: tags, generator choices and typed parameters

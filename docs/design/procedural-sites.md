@@ -21,10 +21,10 @@ All examples here change the values of one graph, `source/ubertopo/tests/data/pr
 
 It makes a tile of ground of 200 × 200 m with a road, a wood, and a fenced compound with three buildings, a gate with two leaves, four camera masts, six lamps and a drive.
 
-- **`d5` is the compound** and `d13` the root, with the ground, the road and the plants. So `d5/10` is node 10 of the compound.
+- The graph `d5` builds the compound. The root graph `d13` holds the ground, the road and the plants. So `d5/10` is node 10 of the compound.
 - **Lengths** are in metres and angles in degrees. x points east and y north, and a direction counts counter-clockwise from x.
 - **Everything is a table.** The number of buildings, lamps and masts depends only on how many rows the tables have.
-- **In a document** the same lists and numbers are members of the graph's nodes, and can be edited there.
+- A document stores the same lists and numbers as members of the graph's nodes, where you can edit them.
 
 ## The order of the steps
 
@@ -75,7 +75,7 @@ A building is one row in each of seven tables. They belong together by the name 
 Without an outline of its own, a building is a rectangle with the width and depth from the tables. In the example, the office has an outline in the shape of an L. This gives the store one too, with a gable roof:
 
 1. **Draw the outline on paper, with its first corner at 0, 0.** x goes along the building's front, which is its direction in `d5/10`, and y goes back into its depth. The store is 20 m wide and 12 m deep.
-2. **Call one corner `a`.** The door is in the wall that starts there, on the way counter-clockwise around the building. In a rectangle that is the front.
+2. Name one corner of the building `a`. The door sits in the first wall after `a` when you walk counter-clockwise around the building. In a rectangle that is the front.
 3. **Write a row for each corner into `d2/116.corners`,** below those of the office. Go around the building in order:
 
    ```
@@ -87,7 +87,7 @@ Without an outline of its own, a building is a rectangle with the width and dept
    row "store f" "store" "f" 0 7 0
    ```
 
-   - The first text is a name for the row. It has to be different in the whole list.
+   - The first text is a name for the row. Each name must be unique within the whole list.
    - The second is the building's name, exactly as in the other tables.
    - The third is the name of the corner in this building.
    - Then come x, y and a number that is 0 for the outer edge. The corners of a courtyard have 1, those of a second one 2.
@@ -127,18 +127,18 @@ To turn a camera, change its number in `d5/145` or `d5/147`. The limits are in `
 
 ### Make the drive and the gate wider
 
-**`d13/18.6` is the only number for the drive's width.** The drive, its bed, the piece at its end, the wider part of the road and the gate all use it.
+Only one number, `d13/18.6`, sets the width of the drive. The drive, its bed, the piece at its end, the wider part of the road and the gate all read this number.
 
-**The gate's opening is the drive's width and 1.5 m on each side,** 8 m in the example. `d13/18.7` is the 1.5. A larger number there makes only the gate wider.
+The opening of the gate spans the drive's width plus 1.5 m on each side, which gives 8 m in the example. The number `d13/18.7` sets the margin of 1.5 m. A larger number there makes only the gate wider.
 
-- **Posts, leaves and the ends of the fence follow.** The leaves are as long as they have to be to meet in the middle, with a gap of 4 cm.
+- The posts, the gate leaves and the ends of the fence move with the opening. The leaves are as long as they have to be to meet in the middle, with a gap of 4 cm.
 - **The plants don't.** From a width of about 7 m on, a tree can reach over the drive. Then set `d13/103.3` and `d13/113.3`, the room between the middle of the drive and the crowns of trees and shrubs, to half the width and 0.5 m.
 - **The guard's hut stays.** With a drive of 8 m or more, a gate that is open by 100 degrees stands in it. At 60 degrees it doesn't.
-- **A drive with a corner has a largest width.** The message about `sweep` [below](#what-can-go-wrong) says so.
+- A drive with a corner cannot exceed a certain width. The message about `sweep` [below](#what-can-go-wrong) says so.
 
 ### Move the gate
 
-The middle of the gate is in four rows, and the drive begins behind it:
+Four table rows store the position of the middle of the gate, and the drive begins behind the gate:
 
 | Table | Rows |
 |---|---|
@@ -146,15 +146,15 @@ The middle of the gate is in four rows, and the drive begins behind it:
 | `d5/40.points`, the fence | The first row, `"gate_right"`, and the last one, `"gate_left"`. The graph leaves the gate open between them |
 | `d5/120.points`, the drive | `"gate"`, 4 m inside |
 
-- **The fence has to be straight at the gate:** its next corners have to be further away than the posts.
-- **The entrance, `guard` and the two lamps beside the gate** have rows of their own in `d5/10` and `d5/111`.
+- Keep the fence straight at the gate by placing the nearest fence corners farther from the gate than the gate posts.
+- The tables `d5/10` and `d5/111` have separate rows for the entrance, `guard` and the two lamps beside the gate.
 
 ### Make the compound larger
 
-1. **The fence:** the corners in `d5/40.points`, but not its first and last row, which are the gate.
-2. **The wood's clearing:** `d13/53.corners`, 6 m outside of the fence. Without it, trees can grow inside. They keep clear of the parts, but not of the yard.
-3. **The shrubs' area:** `d13/54.corners`, 3 m inside of the fence.
-4. **Masts and lamps** don't follow the fence. Move them in their tables.
+1. To move the fence, edit the corners in `d5/40.points`, except the first and last rows, which belong to the gate.
+2. Edit `d13/53.corners` to move the clearing of the wood, which lies 6 m outside the fence. Without it, trees can grow inside. They keep clear of the parts, but not of the yard.
+3. Edit `d13/54.corners` to move the area of the shrubs, which lies 3 m inside the fence.
+4. The masts and lamps don't follow the fence. Move them in their tables.
 
 ### Lead the drive to a building
 
@@ -178,7 +178,7 @@ list d5/120.points waypoint 6 key x y z
 `d13/21.points` has the corners of the road's line, with radius and transition. **The end of the drive follows,** and its other points stay.
 
 - **Nearer:** here the road can come at most 21.36 m further north. Beyond that its slopes reach into the 4 m around the entrance, and `corridor.keep_clear` says how far it has to go back.
-- **The gate comes first:** from about 20.6 m on, the drive rises under the gate, and the leaves stand in it. Only the [command for overlaps](#what-isnt-reported) finds that.
+- The gate causes trouble even earlier. From a move of about 20.6 m north on, the drive rises under the gate, and the leaves stand in it. Only the [command for overlaps](#what-isnt-reported) finds that.
 - **Further away or turned:** the drive gets longer. It has to meet the road at 45 degrees or more, and its last straight piece needs about 11 m before the middle of the road.
 
 ### Other seeds and hills
@@ -211,9 +211,9 @@ The numbers of the plants are in the [guide to vegetation](procedural-vegetation
 
 - **Each part has a block and an output of its own.** With the gate opened too far, the compound is empty, and the ground, the plants, the lamps and the masts stay.
 - **An error in the level places empties everything,** because all other parts stand on them. An example is a building of width 0.
-- **A road that is too near empties the ground and the plants.** The compound, the lamps and the masts stay, and only the drive is shorter. For this, `corridor.apron` gets the corridor of `corridor.fit`, and not that of `corridor.keep_clear`.
+- When the road runs too near, the outputs for the ground and the plants come out empty. The compound, the lamps and the masts stay, and only the drive is shorter. For this, `corridor.apron` gets the corridor of `corridor.fit`, and not that of `corridor.keep_clear`.
 - **A drive that can't join the road empties everything,** because the final ground depends on it.
-- **How much stays depends on how the graph is split.** All buildings and the fence are one output, so one wrong building empties them all. An output for each building would keep the others.
+- The split of the graph into outputs decides how much survives an error. All buildings and the fence are one output, so one wrong building empties them all. An output for each building would keep the others.
 - **Some errors still empty all parts,** because the graph can't be run at all: an input without a value, a node with an unknown type, or two rows with one name.
 
 | Message, shortened | Cause | Cure |
@@ -256,20 +256,20 @@ No message comes by itself for these mistakes. **The command `ubertopo.generated
 | The gate moved, but not the ends of the fence | A gap, or parts in each other | Parts in each other, but no gap |
 | A road that comes so near that the drive rises under the gate | The leaves stand in the drive | Yes |
 
-- **The command also lists what is meant,** such as posts in the ground: 10 groups for the site as it is. One of them is the end of the drive in the ground. A mistake adds one to three.
+- The command also lists intentional overlaps, such as posts in the ground: 10 groups for the site as it is. The end of the drive that sinks into the ground forms one of the groups. A mistake adds one to three.
 
 - **Plants are different:** they keep clear of buildings, drive, road, fence, masts and lamps by themselves.
 
 ## Limits
 
 - **An outline has fixed sizes.** It doesn't grow with the width and depth in the tables.
-- **All storeys have the same outline,** and all slopes of a roof the same pitch.
+- A building cannot vary its outline between storeys or its pitch between the slopes of a roof.
 - **Number of buildings:** up to about 100 different ones are comfortable. Every run looks at all rows, also if nothing changed: 18 ms for 100, 64 ms for 300. Buildings of equal size are different ones too, because each has its own windows.
 - **Spacing of the samples:** the ground is level up to two spacings beyond each place. So with samples 2 m apart, leave about 8 m between a wall and the edge of a drive that passes at another height, and with 5 m about 20 m.
 - **Distance of the road:** at least two spacings between its slopes and each level place (`d13/46.distance`).
 - **Roads cross the whole tile.** A road can't end at the gate, so a drive joins it.
 - **The drive, its end and the road are three parts.** They meet without a gap, but a view that draws outlines shows lines between them. A click on the drive or its end selects the site, and a click on the road the ground.
-- **Turning the whole compound** means turning the numbers of its lists. No node does it.
+- No node rotates the whole compound. To rotate the compound, you have to rotate the coordinates in its lists.
 - **The example has no wires between its masts.** They can be made with `assembly.table` and `attr.join_equal` ([how](procedural-assembly-copies.md#wires-between-copies)).
 
 ## Times
@@ -283,8 +283,8 @@ RelWithDebInfo with clang-cl on 16 threads. The [outcome of stage 5](../plans/20
 | A building moved | 137 ms | 175 ms |
 | The road moved | 165 ms | 200 ms |
 
-- **Opening the gate, turning a camera or adding a lamp makes no body again.** That is why it is fast.
+- When you open the gate, turn a camera or add a lamp, the graph rebuilds no body, so these edits run fast.
 - **Moving a building changes the ground.** Most of the time is then for the road and the ground.
 - **The joined drive costs** about 35 ms in a first run, and 15 to 30 ms when the ground changes. The wider lane gives the road more faces, and the piece is a body of its own.
 - **The six blocks share one run of the graph.** Before they did, the gate took 19 to 22 ms.
-- **In forgedcc** an edit of the gate took 24 to 28 ms before that, and the next frame 28 to 69 ms.
+- Measured in forgedcc, an edit of the gate took 24 to 28 ms before that, and the next frame 28 to 69 ms.

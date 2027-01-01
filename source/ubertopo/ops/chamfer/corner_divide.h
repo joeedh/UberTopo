@@ -37,7 +37,8 @@ struct Piece {
  * - If several get there, or a single one would go on forever, the vertex stays and they end at it. The shortest segment
  *   from there to a corner of the outline divides the first of the faces from the last.
  *
- * Where an edge ends on a side, the face on the other side of it gets the point too, also if it is one of @p more.
+ * An edge that ends on a side adds the end point to the face across that side as well, even if that face is one of
+ * @p more.
  */
 bool divide_groups(const Ring &ring, Points &points, const Vector<Region> &regions, const Vector<Piece> &more,
                    Vector<Piece> &out);

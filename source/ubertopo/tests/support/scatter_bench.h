@@ -83,7 +83,7 @@ inline std::vector<double> floats_of(const Cells &cells)
   return out;
 }
 
-/** From -1 to 1. For n pairs that have nothing to do with each other it is about 1 / sqrt(n). */
+/** From -1 to 1. For n independent pairs the value is about 1 / sqrt(n). */
 inline double correlation(const std::vector<double> &a, const std::vector<double> &b)
 {
   UT_CHECK(a.size() == b.size() && !a.empty());

@@ -73,9 +73,9 @@ private:
  * A saved node that a step changes, with its values and links. It is a copy: nothing in the graph changes until all steps
  * of the node have run and what they gave is checked. A step can't see other nodes.
  *
- * - **A name that the node doesn't have** is no error: an input that was never set has nothing to be renamed.
- * - **The table has only today's defaults,** so a step says the old ones itself.
- * - **Items of enums and fields of lists have today's names already** (proc::FormerName).
+ * - Naming something that the node doesn't have raises no error. An input that was never set has nothing to rename.
+ * - The op table has only the current defaults, so a step has to supply any old default itself.
+ * - A saved node's enum items and list fields already use their current names when a step runs (proc::FormerName).
  */
 class OldNode : public StepNode {
 public:

@@ -76,7 +76,7 @@ template <typename T, size_t A> struct alignas(A) Aligned {
   T v;
 };
 
-/** The largest float not above @p d, the smallest not below it. */
+/** Returns the largest float at most @p d and the smallest float at least @p d. */
 inline float float_below(double d)
 {
   const float f = float(d);

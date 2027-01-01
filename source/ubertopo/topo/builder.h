@@ -86,7 +86,7 @@ enum class BuildCode : uint16_t {
   WireOnFaceEdge,
   DuplicateWire,
   ContainerOnFaceVertex, /* a container on a vertex that face edges use */
-  NotProjectable,        /* not exactly planar, and no axis projects it (amendment A1) */
+  NotProjectable,        /* A non-planar face that cannot be projected along any axis (amendment A1). */
   ReservedFaceFlags,     /* the client set the builder-owned projection bits */
   WireOnProjectedFace,   /* a wire included in a bent (folded) face */
   BadCoordinate,         /* a position isn't finite, or is too large for the exact predicates; nothing else was checked */

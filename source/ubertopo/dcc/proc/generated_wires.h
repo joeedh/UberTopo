@@ -21,8 +21,9 @@ namespace ubertopo::dcc {
  *   same place can be another wire; its key stays.
  * - No triangles are kept. Those of a tube are made when a renderer asks for them, or when a pick comes near one of its
  *   wires.
- * - What finds wires is made at the first pick. So this changes when it is asked, though nobody can see that. Use it
- *   only on the document's thread, as coredcc uses a Spatial.
+ * - The first pick builds the search structure for wires. A GeneratedWires therefore modifies itself when queried,
+ *   although callers cannot observe the change. Use a GeneratedWires only on the document's thread, as coredcc uses
+ *   a Spatial.
  */
 class GeneratedWires {
 public:

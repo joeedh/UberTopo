@@ -19,9 +19,9 @@ namespace ubertopo::ops::chamfer_detail {
  * @param now gets the new number of each point. The points keep their order. */
 bool join_points(CornerWay &way, const std::vector<uint32_t> &place, std::vector<uint32_t> &now);
 
-/** Makes one point of those that @p at puts in the same place. The solver keeps points apart that are close together, for
- * example where two equal chamfers meet on an upright edge, but the exact coordinates of make_verts() can move them to one
- * place. */
+/** Merges all points to which @p at assigns the same coordinates into one point. The solver keeps points apart that are
+ * close together, for example where two equal chamfers meet on an upright edge, but the exact coordinates of
+ * make_verts() can move them to one place. */
 template <typename Pos> bool join_points(CornerWay &way, std::vector<Pos> &at)
 {
   std::vector<uint32_t> place, now;

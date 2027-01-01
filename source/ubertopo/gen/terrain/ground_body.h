@@ -3,8 +3,8 @@
 /* The body of a tile of ground: what terrain.body makes, and how a later op recognises one (corridor.place, plan
  * 2026-12-25-terrain-and-road, stage 5).
  *
- * The top is a grid of blocks, square faces on the terrain's surface. Four flat sides and a flat bottom close it, and
- * all of it is one solid space. Lengths are in steps. */
+ * The top is a grid of blocks, square faces on the terrain's surface. The builder closes the body with four flat sides
+ * and a flat bottom, and marks the whole interior as one solid space. Lengths are in steps. */
 
 #include "ubertopo/gen/terrain/terrain.h"
 #include "ubertopo/shape/body/body.h"
@@ -46,7 +46,8 @@ struct GroundSpec {
   double depth = 20;
 };
 
-/** How many blocks a tile has. False, with a reason, if it isn't a whole number of them. */
+/** Counts the blocks of a tile. Returns false, with a reason, if the tile
+ * doesn't divide into a whole number of blocks. */
 bool count_blocks(const Terrain &terrain, int64_t block, int &rows, int &columns, string &why);
 
 /** The parts of the body. The faces are the blocks row by row, then the sides, then the bottom. False, with a reason,

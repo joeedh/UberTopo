@@ -110,7 +110,7 @@ template <> struct CoordTraits<Lattice> {
 };
 ```
 
-- **Bit budget.** Inputs are limited to **±2²⁶ quanta** about the tile origin. The
+- **Bit budget.** Every input coordinate must lie within **±2²⁶ quanta** of the tile origin. The
   budgets for the vertex predicates were re-derived in the
   [numerics foundations](../numerics-foundations.md) and are listed in
   the comment above. Plane-based predicates are budgeted in P5.
@@ -224,7 +224,7 @@ GPU: camera-relative float, computed at upload only
 
 - **Topology links and attributes** ([03](03-attributes.md)).
 - **Persistent IDs** ([04](04-identity-versions-journal.md)).
-- **Analytic geometry pools** ([05](05-geometry-pools.md)). Curves and surfaces are
+- The **analytic geometry pools** are described in [05](05-geometry-pools.md). Curves and surfaces are
   evaluated in `double` in the tile frame. They are carriers whose *certified error
   bound* covers the gap to the exact vertex positions. Only the plane table in option (b)
   is `Coord`-dependent.

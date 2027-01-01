@@ -82,7 +82,7 @@ inline bool add_part_keys(const Collection &items, const Collection &places, Par
   return true;
 }
 
-/** How @p got differs from exactly @p want, or has another form than its description says; empty if not at all. */
+/** Reports how @p got differs from @p want or from the form in its description (empty if no difference). */
 inline std::string wrong_keys(const CopyRowKeys &got, const PartKeys &want)
 {
   std::set<std::string> known, used;

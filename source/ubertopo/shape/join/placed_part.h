@@ -1,7 +1,8 @@
 #pragma once
 
 /* A body on the grid where an instance puts it, and which of several such bodies touch (body.realize, in realize.cc;
- * docs/plans/2026-12-24-barriers-and-power-lines/ops.md). All of it is in whole steps, so every answer is exact. */
+ * docs/plans/2026-12-24-barriers-and-power-lines/ops.md). The computation uses only whole grid steps, so every answer
+ * is exact. */
 
 #include "ubertopo/proc/nodes/place/frame.h"
 #include "ubertopo/shape/body/body.h"
@@ -27,12 +28,13 @@ struct GridBox {
   bool touches(const GridBox &b) const;
 };
 
-/** What a body has, whichever way it is placed. */
+/** Holds the properties of a body that do not depend on its placement. */
 struct PartFaces {
   BodyParts parts;
   /** By face, with one more at the end: where its loops and its corners start. */
   Vector<uint32_t> first_loop, first_corner;
-  /** By face: which piece of the body it is in. Faces that share a point are in one piece. */
+  /** Maps each face index to the piece of the body that contains the face. Faces that share a point are in one
+   * piece. */
   Vector<uint32_t> piece_of;
   /** By piece: one of its points. */
   Vector<uint32_t> point_of;
@@ -70,7 +72,8 @@ void keep_part(const PartFaces &own, PlacedPart &out);
  * empty, and the columns that a graph has added are left out. The ids and draw keys are the part's own. */
 BodyParts placed_parts(const PlacedPart &part);
 
-/** The space of @p part in which @p p is; the null id outside. The point may not be in the box of any of its faces. */
+/** The space of @p part in which @p p is; the null id outside. @p p must lie outside the bounding box of every face of
+ * @p part. */
 ident::PersistentId space_at(const PlacedPart &part, const GridPoint &p);
 
 /** Whether the box of a face of one touches that of a face of the other, or a piece of one lies in a space of the

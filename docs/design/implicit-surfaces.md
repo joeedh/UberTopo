@@ -49,7 +49,7 @@ The experiment says nothing about weaker models or about models with hundreds of
 - **In:** organic shapes, hard-surface shapes such as housings, brackets and street furniture, and rough or carved surfaces.
 - **Out: generated buildings and roads, and parts that need exact dimensions or exact round faces.** They stay with exact Booleans (DEC-022) and with
   the fillets of [blends.md](blends.md). A round face made here is always triangles.
-- **Out: wires, fences and masts.** The cells would have to be smaller than the wire. `wire.span` and `sweep` exist.
+- Wires, fences and masts are out of scope, because the cells would have to be smaller than the wire. The ops `wire.span` and `sweep` already exist for such parts.
 - **Not a new kind of stored geometry.** The B-rep doesn't learn about distance functions. Only the program and the finished body exist.
 
 ## The language
@@ -72,9 +72,9 @@ def sdf(p):
 - **Positions:** `move`, `turn`, `mirror`.
 - **Joints:** `union`, `intersect` and `cut` are sharp. `smooth_union` and `smooth_cut` are rounded. `fade` limits a blend to the neighborhood of a joint.
 - **Python:** assignments, functions, `if`, `for`, list comprehensions, and about 30 functions of `np`. No imports, classes or `while`.
-- **Why Python's syntax:** language models know it, and it is what was tested. A syntax of our own would need a new test.
-- **No Python is needed to run it.** UberTopo has its own reader for the subset (DEC-002), as the prototype had. Nothing outside the subset can
-  be called, and there are limits on steps and sizes.
+- The programs use Python's syntax because language models know Python, and the tests were made with Python. A syntax of our own would need a new test.
+- Running a program needs no Python. UberTopo has its own reader for the Python subset (DEC-002), as the prototype had. A program can call
+  nothing outside the subset, and there are limits on steps and sizes.
 - **What a writer needs to know** is in the [manual](../implicit-language.md), which also covers the additions below.
 - **An error gives the line, the reason and the valid choices,** for example ``line 12: unknown name `lim`. Did you mean `limb`?``
 
@@ -103,7 +103,7 @@ bark = part(trunk + 0.4*np.sin(9*angle), 'trunk', 'bark')
 - **It is optional.** A program without it gives one part with the name of the model.
 - **Which part owns a point:** in unions, blends and cuts, the operand that decides the value there. A formula on one marked distance keeps its mark. If a
   formula mixes two marked distances in another way, the first one counts and the report says so.
-- **The surface of a cut** belongs to the cutting shape if that one is marked, otherwise to the part that was cut.
+- If the cutting shape is marked, the surface of a cut belongs to the cutting shape. Otherwise the surface of a cut belongs to the part that was cut.
 - **Copies in a loop** may share a name or get a number: `part(d, 'limb', 'bark', i)` gives `limb[3]`.
 
 ### Measuring
@@ -125,15 +125,15 @@ def sdf(p):
 ### Units and space
 
 - **The caller gives three things,** as in the experiment: the unit of the numbers, the box in which the model has to lie, and the size of the smallest detail.
-- **A surface that touches the box** is closed there, and the report says so.
-- **Angles are in degrees** in the library and in radians in `np`, as tested.
+- Where a surface touches the box, the surface is closed at the box, and the report mentions the closing.
+- Library functions take angles in degrees, and `np` functions take angles in radians. The tests used the same units.
 
 ### Left out for now
 
 - **Attachments such as "on the trunk at 3 m, heading 140".** No code run needed them. A library function can find such a point later.
 - **Requirements that pass or fail.** `measure` gives the value and the writer judges.
-- **Programs that calculate with their own arrays of points.** One of the 12 did, for the volume mentioned above. Only small vectors
-  and lists of points are supported.
+- A program can't calculate with arrays of points that the program makes itself. One of the 12 programs did so, for the volume mentioned above.
+  The language supports only small vectors and lists of points.
 
 ## How it is computed
 
@@ -142,7 +142,7 @@ def sdf(p):
 - **The program is run once, with p as an unknown.** Loops and `if` can't depend on p (the tested language refuses that as well, and asks for `np.where`), so
   they unroll into a fixed graph of calculations.
 - **The library shapes are single nodes** with their own fast code. A sweep of 60 cones is one node, not 60.
-- **The graph is what gets evaluated, bounded and hashed.** Spaces and comments don't change it.
+- UberTopo evaluates, bounds and hashes the graph, not the program text. Changes to spaces and comments leave the graph the same.
 
 ### Skipping empty space
 
@@ -153,8 +153,8 @@ as many when the cell is halved.
 
 - **They aren't true distances.** Bark, fluting and bent space change the steepness. Five of the 12 programs corrected it by hand, some exactly
   and some with a guess such as `return 0.85*d`. A guess can't be trusted, so the evaluator works out its own bounds.
-- **They use angles.** `np.arctan2` jumps by a full turn on one side, and is infinitely steep at the axis. Seven of the 12 programs use it.
-- **They use `np.where` and `np.mod`,** which can jump.
+- Some programs use angles. The function `np.arctan2` jumps by a full turn on one side, and is infinitely steep at the axis. Seven of the 12 programs use it.
+- Some programs use `np.where` and `np.mod`, and both functions can give values that jump.
 
 **The method:** for a box in space, every node gives two bounds.
 
@@ -164,7 +164,7 @@ as many when the cell is halved.
    then only the first bound counts.
 
 - **The tighter one is used.** If the interval doesn't contain 0, the box holds no surface and is skipped. Otherwise it is divided.
-- **Library shapes** have exact values and steepness 1, so the second bound suits them well.
+- Library shapes have exact values and a steepness of 1, so the second bound works well for library shapes.
 - **The graph gets smaller with the box.** If one side of a union is always smaller there, the other side is dropped. A smooth union
   becomes a plain one where the two distances differ by at least its size k.
 - **Bounds are widened by an allowance for rounding,** so a skipped box is proven to be empty.
@@ -172,7 +172,7 @@ as many when the cell is halved.
   that the surface function is continuous. [Barbier et al. 2025](https://diglib.eg.org/handle/10.1111/cgf70057) prune with a bound on steepness.
   Neither tells how well it works for programs like ours, so the speed test counted it.
 
-**What the counts say about the evaluator:**
+The counts lead to these conclusions about the evaluator:
 
 - **Start with intervals alone.** They need at most 3 % more work than both bounds together, as long as library shapes use their steepness of 1. The second
   bound can be added if a program needs it.
@@ -184,7 +184,7 @@ as many when the cell is halved.
 - `smooth_union(a, b, k)` = min(a, b) − max(k − |a − b|, 0)² / 4k. Where two surfaces meet at a right angle, the blend begins at the distance k from the corner.
 - **This holds only for true distances.** On a formula that is too steep, the blend comes out smaller. The manual must say so.
 - **`fade` keeps a blend at its joint,** so an arm that hangs beside the hip doesn't grow onto it. Three of the 12 programs used it.
-- **The order of several smooth unions matters** a little. That is accepted, since the program states the order.
+- The order of several smooth unions changes the result a little. The design accepts the difference, since the program states the order.
 
 ## From distance function to body
 
@@ -200,7 +200,7 @@ as many when the cell is halved.
   it moves a corner by one grid step or collapses a side, wherever that leaves fewer bad places. This repaired every place in the
   [tests](../plans/2026-12-30-implicit-mesher.md#test-of-the-repair). If a place can't be repaired, the build fails and names the place.
 - **A large flat face right at the border of a layer of cells** gets many bad places by rounding. The repair handles them, so the grid isn't moved to avoid this.
-- **Thin things mustn't vanish without a word.** Where a cell can't be proven empty, and has no surface in or beside it, it is sampled more finely. If the surface shows up there, the report lists
+- The evaluator must report thin parts that it might miss. The evaluator samples a cell more finely if it can't prove the cell empty and finds no surface in or beside the cell. If the surface shows up there, the report lists
   the place. In 21 of the programs this gave no false entry (the other three are near-copies). It doesn't see sheets thinner than 1.3 cells that got tunnels or holes. The thickness in the report shows those.
 - **Later: fewer triangles on flat faces.** Triangles that lie exactly in one plane after rounding can be joined, so an upright box becomes 6 faces.
 
@@ -218,8 +218,8 @@ as many when the cell is halved.
   and a rule that was fixed before.
   - **Manifold dual contouring wins on accuracy** (0.36 of the other's distance from the surface) **and on places spoiled by rounding** (155 cells against 1,136).
     Its triangles have better shapes too.
-  - **Before rounding it didn't cross itself** in any of the 24 at the planned grid. On four other grids there were 12 crossings in 96 runs.
-  - **Manson and Schaefer's method is better on thin sheets and on very sharp edges,** and is proven not to cross itself. That proof ends with the rounding.
+  - At the planned grid, the mesh didn't cross itself before rounding in any of the 24 programs. On four other grids there were 12 crossings in 96 runs.
+  - Manson and Schaefer's method gives better results on thin sheets and on very sharp edges. Their method is also proven not to cross itself, but the proof doesn't cover rounding.
   - **Work:** no clear difference.
 - **Smaller cells aren't enough against crossings.** They repaired those 12, but not one that appeared at half the cell size. This is why the repair step is needed.
 - **The speed test doesn't depend on it,** since every method can use the same bounds to skip empty space.
@@ -238,7 +238,7 @@ WARN     something smaller than a cell is missing near (22, 4, 128) cm, on trunk
 ```
 
 - **Pictures come with it:** front, side, top and one from an angle, with a scale grid. UberTopo makes them itself, without a GPU, so that they work everywhere.
-- **Text first, and short.** The worst problem comes first. A list has a limit and states how many entries it left out.
+- The report is text first, and the text is short. The report lists the worst problem first. A list has a limit and states how many entries it left out.
 - **Holes come with their size.** In the experiment one agent lost six builds to holes that were tiny burrs of the mesh.
 - **Every number says how sure it is:** `mesh` is measured on the finished body, `sampled` can miss something smaller than the stated distance.
 - **A value that can't be given** is reported with its reason, never as 0.
@@ -321,5 +321,5 @@ Plan: [2026-12-30-implicit-speed-test.md](../plans/2026-12-30-implicit-speed-tes
 
 ## Open questions
 
-1. **Where is the border with exact Booleans?** Both can make a bracket with holes. Recommended: exact Booleans where dimensions or face IDs matter
+1. Where is the border with exact Booleans? Exact Booleans and implicit surfaces can both make a bracket with holes. Recommended: exact Booleans where dimensions or face IDs matter
    later, this where shapes blend or a language model writes them.

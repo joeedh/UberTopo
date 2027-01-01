@@ -54,8 +54,8 @@ performance, parallelism, persistence, and stable naming. The basis is
    procedural → certified B-spline → tessellation. Road alignments are
    pcurve-primary on terrain. Faces can be mesh-backed for scan data. Use f64 tile
    frames and local tolerances. ([07](07-geometry-embedding.md))
-10. **Construction is bulk + arrangement-and-select** (Masuda/SGC/mesh-arrangements
-    lineage). Euler operators survive as the internal journal vocabulary, not as
+10. **Build geometry in bulk and by arrangement-and-select** (the Masuda, SGC and
+    mesh-arrangements lineage). Euler operators survive as the internal journal vocabulary, not as
     the API. ([05](05-invariants-operators-validity.md))
 
 ## Research method and caveats

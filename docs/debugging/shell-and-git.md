@@ -139,7 +139,7 @@ Part of [the debugging guide](../debugging.md): shell quoting, PowerShell, line 
 
 ## `node configureEnv.mjs cmd /c ...` hangs under Git Bash
 
-- **Symptom:** the command prints the Windows banner and never returns.
+- **Symptom:** the script hangs after `cmd` prints its Windows banner.
 - **Cause:** MSYS rewrites the argument `/c` as a path (`C:/`), so `cmd` starts an
   interactive shell.
 - **Fix:** set `MSYS_NO_PATHCONV=1` for the command, and redirect stdin from `/dev/null`
@@ -213,7 +213,7 @@ Part of [the debugging guide](../debugging.md): shell quoting, PowerShell, line 
 
 - **Symptom:** the same factorization, single-threaded, took 0.36–0.57 s from run to
   run on the development machine.
-- **Cause:** the Core Ultra 9 386H is hybrid. Pinned runs measured logical processors
+- **Cause:** the Core Ultra 9 386H mixes cores of different speeds. Pinned runs measured logical processors
   0–3 fastest (P-cores), 4–9 about 20 % slower and 10–15 about 35 % slower. An
   unpinned single-threaded run lands on any of them, and can move.
 - **Fix / technique:** pin single-threaded benchmarks to a P-core and take the best of

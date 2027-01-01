@@ -46,7 +46,7 @@ inline constexpr int32_t kUncounted = INT32_MIN;
 template <geom::CoordType C> class Counts {
 public:
   struct Votes {
-    double all = 0, zero = 0; /* areas: of the surface, and of what says 0 */
+    double all = 0, zero = 0; /* Total surface area, and the area that reports 0. */
     bool outside = false;     /* a face towards the outside */
   };
 

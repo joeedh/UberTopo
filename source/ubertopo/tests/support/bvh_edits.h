@@ -69,7 +69,7 @@ template <geom::CoordType C> std::vector<uint32_t> face_verts(const Complex<C> &
   return vs;
 }
 
-/* one random edit of @p kinds kinds (kEditKinds: all); returns its kind */
+/* Makes one random edit, picked from the first @p kinds kinds, and returns which kind it was. */
 constexpr int kEditKinds = 12;
 template <geom::CoordType C> int random_edit(Editor<C> &ed, SplitMix64 &r, uint64_t &next_id, int kinds = kEditKinds)
 {

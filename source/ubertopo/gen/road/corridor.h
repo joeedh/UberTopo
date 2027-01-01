@@ -116,9 +116,10 @@ public:
   Vector<Station> stations;
   /** Of the walls at the ends of the gaps. Empty if there are no gaps. */
   string wall_material;
-  /** By RoadSide. Of the foot between two stations: how far it is from the ground at most. The first piece begins where
-   * the foot enters the tile, and the last one ends where it leaves. In a gap there is no foot on the ground, and the
-   * number is 0. The borders of the slopes go on there: their width changes smoothly from one end to the other. */
+  /** By RoadSide. Holds, for the foot between two stations, the largest distance between the foot and the ground. The
+   * first piece begins where the foot enters the tile, and the last one ends where the foot leaves the tile. In a gap
+   * there is no foot on the ground, and the number is 0. The borders of the slopes go on there: their width changes
+   * smoothly from one end to the other. */
   Vector<double> foot_tolerances[kSides];
   /** By strip, where the road enters the tile (0) and where it leaves (1). */
   Vector<Cut> cuts[2];

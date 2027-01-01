@@ -64,8 +64,8 @@ file marks these with † or *(unverified)*. Check them before citing.
    and Biljecki's refined LODs support using a vector of LODs rather than one number.
 10. **Infinigen is the closest open precedent for realistic natural and indoor content.** It
     combines seeded asset factories, a constraint DSL with a solver, and ground-truth outputs.
-    Its architecture (batch, Blender-bound) is not one to copy, but its asset coverage and
-    constraint layer are worth studying or interoperating with.
+    UberTopo should not copy Infinigen's batch, Blender-bound architecture. Infinigen's asset
+    coverage and constraint layer are worth studying or interoperating with.
 11. **LLMs work best emitting a compact, typed, validated procedural IR,** combined with
     solvers (Holodeck, Proc3D, Procedura). Raw host scripting such as bpy works poorly. A
     well-designed canonical text IR makes UberTopo agent-friendly at little extra cost.

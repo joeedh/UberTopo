@@ -7,8 +7,8 @@
  *
  * Most pairs that the grid finds are neighbours with a corner or an edge in
  * common, and the full test is slowest for them. So a cheap test comes first.
- * It is as exact as the full one, but it only knows one answer: that two
- * triangles have nothing in common but the corners they share. */
+ * The cheap test is as exact as the full test but can report only one result:
+ * the two triangles have nothing in common beyond their shared corners. */
 
 #include <cmath>
 
@@ -83,8 +83,8 @@ template <geom::CoordType C> bool plane_separates(const Skeleton<C> &sk, const S
 }
 
 /** The cheap test. True: @p x and @p y have no point in common but the corner
- * they share, or the edge between the two corners they share. False says
- * nothing: the full test has to answer. */
+ * they share, or the edge between the two corners they share. A false result
+ * settles nothing, and the caller must run the full test. */
 template <geom::CoordType C> bool triangles_apart(const Skeleton<C> &sk, const SkelTri &x, const SkelTri &y)
 {
   const int first = widest_axis<C>(sk, y), second = widest_axis<C>(sk, x);

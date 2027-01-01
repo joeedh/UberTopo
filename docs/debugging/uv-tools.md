@@ -166,7 +166,7 @@ Found while writing `tools/uv/blender_compare.py`, against Blender 5.3:
   (`chart_set.cc`). The sum of the translated positions rounds differently from the sum
   of the originals, so the centre moves by the translation plus a rounding error (N1's
   mean z, 57.375/81, translated by 2²⁴ rounds at 2⁻²⁸).
-- **Fix / technique:** centre on a point that moves exactly with the chart: the box
+- **Fix / technique:** compute the chart's centre so that translating the chart translates the centre exactly. Take the box
   midpoint (min and max are exact), rounded to a coarse power-of-two grid. Phase 3's
   W10a does this. Any statistic that sums positions breaks bit-identity under
   translation.
@@ -207,7 +207,7 @@ Found while writing `tools/uv/blender_compare.py`, against Blender 5.3:
   merge test saw `MergeReport::excluded` 0).
 - **Cause:** `layout()` fills every corner's UV with `uv::unset_uv()`, and a pin whose
   target is unset is ignored (`ChartInfo::pins_ignored`), not applied.
-- **Fix / technique:** give the pinned corner a UV as well (`l.uv[c] = float2(...)`).
+- **Fix / technique:** the caller must also assign a UV to the pinned corner (`l.uv[c] = float2(...)`).
 
 ## A benchmark runs 2–2.5 times slower than the same code did days before (W19)
 
@@ -229,7 +229,7 @@ Found while writing `tools/uv/blender_compare.py`, against Blender 5.3:
   meshes; the missing time was in the pipeline runs, whose `ns` was 0.
 - **Cause:** `run_pipeline` hands `run_one` a precomputed `MethodOutput`, and only
   `run_method` sets `MethodOutput::ns`.
-- **Fix:** `run_pipeline` times `unwrap_auto` and sets `mo.ns` itself.
+- **Fix:** `run_pipeline` now measures the time of `unwrap_auto` and stores the result in `mo.ns` on its own.
 
 ## A probe that permutes a test mesh changes its IDs too (W18)
 

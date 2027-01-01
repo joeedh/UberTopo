@@ -108,7 +108,7 @@ enum class ImportCode : uint8_t {
   Ok,
   Missing,       /* no results for the case, layout or method */
   NotApplicable, /* P4: Blender can't represent the case */
-  Skipped,       /* not stored: the case point is above the export's size limit */
+  Skipped,       /* The export omits a case whose point exceeds the size limit. */
   Failed,        /* Blender failed on the case (an error, or a topology change) */
   Stale,         /* the case's mesh changed since the results were made */
 };

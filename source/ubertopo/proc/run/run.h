@@ -85,7 +85,7 @@ struct RunResult {
   State state;
   Vector<DroppedState> dropped;
   RunStats stats;
-  /** What ended the run. With RunOptions::each_output it is the first one in `errors`. */
+  /** The error that ended the run. With RunOptions::each_output, `error` holds the first entry of `errors`. */
   Error error;
 };
 
@@ -111,11 +111,11 @@ struct RunOptions {
    *
    * - Limits of the whole run (steps, op calls, bytes, state) fail every output, also those that were ready or had an
    *   error of their own. So the order of the outputs doesn't decide which of them has a value. An error before the
-   *   first output, such as a script that doesn't compile, fails every output too.
+   *   first output (such as a script that doesn't compile) fails every output too.
    * - The values of feedback writes aren't worked out, so a write can't fail, and there is no new state. */
   bool each_output = false;
-  /** Fills RunResult::copy_row_keys, which says for each copied part in the outputs on which row it stands. It changes
-   * nothing else: results, hashes, statistics and what is in the cache are the same. It takes about 3 ms for 10,000
+  /** Fills RunResult::copy_row_keys, which says for each copied part in the outputs on which row it stands. Turning
+   * the option on leaves results, hashes, statistics and cache contents unchanged. Filling takes about 3 ms for 10,000
    * copied parts with different keys, also if the cache has everything. */
   bool copy_row_keys = false;
   /** For tests. */

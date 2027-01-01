@@ -26,8 +26,8 @@
  * Two sets of one complex under one placement that share a face are Meeting
  * at once, with [0, 0].
  *
- * Where the work is done: with one complex under one placement, in its own
- * frame. Otherwise the input with fewer triangles is placed into the other's
+ * If both inputs belong to one complex under one placement, the function works
+ * in the frame of the complex. Otherwise the input with fewer triangles is placed into the other's
  * tile-local frame, so the other's face BVH serves (filtered to its set),
  * provided its placement is a similarity whose inverse is certified (then
  * distances there, scaled, are the common frame's). Otherwise both are placed

@@ -110,8 +110,8 @@ struct EachCount {
   int mixed = 0;
 };
 
-/** Runs the graph with the option and each output by itself, all without a cache and with @p warm, and says where they
- * differ; empty if nowhere. @p options may not have a limit of the whole run. */
+/** Runs the graph once per option set and once per single output, both without a cache and with @p warm. Returns a
+ * description of the differences (empty if none). @p options must not limit the whole run. */
 inline std::string compare_outputs(const OpTable &table, const Runnable &graph, const State &state, RunOptions options,
                                    Cache &warm, EachCount &count)
 {

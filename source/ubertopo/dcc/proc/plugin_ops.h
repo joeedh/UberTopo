@@ -46,8 +46,9 @@ coredcc::Status check_plugin_ops(coredcc::Runtime &rt, std::string_view owner, s
  *   changes nothing in any document.
  * - A socket type that no op had before is registered, and belongs to the kit `ubertopo.procedural`. It stays when the op
  *   goes.
- * - It isn't expected to fail after the checks. If it does, the plugin has no ops and no node types any more.
- * - A node type of the plugin that is gone already, or that its kit doesn't own any more, is passed over.
+ * - The function isn't expected to fail after the checks. If the function does fail, the plugin is left with no ops and
+ *   no node types.
+ * - The function skips a node type of the plugin that is gone already (or that the plugin's kit doesn't own any more).
  */
 coredcc::Status set_plugin_ops(coredcc::Runtime &rt, std::string_view owner, std::span<const proc::OpDef> ops);
 

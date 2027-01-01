@@ -169,7 +169,7 @@ Part of [the debugging guide](../debugging.md): Builder, Editor, validation, reg
 ## Repair repeats the same polygons in every round
 
 - **Symptom:** `polygons_hash` is that of an earlier round, or the face count swings between two values.
-- **Cause:** an exact fixed point of "arrange, then round". Usually a new point rounds to a vertex, the face
+- **Cause:** the repair loop reached an exact fixed point of "arrange, then round". Usually a new point rounds to a vertex, the face
   bends there, and its triangulation has the old edge as a diagonal again.
 - **Technique:** print attempt, round, `RoundCode` and face count per round. More rounds don't help
   with a fixed point. Triangulate the exact face and move its corners, so the vertex stays a corner
@@ -194,7 +194,7 @@ Part of [the debugging guide](../debugging.md): Builder, Editor, validation, reg
 ## `TouchingShell` for a sheet that touches a fin
 
 - **Symptom:** a mesh with a curtain in a room, and a leaf with a corner on the curtain, has no regions. Every later edit that changes the topology fails at `rebuild_regions`. It depends on the IDs, which choose the test point.
-- **Cause:** nesting tested the point against all faces of the room's shell. A fin has both sides in that shell, so it can't change the winding, but a point on it counted as contact.
+- **Cause:** when testing nesting, the code checked the point against every face of the room's shell, including fins. A fin has both sides in that shell, so it can't change the winding, but a point on it counted as contact.
 - **Fix:** `nest()` leaves fins out ([stage 1](../plans/2026-12-28-crossing-sheets/stage-1-regions.md)). If the error still comes, the sheet touches a wall, which is a real contact.
 
 ## `TouchingShell` although the shells don't touch
@@ -256,7 +256,7 @@ Part of [the debugging guide](../debugging.md): Builder, Editor, validation, reg
   (`before_write`). If it differs, the final rollback or commit doesn't adopt the version:
   a commit pushes nothing, and the next `undo`, `redo` or `begin` finds the journal stale
   and clears it. Tests: `test_edit_txn_ids.cc`, `test_rollback_over_outside_write`.
-- **Technique:** comparing only at the final rollback is not enough. An outside write
+- **Technique:** a test must compare more often than at the final rollback. An outside write
   followed by another editor write is hidden, because that write records the version
   again. A mutant that compared only at rollback and commit failed four of the test's
   cases.
@@ -295,14 +295,14 @@ Part of [the debugging guide](../debugging.md): Builder, Editor, validation, reg
   source vertex's position but held an interpolated value, about a quarter of a quantum
   off that vertex. A test that matched corners to source corners by position called it
   a wrong copy.
-- **Cause:** the corner was not that vertex. It was a cut point on the vertex's edge,
+- **Cause:** the test assumed that the corner came from that vertex, and the assumption was false. It was a cut point on the vertex's edge,
   0.27 quanta away, and it rounded onto the vertex's position. The vertex itself was not
   in the result. CSG interpolates a corner on a source edge at the exact cut point
   (`t` from `floor_at` 2⁻²⁰ lengths, `csg/provenance.cc`), not at the rounded vertex.
   So a corner's UV, or any coedge value, can be up to half a quantum per axis from what
   its rounded position would give. The same holds through repair rounds: a rounded
   polygon's corners keep their exact-cut records.
-- **Fix / technique:** none in CSG; this is intended. An oracle that works by position
+- **Fix / technique:** CSG needs no change, because CSG rounds corners this way on purpose. An oracle that works by position
   must classify a corner by its value and allow √3/2 quanta (rounding) on corners
   between two source corners. Classifying by position alone is wrong where a cut point
   rounds onto a vertex. A wrong copy is still caught, because it is at least one quantum
@@ -310,7 +310,7 @@ Part of [the debugging guide](../debugging.md): Builder, Editor, validation, reg
   reason.
 
 ## A Boolean's result has a face between two touching solids
-- **Symptom:** the union of two boxes side by side gave 11 faces, not 10.
+- **Symptom:** the union of two boxes that sat side by side had 11 faces, and the test expected 10.
 - **Cause:** each leaf's solid gets its own label, so the shared face separates two
   different solids and stays, as a wall between regions (`test_csg_attributes`'
   `test_edges` expects it). Its edges are on three faces, and on an edge of each box, so
@@ -383,7 +383,7 @@ Part of [the debugging guide](../debugging.md): Builder, Editor, validation, reg
 
 ## A check that asks `face_proj_axis` treats a flat face as a bent one
 - **Symptom:** after a box was turned by its corners, `unwrap` gave it 2 charts instead of 6. In the same way, points and wires on such a face were refused, and two faces in one plane could not be joined.
-- **Cause:** rounding leaves the corners of a turned face about 1e-16 off a plane, so in a `double` mesh the face carries the projection mark (DEC-031). The mark says only that the face is not exactly flat. The code read it as "this face is bent".
+- **Cause:** rounding leaves the corners of a turned face about 1e-16 off a plane, so in a `double` mesh the face carries the projection mark (DEC-031). The mark only records that the face deviates from exact flatness. The code read it as "this face is bent".
 - **Fix / technique:** ask `face_is_bent` (`topo/face_tess.h`). Use `face_proj_axis` only to find the axis along which the face is triangulated. To test new code for this, run it on a mesh that `tests/support/turned.h` has turned, and compare with the same mesh before the turn.
 
 ## Splitting a face with many holes ends the process
@@ -394,7 +394,7 @@ Part of [the debugging guide](../debugging.md): Builder, Editor, validation, reg
 
 ## Cutting a turned mesh takes far longer than the same mesh before the turn
 - **Symptom:** 200 parallel cuts through a turned box took 16.9 s, and 100 cuts 2.5 s, so twice as many cuts took almost seven times as long.
-- **Cause:** the faces of a turned mesh are flat only except for rounding. After each `split_face`, all edges of both halves are sorted round again, and that triangulates the whole faces beside them (`face_tess.h`). One face was cut to the end before the next was begun, so each of its cuts looked at neighbors that still had all their new corners.
+- **Cause:** rounding moves the corners of a turned mesh, so its faces are only nearly flat. After each `split_face`, all edges of both halves are sorted round again, and that triangulates the whole faces beside them (`face_tess.h`). One face was cut to the end before the next was begun, so each of its cuts looked at neighbors that still had all their new corners.
 - **Fix / technique:** divide all faces once before any of them twice, as `BandCutter::split_faces` in `ops/bands.cc` does: 200 cuts then took 1.0 s. An operator that makes many cuts should be timed on a turned mesh too (`tests/support/turned.h`), with two or three sizes, to see how the time grows.
   - That wasn't enough: with many corners in one face it was still up to 90 times slower than before the turn. Finding the triangle beside each corner was quadratic in the face's size, and is now one pass over the triangles (`topo/radial.h`).
   - An operator that makes many cuts now sorts the cycles once at its end, with `EditorOptions::cycles_at_commit` through `cut_sorting_once` (`ops/op_support.h`; plan [2026-12-27-turned-cuts.md](../plans/2026-12-27-turned-cuts.md)).
@@ -402,7 +402,7 @@ Part of [the debugging guide](../debugging.md): Builder, Editor, validation, reg
 
 ## A chamfer has its two distances swapped in a box inside an open box
 
-- **Symptom:** a test says "a chamfer isn't in its plane". The body is an open box with a closed one inside, and the two distances are different.
-- **Cause:** the test was wrong, not the operator. Side A is on the left seen from outside, and outside is where the body isn't solid. The outer box is open, so only the inside of the inner box is a region of its own, and the test body marks it as solid. The
+- **Symptom:** a test fails with the message "a chamfer isn't in its plane". The body is an open box with a closed one inside, and the two distances are different.
+- **Cause:** the test made a wrong assumption, and the operator behaved correctly. Side A is on the left seen from outside, and outside is where the body isn't solid. The outer box is open, so only the inside of the inner box is a region of its own, and the test body marks it as solid. The
   test assumed that outside is always in front of the face with the smaller ID.
 - **Fix / technique:** look at the occupancy of the regions on both sides of the face (`FaceShape::solid_in_front` in `tests/support/chamfer_picture.h`).

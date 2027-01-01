@@ -2,7 +2,8 @@
 
 /* A second, slow way to move an outline whose sides run along the axes: the plane is cut into cells, and a cell belongs
  * to the result if the square around it, as wide as twice the distance, is inside (or, outwards, meets) the outline.
- * With right angles that is the same as moving all sides and keeping the corners sharp. */
+ * For right-angled outlines, the cell method gives the same result as moving all sides while keeping the corners
+ * sharp. */
 
 #include <algorithm>
 #include <cmath>

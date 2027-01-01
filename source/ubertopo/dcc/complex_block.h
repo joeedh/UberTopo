@@ -97,7 +97,7 @@ template <geom::CoordType C> class ComplexBlock;
  * block may refill it; complex_spatial.h fills and reads it. */
 /** How Spatial's Face queries find the faces to test (face_rows.h). */
 enum class FaceSearch : uint8_t {
-  Auto, /* the tree when it is likely to pay for itself */
+  Auto, /* use the tree if its expected speedup outweighs the cost of building it */
   Scan, /* every row: the reference, for tests and the bench */
   Tree, /* always the tree, for tests and the bench */
 };
@@ -176,7 +176,7 @@ template <geom::CoordType C> struct SpatialCache {
 
 /** The datapath struct of a face (complex_api.h registers it). */
 inline constexpr const char *kFaceStruct = "ubertopo.Face";
-/** The face column the datapath exposes (`faces[k].weight`); made before the editor runs. */
+/** Names the face column that the datapath exposes as `faces[k].weight`. Create it before the editor runs. */
 inline constexpr const char *kFaceWeightColumn = "weight";
 
 /* ---- keys ---- */
@@ -331,8 +331,8 @@ private:
 
   void hold()
   {
-    /* Each primitive is checked around what it touched, not over the whole
-     * complex (EditorOptions' default, a test oracle). Not OnCommit: a drag
+    /* Local mode validates only the region that each primitive touched. The
+     * EditorOptions default checks the whole complex as a test oracle. Not OnCommit: a drag
      * keeps its transaction open, so a bad update would show, and lose the
      * whole drag at its end (plan 2026-12-21-dcc-edit-validation). */
     ed.options().validate = topo::ValidateMode::Local;

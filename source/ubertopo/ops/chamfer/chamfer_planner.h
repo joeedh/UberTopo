@@ -205,7 +205,7 @@ private:
     const double *p = r.way().points[point].at;
     return dot(double3(p[0], p[1], p[2]), dir);
   }
-  /* How far a point of a corner may be out of a plane before it is moved. Rounding can take it there. */
+  /* The largest distance that rounding may leave a corner point off a plane before the planner moves the point. */
   double close_to(const PlanCornerRing &r) const
   {
     double most = 0;

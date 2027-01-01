@@ -21,7 +21,7 @@ Two more ops prepare the ground for water: `terrain.basin` digs a hollow, and `g
 4. `terrain.level_along` with this line. Give it the places, widths and depths of step 2 as `keep`, `keep_widths` and `keep_depths`.
 5. `ground.drape` for the fence, on the ground of step 4.
 6. `terrain.body`, `corridor.fit` and `ground.height` for plants, all with the ground of step 4.
-7. `corridor.keep_clear` with the corridor of `corridor.fit`, and with the places, widths and depths of step 2. Link its output to `corridor.place` and to everything else that needs the corridor.
+7. `corridor.keep_clear` takes the corridor of `corridor.fit` and the places, widths and depths of step 2. Link its output to `corridor.place` and to everything else that needs the corridor.
 
 **If the drive joins the road,** `road.mouth` comes before step 3, and `terrain.level_mouth` shapes the ground once more after step 4. Then "the ground of step 4" means the ground that it gives ([order](procedural-drive-joins-road.md#the-order-of-the-steps)).
 
@@ -52,18 +52,18 @@ Both `terrain` ops also give `deepest_cut` and `highest_fill`, compared with the
 
 ## Level places
 
-- **Inside a rectangle the ground is exactly level,** at any angle and with any spacing of the samples.
-- **It is level a little further than that:** up to two spacings around the rectangle. With samples 5 m apart that is 10 m.
-- **Outside, the ground moves as little as it can.** It stays where it is if the slope to every level place is flat enough. A gentle slope can reach far: with `slope` = 0.1, 20 m of height need 200 m.
+- The op makes the ground exactly level inside each rectangle, at any angle of the rectangle and with any spacing of the samples.
+- The level area extends up to two sample spacings beyond the rectangle. With samples 5 m apart that is 10 m.
+- Outside the level areas, the op changes the ground as little as possible. The ground keeps its height if the slope to every level place is flat enough. A gentle slope can reach far: with `slope` = 0.1, 20 m of height need 200 m.
 - **Between two samples** the ground can be up to 1.34 times as steep as `slope`, because the surface is curved. A slope of 1 reaches about 53 degrees.
-- **Ground that was steeper before** can stay as steep as it was.
-- **The order of the rows doesn't matter.**
-- **A place can reach over the edge of the tile.** One that lies outside all samples is refused.
+- Slopes that were steeper than `slope` before the op can keep their old steepness.
+- You can list the rows of the places in any order.
+- A place may extend beyond the edge of the tile. The op refuses a place that lies entirely outside the samples.
 - **An empty table changes nothing.**
 
 ## The bed of a line
 
-- **Across the line the bed is level.** It ends in half a circle around the first and the last point.
+- The bed is level in the direction across the line. The bed ends in half a circle around the first and the last point.
 - **At each sample** it has the height of the nearest place of the line, minus `above`.
 - **Kept places have to be level already.** So `terrain.level` comes first, with the same places and sizes.
 - **A hut on the level ground of a larger place** can be kept too, with the height that `ground.height` gives there. The ground may differ from it by 1e-9 m.
@@ -75,12 +75,12 @@ Both `terrain` ops also give `deepest_cut` and `highest_fill`, compared with the
 ## A road beside level places
 
 - **`corridor.keep_clear` changes nothing.** It gives the road back, or an error.
-- **The whole road counts,** with its shoulders and its slopes, as it is drawn. It may not cover any part of a place, or of the `distance` around it. This strip has square corners, as if the place were wider and deeper by twice the distance.
+- The check uses the whole road as drawn, including the shoulders and slopes. The road may not cover any part of a place, or of the `distance` around it. This strip has square corners, as if the place were wider and deeper by twice the distance.
 - **Touching is allowed.** Less than 1 mm doesn't count.
 - **A road at the height of the place is an error too.** A road isn't level, because its lanes slope to the side.
 - **Take two spacings of the samples as `distance`,** so 4 m with samples 2 m apart. Beside a road the ground is drawn with other triangles. Closer than 1.5 spacings to the road, the drawn ground under a place was up to 0.11 m off with samples 5 m apart, and up to 0.03 m with samples 2 m apart. With two spacings it is exact.
-- **How far the road has to move** is right if the whole road moves sideways and its slopes stay as wide as they are. On other ground they get wider or narrower, so the next run can ask for a little more.
-- **It names one direction,** the shorter one. It doesn't look at whether another place is in the way there.
+- The reported distance for moving the road is correct only if the whole road moves sideways and the slopes keep their widths. On different ground the slopes get wider or narrower, so the next run can ask for a little more.
+- The error message names only one direction, namely the direction with the shorter move. It doesn't look at whether another place is in the way there.
 - **A place outside the tile** can't be covered, and is no error.
 - **The order of the rows doesn't matter,** and without rows every road is allowed.
 

@@ -62,9 +62,9 @@ ident::PersistentId extrude_root(std::string_view seed, std::span<const ident::P
  * surfaced face or curved edge, a face that fills a hole or is virtual, an
  * edge that two region coedges and an outside face share, an offset parallel
  * to a boundary edge (a side with no area; it names the edge), and a new id
- * already used (DuplicateId, naming the input face). Everything else, such as
- * a side that overlaps a face, is the validation's to refuse at the
- * outermost commit.
+ * already used (DuplicateId, naming the input face). The validation at the
+ * outermost commit refuses all other problems (such as a side that overlaps
+ * a face).
  */
 template <geom::CoordType C>
 topo::EditCode extrude(topo::Editor<C> &ed,

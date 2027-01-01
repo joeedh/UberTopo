@@ -98,8 +98,8 @@ public:
 
   /** Whether the session has changed nothing so far, which its command may then
    * say with coredcc's Context::setChangedNothing. Both have to hold:
-   * - no transaction was journaled. Even one that wrote nothing cuts off what the
-   *   journal could redo;
+   * - no transaction was journaled. Even a transaction that wrote nothing discards the
+   *   journal's redo entries;
    * - the complex has the version it had. Every write to a column gives it a new
    *   one, also a write that went past the journal (record()) and a write that was
    *   rolled back. */
@@ -723,7 +723,7 @@ private:
    * after a cancel, until discard */
   enum class State : uint8_t { New, Open, Poisoned, Done, Undone, Cancelled };
 
-  /** The Status of a refused drag. If faces cross, it names them and says what to do. */
+  /** The Status of a refused drag. If faces cross, the message names the faces and tells the user what to do. */
   static coredcc::Status live_status(const ComplexBlock<C> &b, topo::EditCode c, const topo::EditReport &rep)
   {
     return is_crossing(c, rep) ? edit_status_at(Self::kLabel, c, rep, b.k) : edit_status(Self::kLabel, c, rep);

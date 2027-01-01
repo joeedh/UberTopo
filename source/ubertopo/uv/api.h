@@ -85,7 +85,7 @@ enum class UnwrapCode : uint8_t {
   NoLayout,    /* no such layout: nothing written */
   TooLarge,    /* the scope numbers too many corners: nothing written */
   BadFace,     /* a face in the scope isn't a live row: nothing written */
-  EditRefused, /* the editor refused (UnwrapReport::edit); nothing written */
+  EditRefused, /* the editor refused, see UnwrapReport::edit. Wrote nothing */
   Internal,    /* an exception was caught */
 };
 const char *unwrap_code_name(UnwrapCode c);

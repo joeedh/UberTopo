@@ -26,7 +26,7 @@ creates a diffracted arrival whose apparent direction is the edge, not the drone
 
 So the acoustic simulation needs:
 
-* geometry that is correct to a fraction of a wavelength **near sensors**,
+* accurate geometry **near sensors**, with errors below a fraction of a wavelength,
 * explicit **diffracting edges**,
 * **frequency-dependent surface attributes** (absorption, scattering, impedance, transmission),
 * **volumetric attributes** for vegetation and the atmosphere,
@@ -69,11 +69,11 @@ Three regimes follow from ka (k = 2π/λ, a = feature size):
 
 The same physical facade therefore needs **different representations per frequency
 band**: at 100 Hz a whole terrace of houses is a flat box with one impedance; at 2 kHz
-balconies are explicit and brick texture is a scattering coefficient. This is the main
-LOD finding for acoustics: **LOD must be selectable by wavelength, not by viewing
-distance**, and the generator must be able to emit the "acoustic proxy" at a requested
-tolerance (λ/8 for flatness of specular surfaces is the Rayleigh-roughness rule of thumb,
-roughness h < λ/(8 cos θ)).
+balconies are explicit and brick texture is a scattering coefficient. For acoustics, the
+main conclusion about LOD is that **users must be able to select LOD by wavelength, not by
+viewing distance**. The generator must also be able to emit the "acoustic proxy" at a
+requested tolerance. For the flatness of specular surfaces, the Rayleigh roughness rule of
+thumb suggests λ/8 (roughness h < λ/(8 cos θ)).
 
 ## 3. Physical mechanisms and the inputs each needs
 
@@ -101,10 +101,11 @@ Notes:
   500 (compacted field), 2000 (gravel road/parking), 20 000 (asphalt/concrete) up to
   200 000 kPa·s/m² (very hard) [K]. CNOSSOS-EU reduces this to a ground factor G ∈ [0,1]
   with eight categories ([web] Aarhus University CNOSSOS page). Attenborough warns that a
-  single σ is unreliable for layered grounds such as forest floor and snow, which need a
-  two-parameter or layered model ([web] IOA paper). **Requirement:** ground material is a
-  layered attribute (σ, porosity/tortuosity or Miki parameters, layer thickness, backing),
-  not a single scalar, and it must be paintable on terrain at ~1-5 m resolution.
+  single σ cannot reliably describe layered grounds such as forest floor and snow. Those
+  grounds need a two-parameter or layered model ([web] IOA paper). **Requirement:** UberTopo
+  must store ground material as a layered attribute (σ, porosity/tortuosity or Miki
+  parameters, layer thickness, backing) rather than a single scalar. Users must be able to
+  paint the attribute on terrain at ~1-5 m resolution.
 * **Refraction.** Engineering models use an effective sound speed
   c_eff(z) = c(T(z)) + u(z)·cos(φ), with a log wind profile u(z) = (u*/κ)·ln((z−d)/z0).
   The aerodynamic roughness length z0 (≈0.01 m grass, 0.5-1 m suburbs, 1-2 m forest and

@@ -215,8 +215,8 @@ public:
     return ident::derive_generator(root(seed), "f", int64_t(face));
   }
 
-  /** The live faces. IDs, and with them the order of vertices, faces and shells, come from @p seed, and so do the
-   * first corners of the loops. */
+  /** The live faces. The @p seed determines the IDs (and so the order of vertices, faces and shells)
+   * as well as the first corner of each loop. */
   template <geom::CoordType C> bool build(topo::Complex<C> &k, uint64_t seed, const FinPlace &place) const
   {
     topo::Builder<C> b;
@@ -405,7 +405,7 @@ private:
     fin({{80, 0, 0}, {80, 0, 40}, {72, 12, 36}, {72, 12, 4}}, Hall);
     fin({{56, 8, 32}, {56, 40, 32}, {66, 36, 38}, {66, 12, 38}}, Hall);
     fin({{56, 8, 8}, {56, 40, 8}, {70, 36, 8}, {70, 12, 8}}, Hall);
-    /* in the two halves of the hut, and on its roof */
+    /* Covers both halves of the hut and the roof of the hut. */
     fin({{124, 0, 0}, {124, 0, 24}, {118, 4, 20}, {118, 4, 4}}, HutEast);
     fin({{100, 24, 0}, {100, 24, 24}, {104, 18, 20}, {104, 18, 4}}, HutWest);
     fin({{100, 0, 24}, {124, 0, 24}, {120, -9, 36}, {104, -9, 36}}, Outside);

@@ -8,11 +8,12 @@ namespace ubertopo::shape {
 
 /** Adds shape.twist and shape.bend. The table needs the types `shape` and `frame` first (add_shape_ops(), add_frame_ops()).
  *
- * **shape.twist** turns a shape about the z direction of the frame `axis`, more and more from its position on. Without
- * `axis` that is the origin with z up, and not the middle of the shape.
+ * **shape.twist** turns a shape about the z direction of the frame `axis`, more and more from its position on. If no
+ * `axis` is given, the op uses the origin with z up (never the middle of the shape).
  *
  * - `angle`: of the whole turn, in degrees. Seen from the end back to the beginning, a positive one turns to the left.
- * - `extent`: how long the part is that is twisted, in metres. 0 reaches to the end of the shape. What lies beyond moves as one piece.
+ * - `extent`: how long the part is that is twisted, in metres. 0 reaches to the end of the shape. Geometry past the
+ *   extent moves rigidly as a single piece.
  * - `bands`: how many equal bands it is cut into, up to 1,000. 0 takes one for each 10 degrees or part of them
  *   (automatic_bands()). With one for each storey no wall gets more cuts. A given number keeps the keys of all faces
  *   when the angle changes.

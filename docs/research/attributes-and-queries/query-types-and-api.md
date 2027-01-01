@@ -110,11 +110,11 @@ References: [Jacobson et al. 2013](https://igl.ethz.ch/projects/winding-number/)
 building interiors, water bodies, vegetation volumes as 3-cells or region-tagged
 shells), primary point location should be **topological**: cast one ray (any
 direction), take the closest hit face, look at the face-side facing the ray origin,
-and return that side's region. This is O(1 ray), exact when the complex is valid,
-and directly yields the region's attributes (medium properties). **Winding numbers are
-the fallback** for imported or unclean geometry (photogrammetry, CAD soups) and for
-*validating* region assignment, where disagreement between the two flags topology
-errors.
+and return that side's region. This method casts O(1) rays, gives exact answers when the complex is
+valid, and directly yields the region's attributes (medium properties). **Fall back to winding
+numbers** for imported or unclean geometry (photogrammetry, CAD soups). Also use winding numbers to
+*validate* region assignment, because a disagreement between ray casting and winding numbers flags a
+topology error.
 
 *Note (2026-11-26, plan 2026-11-24-bvh W6):* the kernel's `locate` doesn't take the
 closest hit. It sums all crossings of one segment out of the model's box into the regions
@@ -184,8 +184,8 @@ Required queries:
    Manocha 2014 for high-order diffraction in large scenes
    ([HIGHDIFF](https://gamma.cs.unc.edu/HIGHDIFF)); Tsingos et al. 2001 for UTD with
    beam tracing ([Tsingos et al. 2001](https://doi.org/10.1145/383259.383323)).
-4. **Point → nearest point on edge, apex point** for a source/receiver pair: the
-   point on the edge minimising total path length (Fermat). This is a 1D minimisation
+4. **Point → nearest point on edge, apex point**: given a source/receiver pair, this query returns
+   the point on the edge that minimises the total path length (Fermat). This is a 1D minimisation
    per edge, solved in closed form for straight edges.
 
 Implications for the kernel: edges need **stable identity across LODs** (an LOD2
@@ -372,7 +372,7 @@ Possible uses in UberTopo are sensor-placement optimisation (maximise coverage),
 inverse estimation of acoustic material parameters from measured impulse responses,
 and calibration of geometry against field recordings.
 
-Recommendation: **not in the core for v1**. Instead (a) make all queries pure
+We recommend leaving differentiable queries **out of the core for v1**. Instead (a) make all queries pure
 functions of (scene version, parameters, seed) so derivative-free and
 finite-difference optimisers work, and (b) keep the query backend abstraction thin
 enough to add a Dr.Jit/Slang autodiff backend later. Coverage objectives are

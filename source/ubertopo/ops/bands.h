@@ -2,8 +2,8 @@
 
 /** \file
  * A finished mesh cut into bands by parallel cuts (plan
- * docs/plans/2026-12-27-mesh-bands.md). A shape can only bend where it has
- * corners, and a finished box has them only at its ends. */
+ * docs/plans/2026-12-27-mesh-bands.md). A shape can only bend at its corners,
+ * and a finished box has corners only at its ends. */
 
 #include <cstdint>
 #include <optional>
@@ -58,8 +58,8 @@ struct CutBandsResult {
  *
  * - Holes are gone through. Where a cut only touches a hole at one corner, the
  *   face is divided once more, from another corner of the hole.
- * - A corner closer to a cut than a millionth of a band's width, or than 16
- *   rounding steps, is used as it is. So the same call again changes nothing.
+ * - A corner closer to a cut than a millionth of a band's width (or than 16
+ *   rounding steps) is used as it is. So the same call again changes nothing.
  * - Along an axis the new corners have exactly the coordinate asked for.
  * - An edge that a face shares with one that isn't in the list gets the corners
  *   too; the other face isn't divided.

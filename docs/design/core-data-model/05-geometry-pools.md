@@ -116,7 +116,7 @@ class PoolStore {
   not changes to the core columns (DEC-007).
 - **Pool ids are registration order,** so a reordered owner layout breaks old streams (todos.md).
 
-**Precision.** Pools are **not** templated on `Coord`. Curves and surfaces are evaluated
+**Precision.** The code declares no `Coord` template parameter on any pool type. Curves and surfaces are evaluated
 in `double` in the tile frame ([02 §7](02-coordinates-and-predicates.md#7-what-is-not-templated-on-coord)).
 Each entry records a **certified error bound** relative to its definition. The embedding
 check in [01 §8](01-cell-complex.md#8-validation) compares vertex positions against the
@@ -207,8 +207,8 @@ template <typename K> concept CurveKind = requires(const K &k, double t) {
 
 - **Batch evaluation** (`eval_many(span<double>, span<Vec3>)`) is the primary entry point.
   It is per kind, so the virtual call happens once per batch.
-- **Projection and closest point**, plus intersection with planes, are required for
-  imprinting and road junctions. They are implemented per kind, with a generic B-spline
+- Imprinting and road junctions require **projection, closest point** and intersection
+  with planes. These operations are implemented per kind, with a generic B-spline
   fallback.
 - **Library location.** The curve library lives in `ubertopo::curves`. B-splines live in
   UberTopo (DEC-003).

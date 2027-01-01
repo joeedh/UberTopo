@@ -29,7 +29,7 @@ This file compares candidate representations against those needs.
 
 ## 1. Exact NURBS / analytic B-rep
 
-**What it is.** Faces are trimmed parametric surfaces. Edges have 3D curves and
+In this representation, faces are trimmed parametric surfaces. Edges have 3D curves and
 per-face p-curves. This is the industry-standard MCAD model (STEP AP203/214/242).
 
 **Pros.**
@@ -40,7 +40,7 @@ per-face p-curves. This is the industry-standard MCAD model (STEP AP203/214/242)
   B-rep/NURBS subset).
 
 **Cons.**
-- **Surface–surface intersection is the core difficulty.** Marching SSI can
+- Surface–surface intersection (SSI) causes the most difficulty. Marching SSI can
   miss small loops, branch points and tangential intersections. Its result is
   an approximation (a fitted spline) that does not lie exactly on either
   surface. That is why tolerant edges exist (see [kernel survey](kernel-survey.md)).
@@ -59,8 +59,8 @@ build a general NURBS SSI engine.
 
 ## 2. Polyhedral / mesh B-rep (planar faces, polygons with holes)
 
-**What it is.** Same topology as a B-rep, but every face is planar (a polygon
-with holes) or a triangle. Examples: Blender BMesh, CGAL `Surface_mesh`/Nef, and
+A polyhedral B-rep has the same topology as a B-rep, but every face is planar
+(a polygon with holes) or a triangle. Examples: Blender BMesh, CGAL `Surface_mesh`/Nef, and
 the plane-based meshes of EMBER and Campen & Kobbelt.
 
 **Pros.**
@@ -79,11 +79,13 @@ the plane-based meshes of EMBER and Campen & Kobbelt.
   be re-run per LOD, or done once at the finest LOD and simplified.
 - Visual smoothness needs normals, subdivision or displacement.
 
-**Fit.** **High.** This should be the canonical *evaluated* representation.
+Fit: **High.** UberTopo should use the polyhedral B-rep as its canonical
+*evaluated* representation.
 
 ## 3. Implicit surfaces / SDF / F-rep
 
-**What it is.** The geometry is the zero set of a function f(x,y,z). With an
+An implicit representation defines the geometry as the zero set of a function
+f(x,y,z). With an
 SDF, |f| is the distance to the surface. With F-rep (Pasko et al.), functions
 are combined with R-functions or min/max for CSG. Systems include nTop,
 libfive, Fidget, Curv, and GPU SDF engines (see
@@ -121,7 +123,8 @@ roads.
 
 ## 4. Voxels and sparse volumes (OpenVDB / NanoVDB)
 
-**What it is.** A sparse hierarchical grid storing scalars or vectors. Typical
+A sparse voxel representation stores scalars or vectors in a sparse hierarchical
+grid. Typical
 contents: SDF narrow bands, densities, material ids.
 
 **Pros.**
@@ -143,18 +146,19 @@ contents: SDF narrow bands, densities, material ids.
 - Axis-aligned staircase artifacts unless SDF interpolation is used.
 - No explicit topology.
 
-**Fit.** **High for media and coarse proxies. Low for crisp man-made geometry.**
+Sparse voxels suit media and coarse proxies well (**high** fit) but represent crisp
+man-made geometry poorly (**low** fit).
 
 ## 5. Heightfields / TINs / DEMs
 
-This is not in the original brief, but it is critical. Terrain over km² is
+The original brief does not mention heightfields, but UberTopo cannot do without them. Terrain over km² is
 best represented as a **2.5D heightfield**: raster DEMs, or an adaptive TIN
 (triangulated irregular network) with breaklines.
 
 - **Breaklines** are constrained edges in a constrained Delaunay triangulation
   (CDT). Examples: road edges, kerbs, river banks, embankment crests.
-- A **2D exact CDT** (Shewchuk predicates; CGAL/Geogram/Triangle) is the right
-  robust tool here. It is easier than 3D Booleans.
+- Use a **2D exact CDT** (Shewchuk predicates; CGAL/Geogram/Triangle) here
+  because it is robust. A 2D CDT is easier to build than 3D Booleans.
 - Overhangs, caves and bridges break 2.5D. They are handled as separate 3D
   objects (bridges) or local SDF/voxel edits (cliffs, caves) stitched to the
   heightfield.
@@ -164,8 +168,8 @@ the B-rep (see [tessellation](tessellation-lod.md)).
 
 ## 6. Subdivision surfaces
 
-**What it is.** Catmull–Clark or Loop control meshes whose limit is a smooth
-surface. Implementations include OpenSubdiv (Pixar, Apache-2.0) and Rhino SubD.
+A subdivision surface is a Catmull–Clark or Loop control mesh whose limit is a
+smooth surface. Implementations include OpenSubdiv (Pixar, Apache-2.0) and Rhino SubD.
 
 **Pros.**
 - Smooth organic shapes from coarse cages.
@@ -197,7 +201,8 @@ Real sites will be surveyed with LiDAR, photogrammetry and Gaussian splatting.
   layer: replace a noisy building scan with a fitted procedural building, keep
   the scan as visual texture.
 
-**Fit.** An **ingest path**, not a core representation. The core must accept
+Fit: UberTopo should treat this data as an **ingest path**, not as a core
+representation. The core must accept
 "mesh soup with semantic labels" as input and produce consistent geometry
 (wrap, fit or simplify).
 
@@ -227,12 +232,12 @@ No single representation fits UberTopo. The recommended architecture keeps
 
 Key properties:
 
-1. **The procedural graph is authoritative.** Geometry at any LOD is a *cache*
-   of an evaluation. This removes the need for "edit the evaluated B-rep and
+1. **Treat the procedural graph as the source of truth.** UberTopo treats evaluated geometry at every
+   LOD as a *cache* that it can rebuild from the graph. This removes the need for "edit the evaluated B-rep and
    keep history consistent" (the persistent naming problem). It also allows
    LOD to be an evaluation parameter instead of a post-process.
-2. **The polyhedral B-rep is the integration layer.** Every consumer ultimately
-   needs faces, edges and attributes. Planar faces with holes keep counts low,
+2. **Consumers integrate through the polyhedral B-rep.** In the end, every
+   consumer needs faces, edges and attributes. Planar faces with holes keep counts low,
    and polyhedral Booleans can be exact.
 3. **Curved geometry lives as analytic carriers attached to faces and edges.**
    Each carries an id plus parameters: a clothoid alignment, a cylinder, a
@@ -266,8 +271,8 @@ Key properties:
 
 Robust Booleans via **arrangements** naturally produce a *cell complex*. Faces
 separate cells, and each cell gets a winding-number or label vector (Zhou et
-al. 2016; EMBER; Lévy's Weiler model). That is a **3D cell complex**, which is
-exactly what a non-manifold B-rep with regions or volumes stores. Keeping the
+al. 2016; EMBER; Lévy's Weiler model). A non-manifold
+B-rep with regions or volumes stores such a **3D cell complex**. Keeping the
 arrangement as a first-class structure has several benefits:
 
 - multi-material buildings (wall core vs. cladding vs. air gap) with shared

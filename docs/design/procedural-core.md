@@ -16,7 +16,7 @@ and [determinism-and-identity.md](../research/procedural-systems/determinism-and
 - This doc covers **the core every procedural generator would rely on**, not the generators.
 - Out of scope: roads, buildings, terrain, vegetation, water (see `research/environment-generation/`),
   the node editor UI, and sensor simulators.
-- Three layers, each usable without the ones above it:
+- The design has three layers, and each layer works without the layers above:
 
 ```
  generators (roads, buildings, terrain, ...)        <- derived systems, not in this doc
@@ -59,7 +59,7 @@ coredcc's `GraphDef`). [procedural-code-layout.md](procedural-code-layout.md) sa
 > systems, and maybe a shared sampling system. This is just the core systems other procedural
 > generators might rely on.
 
-Readings below are **mine**, not the owner's, and are open to correction.
+The readings below are my own interpretations, not statements by the owner, and the owner may correct them.
 
 ### 2.1 Owner decisions on the first draft (2026-12-05, verbatim)
 
@@ -100,7 +100,7 @@ supply or the previous evaluation's output. The owner answered:
 My readings, open to correction:
 
 - **Feedback edges are the only way to close a cycle.** Untagged cycles are errors in both modes.
-- **The one-frame delay is the cycles-off behaviour** of a feedback edge: one pass, reading the
+- With cycles off, a feedback edge causes a one-frame delay: the evaluator makes one pass and reads the
   previous evaluation's output through an explicit state input (§3.5).
 - **The owner's parenthesis** "(if cycles were on they'd run only once)" I read as: a
   one-frame-delay system is a cycle that runs for a single iteration. So cycles on with
@@ -137,8 +137,8 @@ first in the evaluator's plan (its §5, step 8).
   edit. The graph then evaluates to an inconsistent state with no dependency edge to explain it.
   A wired ID has an edge, so invalidation follows it and the solver can check existence on that edge.
 - **Typing (owner: hard error):** `Ref<Kind>` is a distinct socket type, never a string or
-  integer. Only nodes produce it. A literal `Ref` parameter is a **compile error**, not a
-  warning, and the resolve nodes are the only way in.
+  integer. Only nodes produce it. The compiler reports a literal `Ref` parameter as an
+  **error**, not a warning, so only the resolve nodes can produce a `Ref`.
 - **The exceptions ("almost always"):** IDs that originate outside the network.
   - External feature IDs (OSM way, cadastral parcel).
   - Override-layer anchors and user selections.
@@ -192,8 +192,8 @@ first in the evaluator's plan (its §5, step 8).
   - A node's ids are made from its depth in nested groups, its node ID and the discriminator.
   - When a value leaves a group, the ids made in that group become `H(group node, id)`, and the value keeps the pair.
     When it enters the group again, they are changed back. Ids made elsewhere stay as they are.
-  - Two instances of one group never collide outside it. Renaming an instance, or moving it on the canvas, changes no
-    ids. **Moving nodes into a group or out of one does,** and also the place of their feedback state.
+  - Two instances of one group never collide outside it. Ids stay the same when you rename an instance or move the
+    instance on the canvas. Moving a node into or out of a group does change the node's ids and the place of the node's feedback state.
 - **Caching:** the key of an op is its version, node ID, depth, parameters and the hashes of its
   inputs, which cover the depths of their ids. There is no version of the definition in it, and no determinism
   tier yet (§3.11). Two instances with equal inputs at the same depth share the results. At another depth every op runs again,
@@ -252,11 +252,11 @@ first in the evaluator's plan (its §5, step 8).
 - **With cycles on**, the compiler finds strongly connected components (Tarjan). Each must
   **declare its iteration policy**: `max_iterations` (mandatory), an optional convergence
   predicate, and the update order (Jacobi or Gauss-Seidel, in a fixed canonical node order).
-  - The component is **lowered** to a bounded `iterate_until` in the IR. The evaluator itself
+  - The compiler **lowers** the component to a bounded `iterate_until` in the IR. The evaluator itself
     still sees only an acyclic graph.
   - Each iteration's state is a value with its own key, so an edit reuses the iterations whose
     inputs are unchanged.
-- **Non-convergence** is a diagnostic carrying the last iterate. It is never silent, and the
+- **Non-convergence** is a diagnostic carrying the last iterate. The evaluator always reports non-convergence, and the
   result is still deterministic.
 - **Nothing couples outside the graph, in either mode.** A read of a value the reader's own
   downstream nodes produce is a cycle, however it got there. For spatial-index reads (§3.8) the
@@ -271,7 +271,7 @@ first in the evaluator's plan (its §5, step 8).
   - It shows in the UI, and an evaluation diff reports a head update that adds or removes it.
   - An instance may assert `require_no_feedback`, a compile error if the group gains feedback.
     This gives a consumer a guarantee, and it is checked, so it cannot lie.
-  - A cycles-off run does **not** refuse a group with feedback. It runs one pass on its state.
+  - With cycles off, the evaluator still accepts a group with feedback and runs one pass on the group's state.
 - **Recursion** of a group into itself is a cycle in the call graph, and is out of the first
   version (OI-PC-3).
 - This reconciles the research recommendation (§6 of the evaluation doc: the outer graph stays
@@ -308,7 +308,7 @@ first in the evaluator's plan (its §5, step 8).
 
 ### 3.8 Dependencies are dynamic and region-keyed
 
-- **Accepted by the owner.** This is the contract between L1 and L2, and is easy to miss.
+- The owner has accepted this rule. The rule is part of the contract between L1 and L2, and a reader can easily miss the rule.
 - A node that queries the world records **what it read**: a region (and LOD) of space, a set of
   keys, or a column. An edit then invalidates only readers whose recorded reads intersect it.
 - Without this, one road edit invalidates every scatter node that touched the spatial index.

@@ -44,8 +44,8 @@ struct OverWater {
 };
 
 /** Finds all stretches, in their order along the road. @p rows gets the heights of the raised line. False, with the
- * fault, if the road can't be made or if water is too close to where the road leaves the tile. The water has to be that
- * of the terrain. */
+ * fault, if the road can't be made or if water is too close to where the road leaves the tile. @p water has to be the
+ * water of @p terrain. */
 bool find_over_water(const terrain::Terrain &terrain, const Water &water, const shape::Path &path,
                      const road::Lanes &lanes, const CrossingSettings &settings, Vector<OverWater> &out,
                      Vector<shape::HeightRow> &rows, road::FitFault &fault);

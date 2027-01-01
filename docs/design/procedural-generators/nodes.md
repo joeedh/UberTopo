@@ -15,7 +15,7 @@ How to read the tables:
   `ident/id.h` already does. The "Id discriminator" column gives the last part. "Kept" means no new ids.
 - **Effort:** S, M or L, relative to each other.
 - Every node takes whole collections, so one node handles one footprint or ten thousand.
-- **Kind** says what a node becomes in the IR (proposed):
+- The **Kind** column gives the IR form that each node would take (proposed):
   - **Op:** an entry in the op table, with a version, typed inputs and outputs, an id rule and a C++ function.
   - **Structural:** part of the IR itself, because the evaluator has to understand it. `switch` runs only the
     chosen branch, and a group with a `row` input runs once for each row of a table.
@@ -166,9 +166,9 @@ and [procedural-placements.md](../procedural-placements.md) says how to use them
 
 - **Mirroring an instance** costs nothing: the placement record carries a mirrored flag. `shape.mirror` is only
   for building one symmetric part, such as a tower's cross-arm.
-- **Arrays make frames, not geometry.** `place.at` then decides what stands on them.
+- An array node outputs only frames, without geometry. A later `place.at` node chooses the object for each frame.
 - **A fence is a swept line,** so an `extrude` for open outlines isn't needed.
-- **No guessed ops are left in the tests.** The last ones, for G3, went with plan 7.
+- The tests no longer contain any guessed ops. Plan 7 removed the last guessed ops, which were for G3.
 
 ### Stage 3. Terrain and roads (completes G3)
 
@@ -245,9 +245,9 @@ All of these are built, by [plan 8](../../plans/2026-12-27-vegetation-stand.md).
 ### After the minimum set
 - **Straight skeleton**: built in plan 10, with `profile.inset` and roofs on any outline. Parcels need streets first.
 - **Boolean node** over `csg/`. The engine exists, so this is mostly a wrapper. No generator above needs it.
-- **Curved sweep**, **loft**, **thicken**, **bevel**, and a general **split face**. None of G1 to G5 uses
-  them.
-- **Mate solver** for closed loops, **attribute transfer by distance**, and the script language.
+- No generator from G1 to G5 needs the following operations, so we have deferred them: curved sweep, loft,
+  thicken, bevel and a general split face.
+- The list of deferred work also has a **mate solver** for closed loops, **attribute transfer by distance** and the script language.
 
 ## 4. Check of the order
 

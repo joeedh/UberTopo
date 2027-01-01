@@ -42,8 +42,8 @@ struct Islands {
 };
 
 /**
- * The islands of each layout on @p k, in the order of layouts(). Only @p faces get an entry, or all live faces if it is empty. It
- * always reads the whole complex, as the connection between two faces can be anywhere.
+ * The islands of each layout on @p k, in the order of layouts(). Only @p faces get an entry, or all live faces if it is empty.
+ * The function always reads the whole complex, because any part of the complex may connect two faces.
  *
  * The rules are those of build_chart_set() (chart/chart_set.h), with its default options:
  *  - an edge joins its faces if it has exactly two, and isn't a seam;
@@ -81,8 +81,8 @@ struct KeptIslands {
  *    faces to that of the face they follow.
  *  - **The exception:** new faces can be cut off from the island of the face they follow, for example the patch at the corner of
  *    a chamfer that follows a face it doesn't touch. They would become an island of their own. Instead they join the
- *    island beside them, across the longest edge between them and a face that isn't cut off. Of two edges of the same length it is
- *    the one with the smaller id. If that edge is a seam, it no longer is.
+ *    island beside them, across the longest edge between them and a face that isn't cut off. When two such edges have the same
+ *    length, the edge with the smaller id wins. A seam on the winning edge is removed.
  *  - New faces that follow a face without an entry in @p before count as cut off too.
  *  - Old faces without an entry, and faces that an unwrap leaves out, are ignored, with their edges.
  *

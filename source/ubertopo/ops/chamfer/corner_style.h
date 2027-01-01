@@ -39,7 +39,7 @@ struct CornerStyleSolution {
   ident::PersistentId id;
   /** For a refusal, one sentence. */
   std::string message;
-  /** Not a refusal: solve_corner() may have a way. */
+  /** A misfit does not refuse the corner, because solve_corner() may still find a way to build the corner. */
   CornerMisfit misfit = CornerMisfit::None;
   /** The corner, if the style fits. It has no patch if the chamfers' ends meet without one. */
   CornerWay way;

@@ -149,8 +149,8 @@ struct Input {
   }
 };
 
-/** Reads the faces of @p leaves into @p out. *bad_leaf names the operand of a
- * failure, if it is one's (it is not set if their common box is too large). */
+/** Reads the faces of @p leaves into @p out. When one operand causes a failure,
+ * *bad_leaf names that operand. *bad_leaf stays unset if the common box of the operands is too large. */
 CsgCode read_operands(std::span<const Operand> leaves, Input &out, uint32_t *bad_leaf = nullptr);
 
 } // namespace ubertopo::csg

@@ -267,7 +267,7 @@ inline Faults bad_drive_end(const SiteScene &s, const SitePlan &plan, DriveEnd *
     const double side = beside * i / 8;
     double open = 0, twice = 0, on_road = 0, covered = 0, last = NAN;
     bool is_road = false;
-    /* it begins behind the bend, and the road is reached after 0.5 m of nothing else */
+    /* The start lies behind the bend. Only after 0.5 m with no other surface does the road appear. */
     double on = 4, road = 0;
     for (; on < kFarthest && road < 0.5; on += kStep) {
       const double px = from.x + x * on - y * side, py = from.y + y * on + x * side;

@@ -33,8 +33,8 @@ CGA combines split grammars with **mass modeling** (extrude, union of volumes, r
 scope — moving from 3D to 2D), and **occlusion queries** (a rule can ask whether its scope is
 inside/overlapping other geometry — the first, limited, context sensitivity). It is sequential
 in rule application but each derivation is a **shape tree** whose leaves are terminals
-([ACM](https://dl.acm.org/doi/10.1145/1141911.1141931)). CGA is the language behind CityEngine
-(see [survey-dcc-and-engine-systems.md](survey-dcc-and-engine-systems.md)).
+([ACM](https://dl.acm.org/doi/10.1145/1141911.1141931)). CityEngine uses CGA as its language
+(see the [survey of DCC and engine systems](survey-dcc-and-engine-systems.md)).
 
 ### 1.4 Visual editing and locators (Lipp, Wonka, Wimmer 2008)
 "Interactive visual editing of grammars for procedural architecture" introduced direct
@@ -85,8 +85,8 @@ staged evaluation** — the same direction Blender reached in 5.0 with closures 
 - Havemann 2005, **Generative Modeling Language (GML)**: a stack-based (PostScript-like)
   language whose primitives are **Euler operators on a B-rep** (combined B-reps with smooth/sharp
   edges), with the modeling history being the program
-  (PhD thesis, TU Braunschweig, 2005 †). The closest academic precedent
-  to "procedural modeling on top of a real B-rep kernel" — which is what UberTopo is.
+  (PhD thesis, TU Braunschweig, 2005 †). GML is the closest academic precedent for UberTopo,
+  because both do procedural modeling on top of a real B-rep kernel.
 
 ### 1.9 Floor plans
 Merrell, Schkufza & Koltun 2010: Bayesian network for room program + stochastic optimization
@@ -205,8 +205,8 @@ Survey: *3D Scene Generation: A Survey* (2025) covers LLM-to-procedural approach
 ([arXiv 2505.05474](https://arxiv.org/abs/2505.05474)).
 
 Consistent findings across this literature:
-- LLMs are good at **high-level structure, semantic intent, and parameter selection**; they are
-  poor at low-level geometric correctness. Pairing them with **constraint solvers** and
+- LLMs perform well when asked for **high-level structure, semantic intent, or parameter
+  choices**, but they often get low-level geometry wrong. Pairing them with **constraint solvers** and
   **typed, validated IRs** dramatically raises success rates (Holodeck, Proc3D, Procedura).
 - Verbose, side-effectful host APIs (bpy) are brittle targets; small typed DSLs with good
   error messages and named, semantically meaningful parts are good targets.

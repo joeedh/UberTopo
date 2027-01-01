@@ -16,7 +16,7 @@ Research status: November 2026, web search plus prior knowledge.
   breaklines, not by mean elevation.
 - **Acoustic ground effect.** Ground impedance (flow resistivity, porosity, layering) together with
   source/receiver height sets the ground-reflection interference dip, typically in the 200 Hz–1 kHz
-  band. That is exactly where drone harmonics sit. So **ground type matters as much as
+  band. Drone harmonics fall in exactly that band. So **ground type matters as much as
   shape** for microphone arrays. Terrain shape also creates diffraction over ridges and
   barriers, and focusing/shadowing combined with wind and temperature gradients.
 - **Microphone/camera siting.** Slope, aspect, soil and access for sensor placement; hilltops for
@@ -66,9 +66,9 @@ Galin et al. 2019 (below) discuss these trade-offs at length.
   terrain modeling using hydraulic erosion" (https://doi.org/10.2312/SCA/SCA08/201-210). Particle
   ("droplet") erosion is a popular cheap variant. These give gullies and alluvial fans at
   hill scale, but not mountain-range structure.
-- **Stream power law + uplift (geomorphology)**: dz/dt = U − K·A^m·S^n, where A is drainage area
-  and S is slope. Cordonnier, Braun, Cani, Benes, Galin, Peytavie, Guérin 2016, "Large scale
-  terrain generation from tectonic uplift and fluvial erosion" (CGF,
+- The **stream power law with uplift (geomorphology)** evolves height as dz/dt = U − K·A^m·S^n,
+  where A is drainage area and S is slope. Cordonnier, Braun, Cani, Benes, Galin, Peytavie,
+  Guérin 2016, "Large scale terrain generation from tectonic uplift and fluvial erosion" (CGF,
   https://doi.org/10.1111/cgf.12820), was the first graphics method to combine uplift and fluvial
   erosion. It produces realistic dendritic drainage, ridges and peaks at 10–100 km scale. It
   uses an implicit solver over a stream graph (Braun & Willett 2013, FastScape,
@@ -112,19 +112,19 @@ Galin et al. 2019 (below) discuss these trade-offs at length.
   Copernicus DEM, CVPRW 2025, https://arxiv.org/abs/2504.07210); **Terrain Diffusion** (Goslin,
   Dec 2025, https://arxiv.org/abs/2512.08309): a hierarchical diffusion stack with "InfiniteDiffusion"
   for unbounded, real-time terrain. See [ml-generation.md](ml-generation.md) for the critique.
-  In short, these are good at *appearance-level realism* but give **no hydrological
-  consistency guarantee**, and resolution is usually ≥ 30 m.
+  These models produce terrain that looks realistic, but they give **no guarantee of hydrological
+  consistency**, and their resolution is usually ≥ 30 m.
 
 ### 3.5 Terrain amplification (adding detail to coarse real DEMs)
 This is critical for UberTopo. Real data is 30 m globally (Copernicus/FABDEM), while sites need
 0.5–1 m.
 - Paris et al. 2019, "Terrain amplification with implicit 3D features" (ACM TOG,
   https://doi.org/10.1145/3342765), adds 3D features (arches, overhangs) to heightfields.
-- Simpler and robust: **constrained fractal amplification**. Interpolate the coarse DEM, add
-  band-limited noise whose spectrum continues the measured DEM's power-spectral slope (terrain
-  roughness spectra are roughly power law), and **pin** the amplified surface to known breaklines
-  (roads, rivers, building pads) and to any high-resolution data (3DEP 1 m, local LiDAR). Then run
-  short hydraulic/thermal erosion passes for plausible micro-drainage.
+- A simpler and more robust method is **constrained fractal amplification**. Interpolate the coarse
+  DEM, add band-limited noise whose spectrum continues the measured DEM's power-spectral slope
+  (terrain roughness spectra are roughly power law), and **pin** the amplified surface to known
+  breaklines (roads, rivers, building pads) and to any high-resolution data (3DEP 1 m, local
+  LiDAR). Then run short hydraulic/thermal erosion passes for plausible micro-drainage.
 - Use land cover to modulate micro-relief: agricultural fields smooth, forest floors with hummocks
   and deadfall, urban flat pads.
 

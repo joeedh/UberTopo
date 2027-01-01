@@ -166,4 +166,4 @@ Plans must be pressure-tested by a fresh-context agent before implementation.
 ## Research (`research/`)
 
 - [research/index.md](research/index.md) — The index of all research documents
-- [research/README.md](research/README.md) — **Start here.** What the research says about the requirements, the architecture that follows from it, open questions
+- [research/README.md](research/README.md) — Start with this page. It reports what the research found about the requirements, proposes an architecture and lists the open questions
