@@ -127,12 +127,16 @@ bool body_of_mesh(const TriangleMesh &mesh, const Pieces &pieces, const Implicit
   Vector<PersistentId> face_ids;
   for (int t = 0; t < triangles; t++) {
     if (mesh.owner[t] >= int32_t(names.parts.size())) {
+      fault.triangles.append(uint32_t(t));
       return fail(t, "a part of the model has no name and no material");
     }
   }
   uint32_t bent = 0; /* always 0: triangles are flat */
   BodyFault refused;
   if (!build_body(parts_of(mesh, pieces, names, face_ids), out, bent, refused)) {
+    for (const uint32_t face : refused.faces) {
+      fault.triangles.append(face);
+    }
     return fail(refused.faces.size() ? int(refused.faces[0]) : -1,
                 refused.text.size() ? refused.text : string("the spaces of the body don't fit its faces"));
   }

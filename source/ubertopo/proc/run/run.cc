@@ -29,6 +29,25 @@ static void add_build(Hasher128 &h, const OpDef &op)
   }
 }
 
+/* ---- What an op shows when it fails ---- */
+
+void OpCall::show_partial(litestl::util::function_ref<bool(PartialMesh &)> make)
+{
+  if (!failed_ || partial_available_) {
+    return;
+  }
+  if (!wants_partial_) {
+    partial_available_ = true;
+    return;
+  }
+  auto mesh = std::make_shared<PartialMesh>();
+  if (make(*mesh) && mesh->sound()) {
+    mesh->hash = mesh->content_hash();
+    partial_available_ = true;
+    partial_ = std::move(mesh);
+  }
+}
+
 /* ---- Values that ops keep ---- */
 
 Hash128 OpCall::kept_key(std::string_view kind, const Hash128 &key) const
@@ -626,6 +645,7 @@ bool Runner::call_op(Task t, int n, OpCall &call, Vector<Datum, 1> &out)
   call.id_depth_ = rule_.depth_in_id ? depth : 0;
   call.max_ids_ = limits_.max_ids;
   call.cache_ = cache_.limit() > 0 ? &cache_ : nullptr;
+  call.wants_partial_ = partial_results_;
   call.given_.resize(op.outputs.size());
   op.fn(call);
   stats.kept_made += call.kept_made_;
@@ -637,7 +657,10 @@ bool Runner::call_op(Task t, int n, OpCall &call, Vector<Datum, 1> &out)
       append(message, view(op.inputs[call.blamed_].name));
       append(message, view(origin(t.frame, node.inputs[call.blamed_].source)));
     }
-    return fail(t.frame, node.id, ErrorCode::OpFailed, std::move(message));
+    fail(t.frame, node.id, ErrorCode::OpFailed, std::move(message));
+    result_.error.partial_available = call.partial_available_;
+    result_.error.partial = std::move(call.partial_);
+    return false;
   }
 
   OutputBook book(table_, rule_, depth, call.inputs_, call.made_, document);

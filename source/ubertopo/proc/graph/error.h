@@ -5,7 +5,11 @@
 
 #include "ubertopo/proc/text/text.h"
 
+#include <memory>
+
 namespace ubertopo::proc {
+
+struct PartialMesh;
 
 enum class ErrorCode : uint8_t {
   None,
@@ -78,6 +82,10 @@ struct Error {
   /** From 1; 0 when the error isn't about a line. */
   int line = 0;
   string message;
+  /** OpFailed: the op can show what it had made until then (OpCall::show_partial()). */
+  bool partial_available = false;
+  /** Only with RunOptions::partial_results: that, or null. */
+  std::shared_ptr<const PartialMesh> partial;
 
   /** For people: `line 12, d1/41: ...`. */
   string describe() const;

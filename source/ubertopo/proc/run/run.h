@@ -118,6 +118,10 @@ struct RunOptions {
    * the option on leaves results, hashes, statistics and cache contents unchanged. Filling takes about 3 ms for 10,000
    * copied parts with different keys, also if the cache has everything. */
   bool copy_row_keys = false;
+  /** An op that fails may give what it had made until then, for a host to show (Error::partial). That can take as long
+   * as the op itself. Values, hashes, cache contents and the errors' texts stay the same. RunLimits::max_bytes doesn't
+   * count it. */
+  bool partial_results = false;
   /** For tests. */
   RuleSwitches rule;
 };

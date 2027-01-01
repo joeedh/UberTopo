@@ -14,7 +14,8 @@ target_link_libraries(ubertopo_ident INTERFACE util)
 # proc/: the procedural graph's IR, its text form and the op table (plan
 # 2026-12-23-bridge-spike). A run part: no coredcc, and no geometry either (DEC-027).
 add_library(ubertopo_proc STATIC
-  proc/graph/check.cc proc/graph/op_table.cc proc/graph/row_groups.cc proc/graph/script.cc proc/graph/values.cc
+  proc/graph/check.cc proc/graph/op_table.cc proc/graph/partial_mesh.cc proc/graph/row_groups.cc proc/graph/script.cc
+  proc/graph/values.cc
   proc/nodes/columns/collection.cc proc/nodes/columns/collection_form.cc proc/nodes/columns/collection_ops.cc
   proc/nodes/columns/column_call.cc proc/nodes/columns/column_choice.cc proc/nodes/columns/column_ops.cc
   proc/nodes/columns/compare.cc proc/nodes/columns/join_equal.cc proc/nodes/columns/number_ops.cc
@@ -119,11 +120,12 @@ add_library(ubertopo_shape STATIC
   shape/deform/band_cuts.cc shape/deform/band_inputs.cc shape/deform/deform_ops.cc shape/deform/move_bands.cc
   shape/deform/place_ops.cc shape/deform/volume_check.cc
   shape/draw/body_copies.cc shape/draw/body_kinds.cc shape/draw/body_search.cc shape/draw/drawn_faces.cc
-  shape/draw/kept_triangles.cc shape/draw/placed_faces.cc shape/draw/placed_mesh.cc shape/draw/surface_normals.cc
-  shape/draw/tessellated_body.cc
+  shape/draw/kept_triangles.cc shape/draw/partial_faces.cc shape/draw/placed_faces.cc shape/draw/placed_mesh.cc
+  shape/draw/surface_normals.cc shape/draw/tessellated_body.cc
   shape/faces/extrude.cc shape/faces/openings.cc shape/faces/openings_check.cc shape/faces/roof.cc
   shape/faces/roof_slopes.cc shape/faces/shape.cc shape/faces/shape_faces.cc shape/faces/shape_maker.cc shape/faces/shape_ops.cc
-  shape/implicit/implicit_body.cc shape/implicit/implicit_ops.cc shape/implicit/implicit_report.cc
+  shape/implicit/implicit_body.cc shape/implicit/implicit_ops.cc shape/implicit/implicit_partial.cc
+  shape/implicit/implicit_report.cc
   shape/join/join_parts.cc shape/join/placed_part.cc shape/join/realize.cc
   shape/overlap/part_overlaps.cc shape/overlap/part_solid.cc
   shape/path/alignment_ops.cc shape/path/bends.cc shape/path/chords.cc shape/path/footprints.cc
