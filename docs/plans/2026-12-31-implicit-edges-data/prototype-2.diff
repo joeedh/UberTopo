@@ -1,0 +1,404 @@
+diff --git a/source/ubertopo/implicit/mesh/contour.cc b/source/ubertopo/implicit/mesh/contour.cc
+index 4475d86c..584afa3e 100644
+--- a/source/ubertopo/implicit/mesh/contour.cc
++++ b/source/ubertopo/implicit/mesh/contour.cc
+@@ -9,6 +9,8 @@
+ #include "ubertopo/implicit/eval/owner.h"
+ #include "ubertopo/implicit/mesh/cycles.h"
+ 
++#include <cstdlib>
++
+ namespace ubertopo::implicit {
+ 
+ static constexpr double kSlopeStep = 1e-4;     /* in cells */
+@@ -496,7 +498,8 @@ void solve_planes(const double (&m)[3][3], const double (&r)[3], double (&y)[3])
+       }
+     }
+   }
+-  const double least = kCutoff * larger(larger(a[0][0], a[1][1]), a[2][2]);
++  static const double cut = getenv("UT_CUT") ? atof(getenv("UT_CUT")) : kCutoff;
++  const double least = cut * larger(larger(a[0][0], a[1][1]), a[2][2]);
+   y[0] = y[1] = y[2] = 0;
+   for (int i = 0; i < 3; i++) {
+     if (a[i][i] > least) {
+@@ -508,6 +511,13 @@ void solve_planes(const double (&m)[3][3], const double (&r)[3], double (&y)[3])
+   }
+ }
+ 
++/* CLAUDENOTE: experiment, never commit */
++static double leave_limit()
++{
++  static const double l = getenv("UT_LEAVE") ? atof(getenv("UT_LEAVE")) : -kMargin;
++  return l;
++}
++
+ namespace {
+ 
+ /** The crossing points of one cycle, in the coordinates of its cell. */
+@@ -517,7 +527,7 @@ struct CyclePoints {
+   const double *normal[12];
+ 
+   /** The point nearest to the planes through the points, counted from their mean, and kept in the cell. */
+-  void place(double (&vertex)[3]) const
++  void place(double (&vertex)[3], double (&kept)[3]) const
+   {
+     double mean[3] = {}, m[3][3] = {}, r[3] = {}, y[3];
+     for (int i = 0; i < count; i++) {
+@@ -541,15 +551,18 @@ struct CyclePoints {
+     }
+     solve_planes(m, r, y);
+     for (int a = 0; a < 3; a++) {
+-      vertex[a] = smaller(larger(mean[a] + y[a], kMargin), 1 - kMargin);
++      kept[a] = smaller(larger(mean[a] + y[a], kMargin), 1 - kMargin);
++      vertex[a] = smaller(larger(mean[a] + y[a], -leave_limit()), 1 + leave_limit());
+     }
+   }
+ };
+ 
+ } // namespace
+ 
++util::Vector<CellPoint> g_kept;
+ void place_vertices(const MeshInput &input, const Crossings &crossings, const BlockMap &map, ContourMesh &mesh)
+ {
++  g_kept.resize(mesh.vertices.size());
+   const auto place_block = [&](int32_t number) {
+     const Block &block = crossings.blocks[number];
+     Surroundings around(map, block.first);
+@@ -574,8 +587,9 @@ void place_vertices(const MeshInput &input, const Crossings &crossings, const Bl
+       const int32_t first = block.first_vertex + block.vertex[c];
+       const int32_t x = block.first[0] + cell[0], y = block.first[1] + cell[1], z = block.first[2] + cell[2];
+       for (int i = 0; i < cycles.count; i++) {
+-        double at[3];
+-        points[i].place(at);
++        double at[3], kept[3];
++        points[i].place(at, kept);
++        g_kept[first + i] = {{x + kept[0], y + kept[1], z + kept[2]}};
+         mesh.vertices[first + i] = {{x + at[0], y + at[1], z + at[2]}};
+         mesh.vertex_keys[first + i] = cell_key(x, y, z) << 2 | uint64_t(i);
+       }
+@@ -625,6 +639,14 @@ public:
+     for (int i = 0; i < count_; i++) {
+       const Quad &q = quads_[i];
+       const double ac = std::fabs(middles_.value[2 * i]), bd = std::fabs(middles_.value[2 * i + 1]);
++      static const double tie = getenv("UT_TIE") ? atof(getenv("UT_TIE")) : 0;
++      if (tie > 0 && std::fabs(ac - bd) < tie * input_.grid.cell) {
++        const double ha = least_height(q, 0), hb = least_height(q, 1);
++        if (std::min(ha, hb) < 0.5 * std::max(ha, hb)) {
++          split(q, hb > ha);
++          continue;
++        }
++      }
+       split(q, std::fabs(ac - bd) < 1e-6 * input_.grid.cell ? shorter_bd(q) : bd < ac);
+     }
+     count_ = middles_.count = 0;
+@@ -657,6 +679,26 @@ private:
+     return n[0][0] * n[1][0] + n[0][1] * n[1][1] + n[0][2] * n[1][2] < 0;
+   }
+ 
++  /** The smallest height of the two triangles along the diagonal from corner @p i. */
++  double least_height(const Quad &q, int i) const
++  {
++    double least = 1e9;
++    for (int side = 0; side < 2; side++) {
++      const double *a = point(q, i), *b = point(q, i + 1 + side), *c = point(q, i + 2 + side);
++      double l = 0, area = 0;
++      const double *e[3] = {a, b, c};
++      for (int j = 0; j < 3; j++) {
++        const double *p = e[j], *r = e[(j + 1) % 3];
++        l = std::max(l, std::sqrt((p[0] - r[0]) * (p[0] - r[0]) + (p[1] - r[1]) * (p[1] - r[1]) + (p[2] - r[2]) * (p[2] - r[2])));
++        const int k = (j + 1) % 3, m = (j + 2) % 3;
++        const double n = (b[k] - a[k]) * (c[m] - a[m]) - (b[m] - a[m]) * (c[k] - a[k]);
++        area += n * n;
++      }
++      least = std::min(least, l > 0 ? std::sqrt(area) / l : 0);
++    }
++    return least;
++  }
++
+   double length(const Quad &q, int i) const
+   {
+     const double *a = point(q, i), *b = point(q, i + 2);
+diff --git a/source/ubertopo/implicit/mesh/mesher.cc b/source/ubertopo/implicit/mesh/mesher.cc
+index 7cc3a5b4..be27e3d7 100644
+--- a/source/ubertopo/implicit/mesh/mesher.cc
++++ b/source/ubertopo/implicit/mesh/mesher.cc
+@@ -1,7 +1,10 @@
+ #include "ubertopo/implicit/mesh/mesher.h"
+ 
+ #include <algorithm>
++#include <chrono>
+ #include <cmath>
++#include <cstdio>
++#include <cstdlib>
+ 
+ #include "ubertopo/implicit/mesh/clean.h"
+ #include "ubertopo/implicit/mesh/contour.h"
+@@ -113,6 +116,70 @@ static bool make_input(const MeshOptions &options, MeshInput &input, MeshFault &
+   return !fault;
+ }
+ 
++extern util::Vector<CellPoint> g_kept;
++static ContourMesh g_today;
++static double turn_of(const util::Vector<CellPoint> &at, const uint32_t *c, const double *n)
++{
++  const double *p = at[c[0]].at, *q = at[c[1]].at, *r = at[c[2]].at;
++  const double u[3] = {q[0] - p[0], q[1] - p[1], q[2] - p[2]}, v[3] = {r[0] - p[0], r[1] - p[1], r[2] - p[2]};
++  return (u[1] * v[2] - u[2] * v[1]) * n[0] + (u[2] * v[0] - u[0] * v[2]) * n[1] + (u[0] * v[1] - u[1] * v[0]) * n[2];
++}
++static void fold_pass(const MeshInput &input, const Crossings &crossings, const BlockMap &map, ContourMesh &mesh)
++{
++  const int mode = getenv("UT_FOLD") ? atoi(getenv("UT_FOLD")) : 0;
++  const auto differs = [&](uint32_t v) {
++    const double *a = mesh.vertices[v].at, *b = g_kept[v].at;
++    return a[0] != b[0] || a[1] != b[1] || a[2] != b[2];
++  };
++  const double eps = 1e-9;
++  const auto count = [&](const util::Vector<CellPoint> &at, const util::Vector<uint32_t> &corners) {
++    size_t n = 0;
++    for (size_t t = 0; t < corners.size() / 3; t++) {
++      n += turn_of(at, &corners[3 * t], crossings.all[t / 2].normal) < -eps;
++    }
++    return n;
++  };
++  ContourMesh today;
++  today.vertices = g_kept;
++  today.vertex_keys = mesh.vertex_keys;
++  today.corners = mesh.corners;
++  today.face_keys = mesh.face_keys;
++  today.owner = mesh.owner;
++  make_triangles(input, crossings, map, today);
++  g_today = today;
++  const size_t now = count(today.vertices, today.corners), free = count(mesh.vertices, mesh.corners);
++  size_t back = 0, rounds = 0, left_after_first = 0;
++  const auto t0 = std::chrono::steady_clock::now();
++  util::Vector<uint8_t> mark;
++  mark.resize(mesh.vertices.size());
++  size_t moved_before = 0;
++  for (uint32_t v = 0; v < uint32_t(mesh.vertices.size()); v++) moved_before += differs(v);
++  while (mode) {
++    std::fill(mark.begin(), mark.end(), uint8_t(0));
++    for (size_t t = 0; t < mesh.triangle_count(); t++) {
++      const uint32_t *c = &mesh.corners[3 * t];
++      const double *n = crossings.all[t / 2].normal;
++      if (turn_of(mesh.vertices, c, n) < -eps && (mode >= 2 || !(turn_of(g_kept, c, n) < -eps))) {
++        for (int i = 0; i < 3; i++) mark[c[i]] = 1;
++      }
++    }
++    size_t changed = 0;
++    for (uint32_t v = 0; v < uint32_t(mark.size()); v++) {
++      if (mark[v] && differs(v)) { mesh.vertices[v] = g_kept[v]; changed++; }
++    }
++    back += changed;
++    if (!changed) break;
++    rounds++;
++    if (mode == 1 || mode == 3) make_triangles(input, crossings, map, mesh);
++    if (rounds == 1) left_after_first = count(mesh.vertices, mesh.corners);
++    if (mode == 1) break;
++  }
++  if (mode == 2) make_triangles(input, crossings, map, mesh);
++  printf("fold now %zu free %zu first %zu final %zu back %zu of %zu rounds %zu ms %.1f\n", now, free, left_after_first,
++         count(mesh.vertices, mesh.corners), back, moved_before, rounds,
++         std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
++}
++
+ /** Steps 3 and 4. */
+ static void make_mesh_of(const MeshInput &input, Crossings &crossings, ContourMesh &mesh)
+ {
+@@ -127,6 +194,7 @@ static void make_mesh_of(const MeshInput &input, Crossings &crossings, ContourMe
+   std::fill_n(mesh.owner.data(), triangles, -1);
+   place_vertices(input, crossings, map, mesh);
+   make_triangles(input, crossings, map, mesh);
++  fold_pass(input, crossings, map, mesh);
+ }
+ 
+ bool make_contour(const Model &model, const MeshOptions &options, ContourMesh &mesh, MeshReport &report,
+@@ -146,6 +214,12 @@ bool make_contour(const Model &model, const MeshOptions &options, ContourMesh &m
+   return true;
+ }
+ 
++/* CLAUDENOTE: experiment, never commit */
++static bool distance(const GridPoint &a, const GridPoint &b)
++{
++  return a[0].raw != b[0].raw || a[1].raw != b[1].raw || a[2].raw != b[2].raw;
++}
++
+ static MeshFault::Kind kind_of(CleanFault::Kind kind)
+ {
+   switch (kind) {
+@@ -186,6 +260,86 @@ static bool make_contour_and_search(const MeshInput &input, const MeshOptions &o
+   return true;
+ }
+ 
++/* CLAUDENOTE: experiment, never commit */
++extern util::Vector<CellPoint> g_kept;
++static void experiment(ContourMesh &contour, const CellGrid &grid, TriangleMesh &mesh, const Pieces &pieces)
++{
++  const auto t0 = std::chrono::steady_clock::now();
++  TriangleMesh kept;
++  contour.vertices = g_kept;
++  round_to_grid(contour, grid, kept);
++  util::Vector<uint8_t> gone;
++  gone.resize(mesh.triangle_count());
++  std::fill(gone.begin(), gone.end(), uint8_t(0));
++  const auto differs = [&](size_t v) {
++    return distance(mesh.vertices[v], kept.vertices[v]);
++  };
++  size_t out = 0, back = 0, first = 0, last = 0;
++  for (size_t v = 0; v < size_t(mesh.vertices.size()); v++) {
++    out += differs(v);
++  }
++  const int mode = getenv("UT_BACK") ? atoi(getenv("UT_BACK")) : 0;
++  util::Vector<int> touched, times;
++  touched.resize(mesh.vertices.size());
++  times.resize(mesh.vertices.size());
++  std::fill(touched.begin(), touched.end(), 0);
++  std::fill(times.begin(), times.end(), 0);
++  if (mode == 3) { /* the repair first, and only if it fails, half the way back */
++    TriangleMesh copy = mesh;
++    RepairReport report;
++    FaultPlace place;
++    if (repair_mesh(copy, grid.cell, pieces, gone, report, place)) {
++      printf("leave out %zu of %zu back 0 rounds 0 faults 0 then 0 ms 0\n", out, size_t(mesh.vertices.size()));
++      return;
++    }
++    std::fill(gone.begin(), gone.end(), uint8_t(0));
++  }
++  int rounds = 0;
++  for (; rounds < 50; rounds++) {
++    topo::TriangleTree tree;
++    MeshFaults faults;
++    find_faults(mesh, gone, tree, faults);
++    last = faults.pairs.size() + faults.collapsed.size();
++    first = rounds ? first : last;
++    if (!getenv("UT_BACK")) {
++      break;
++    }
++    size_t changed = 0;
++    const auto put_back = [&](uint32_t t) {
++      for (int i = 0; i < 3; i++) {
++        const uint32_t v = mesh.corners[3 * t + i];
++        if (differs(v) && touched[v] != rounds + 1) {
++          touched[v] = rounds + 1;
++          if (mode == 1 || times[v]++ >= 2) {
++            mesh.vertices[v] = kept.vertices[v];
++          }
++          else {
++            for (int k = 0; k < 3; k++) {
++              const int64_t a = mesh.vertices[v][k].raw, b = kept.vertices[v][k].raw;
++              mesh.vertices[v][k] = geom::Lattice(b + (a - b) / 2);
++            }
++          }
++          changed++;
++        }
++      }
++    };
++    for (const uint32_t t : faults.collapsed) {
++      put_back(t);
++    }
++    for (const BadPair &p : faults.pairs) {
++      put_back(p.first);
++      put_back(p.second);
++    }
++    back += changed;
++    if (!changed) {
++      break;
++    }
++  }
++  printf("leave out %zu of %zu back %zu rounds %d faults %zu then %zu ms %.1f\n", out, size_t(mesh.vertices.size()),
++         back, rounds, first, last,
++         std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
++}
++
+ bool make_mesh(const Model &model, const MeshOptions &options, TriangleMesh &mesh, Pieces &pieces, MeshReport &report,
+                MeshFault &fault)
+ {
+@@ -220,11 +374,88 @@ bool make_mesh(const Model &model, const MeshOptions &options, TriangleMesh &mes
+     }
+     /* Which pieces are solid is decided before the rounding, because that can turn a small one inside out. */
+     find_pieces(contour, pieces);
++    if (!(getenv("UT_BACK") && atoi(getenv("UT_BACK")) == 4)) experiment(contour, {{grid.origin[0] * steps, grid.origin[1] * steps, grid.origin[2] * steps}, cell}, mesh, pieces);
+   }
+   const GridPoint first = mesh.vertices[0];
+   CleanReport cleaned;
+   CleanFault left;
+-  if (!clean_mesh(mesh, cell, pieces, cleaned, left)) {
++  TriangleMesh start;
++  Pieces start_pieces;
++  const bool local = getenv("UT_BACK") && atoi(getenv("UT_BACK")) == 4;
++  Pieces today_pieces;
++  find_pieces(g_today, today_pieces);
++  {
++    int other = 0, solid = 0;
++    for (size_t i = 0; i < size_t(pieces.list.size()); i++) {
++      other += pieces.list[i].solid != today_pieces.list[i].solid;
++      solid += pieces.list[i].solid;
++    }
++    printf("piece_signs other %d of %d\n", other, int(pieces.list.size()));
++  }
++  const bool safe = getenv("UT_SAFE");
++  if (safe) { for (size_t i = 0; i < size_t(pieces.list.size()); i++) pieces.list[i].solid = today_pieces.list[i].solid; }
++  if (local) { start = mesh; start_pieces = pieces; }
++  const int most_rounds = getenv("UT_ROUNDS") ? atoi(getenv("UT_ROUNDS")) : 300;
++  double lo[3], hi[3];
++  const auto lost = [&] {
++    for (int k = 0; k < 3; k++) { lo[k] = hi[k] = left.at[k]; }
++    if (!safe || !(cleaned.repair.dropped + cleaned.flat_or_inverted + cleaned.nested_wrongly)) return false;
++    for (int k = 0; k < 3; k++) { lo[k] = cleaned.widest.lo[k]; hi[k] = cleaned.widest.hi[k]; }
++    return true;
++  };
++  const auto t0 = std::chrono::steady_clock::now();
++  bool fine = clean_mesh(mesh, cell, pieces, cleaned, left);
++  if (fine) fine = !lost(); else { lost(); for (int k = 0; k < 3; k++) { lo[k] = hi[k] = left.at[k]; } }
++  const double first_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
++  if (!fine && local) {
++    TriangleMesh kept = start;
++    for (size_t v = 0; v < size_t(kept.vertices.size()); v++) {
++      for (int k = 0; k < 3; k++) {
++        const double o = input.grid.origin[k] * steps;
++        kept.vertices[v][k] = geom::Lattice(int64_t(std::round(o + g_kept[v].at[k] * cell)));
++      }
++    }
++    util::Vector<int> times;
++    times.resize(start.vertices.size());
++    std::fill(times.begin(), times.end(), 0);
++    const double reach = getenv("UT_REACH") ? atof(getenv("UT_REACH")) : 2;
++    int rounds = 0;
++    const char *how = "local";
++    while (!fine && rounds < most_rounds) {
++      size_t changed = 0;
++      for (size_t v = 0; v < size_t(start.vertices.size()); v++) {
++        bool near = distance(start.vertices[v], kept.vertices[v]);
++        for (int k = 0; k < 3 && near; k++) near = double(start.vertices[v][k].raw) >= lo[k] - reach * cell && double(start.vertices[v][k].raw) <= hi[k] + reach * cell;
++        if (!near) continue;
++        changed++;
++        for (int k = 0; k < 3; k++) {
++          const int64_t a = start.vertices[v][k].raw, b = kept.vertices[v][k].raw;
++          start.vertices[v][k] = geom::Lattice(times[v] >= 2 ? b : b + (a - b) / 2);
++        }
++        times[v]++;
++      }
++      if (!changed) { how = "restart"; break; }
++      rounds++;
++      printf("  fault kind %d at %.0f %.0f %.0f put back %zu\n", int(left.kind), left.at[0], left.at[1], left.at[2], changed);
++      mesh = start; pieces = start_pieces; cleaned = {};
++      fine = clean_mesh(mesh, cell, pieces, cleaned, left);
++      if (fine) fine = !lost(); else { for (int k = 0; k < 3; k++) { lo[k] = hi[k] = left.at[k]; } }
++    }
++    if (!fine) {
++      how = "restart";
++      mesh = start; mesh.vertices = kept.vertices; pieces = start_pieces; cleaned = {};
++      if (getenv("UT_REDO")) {
++        mesh.corners = g_today.corners;
++        mesh.owner = start.owner;
++        pieces = today_pieces;
++      }
++      fine = clean_mesh(mesh, cell, pieces, cleaned, left);
++    }
++    printf("local rounds %d %s %s first_ms %.0f all_ms %.0f\n", rounds, how, fine ? "ok" : "failed", first_ms,
++           std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
++  }
++  printf("collapsed %u pairs %u\n", cleaned.repair.collapsed, cleaned.repair.bad_pairs);
++  if (!fine) {
+     return fail(kind_of(left.kind), left.at, left.count);
+   }
+   report.repairs = cleaned.repair.moved + cleaned.repair.joined;
