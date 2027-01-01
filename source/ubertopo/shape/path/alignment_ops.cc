@@ -369,7 +369,7 @@ bool add_alignment_ops(OpTable &table, string &why)
   if (point < 0) {
     return false;
   }
-  OpDef alignment, profile;
+  OpDef alignment, profile, raise;
   alignment.name = "curve.alignment";
   alignment.inputs.append(InputDef{"before", point, true, Value()});
   alignment.params.append(ParamDef{"points", point, false, Value()});
@@ -380,7 +380,16 @@ bool add_alignment_ops(OpTable &table, string &why)
   profile.inputs.append(InputDef{"distance", column, false, Value()});
   profile.inputs.append(InputDef{"height", column, false, Value()});
   profile.fn = curve_profile;
-  for (OpDef *op : {&alignment, &profile}) {
+  Value ramp;
+  ramp.type = kFloat;
+  ramp.f[0] = 60;
+  raise.name = "curve.raise";
+  raise.inputs.append(InputDef{"curve", curve, false, Value()});
+  raise.inputs.append(InputDef{"spans", coll, false, Value()});
+  raise.inputs.append(InputDef{"heights", column, false, Value()});
+  raise.inputs.append(InputDef{"ramp", kFloat, false, ramp});
+  raise.fn = curve_raise;
+  for (OpDef *op : {&alignment, &profile, &raise}) {
     op->outputs.append(OutputDef{"curve", curve});
     op->tier = OpTier::Exact;
     if (table.add_op(std::move(*op), why) < 0) {

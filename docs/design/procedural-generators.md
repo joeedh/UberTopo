@@ -18,7 +18,8 @@ The rest is still a proposal. This is not an implementation plan.
 | Sections | File |
 |---|---|
 | 1. Summary, 2. The generators, 6. Hard parts and risks, 8. Questions for the owner | This page |
-| 3. Helper nodes by stage, 4. Check of the order | [nodes.md](procedural-generators/nodes.md) |
+| 3. Helper nodes by stage | [nodes.md](procedural-generators/nodes.md) |
+| 4. Check of the order | [order.md](procedural-generators/order.md) |
 | 5. Assemblies | [assemblies.md](procedural-generators/assemblies.md) |
 | 7. Houdini | [houdini.md](procedural-generators/houdini.md) |
 

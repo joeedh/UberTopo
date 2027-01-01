@@ -1,4 +1,4 @@
-/* shape/: the heights of a road's line (curve.profile), the line as the curves of a road (road_line.h), and what other ops
+/* shape/: the heights of a road's line (curve.profile, curve.raise), the line as the curves of a road (road_line.h), and what other ops
  * do with bends (docs/plans/2026-12-25-terrain-and-road/ops.md, "The road's line"). test_shape_bends.cc has the bends.
  *
  *   test_shape_lines           all tests
@@ -189,6 +189,107 @@ void test_profile_refused()
   d.out("curve", add_heights(d, loop, {{0, 0}, {341.421, 0}}));
   RoadBench closed({&d});
   UT_CHECK(closed.fails(ErrorCode::OpFailed, "curve.profile: the curve is closed, and only one with a beginning"));
+}
+
+/* ---- curve.raise ---- */
+
+/* 600 m along x: the raised line (the output 0) and the one before (1). */
+struct RaiseBench : RoadBench {
+  RaiseBench(const SpansOf &spans, double ramp, const HeightsAt &heights = {{0, 5}, {600, 5}})
+  {
+    DefMaker d(*table, "d1");
+    const std::string curve = add_heights(d, add_line(d, {{"a", 0, 0}, {"b", 600, 0}}), heights);
+    const std::string rows = add_keyed_rows<SpanOf>(
+        d, spans, {{"from", &SpanOf::from}, {"to", &SpanOf::to}, {"height", &SpanOf::height}});
+    d.out("curve", add_raise(d, curve, rows, ramp));
+    d.out("curve", curve);
+    use_defs(*this, {&d});
+  }
+  bool is_same() const
+  {
+    return r.outputs[0].content_hash() == r.outputs[1].content_hash();
+  }
+};
+bool refuses_raise(const SpansOf &spans, double ramp, const char *part)
+{
+  return RaiseBench(spans, ramp).fails(ErrorCode::OpFailed, part);
+}
+
+/* Checks a raised line at every 5 cm: high enough in the spans, the same one farther than a ramp from all of them, and
+ * nowhere lower than before, jumping or steeper than 25%. Gives its greatest height. */
+double check_raised(const RaiseBench &b, const SpansOf &spans, double ramp)
+{
+  const HeightLine &after = b.path(0).heights(), &before = b.path(1).heights();
+  double most = 0;
+  bool good = true;
+  for (int i = 0; i <= 12000; i++) {
+    const double s = i * 0.05, z = after.at(s), old = before.at(s);
+    double off = HUGE_VAL;
+    for (const SpanOf &span : spans) {
+      const double here = std::max({span.from - s, s - span.to, 0.0});
+      off = std::min(off, here);
+      good = good && (here > 0 || z > span.height - 2e-5);
+    }
+    good = good && z > old - 1e-9 && (off < ramp || std::fabs(z - old) < 1e-6);
+    good = good && (i == 0 || std::fabs(z - after.at(s - 0.05)) < 0.05 * 0.2501);
+    most = std::max(most, z);
+  }
+  UT_CHECK(good);
+  return most;
+}
+
+void test_raise()
+{
+  /* a level line, which gets exactly the height */
+  const SpansOf one = {{"river", 250, 300, 8}};
+  RaiseBench b(one, 60);
+  b.run_ok();
+  UT_CHECK(std::fabs(check_raised(b, one, 60) - 8) < 1e-4);
+  const Path &path = b.path(0);
+  UT_CHECK(is_text(keys_text(path), "a b") && path.heights().at(220) > 5.5 && path.heights().at(220) < 8);
+
+  /* overlapping ramps count once, spans may have any order, and one with less height changes nothing */
+  const SpansOf two = {{"b", 340, 370, 7}, {"a", 250, 300, 8}, {"low", 100, 500, 4}};
+  RaiseBench close(two, 60);
+  close.run_ok();
+  UT_CHECK(check_raised(close, {two[0], two[1]}, 60) < 8 + 1e-4);
+
+  /* spans at both ends of the line, on a slope with other rows */
+  const SpansOf ends = {{"begin", -5, 20, 12}, {"end", 580, 640, 21}, {"middle", 300, 320, 18}};
+  RaiseBench slope(ends, 80, {{0, 10}, {200, 12}, {310, 16}, {600, 20}});
+  slope.run_ok();
+  check_raised(slope, ends, 80);
+
+  /* The line is high enough, or there is no span. Then it is the same one. */
+  RaiseBench high({{"river", 250, 300, 5}, {"low", 400, 410, -3}}, 60), none({}, 60);
+  high.run_ok();
+  none.run_ok();
+  UT_CHECK(high.is_same() && none.is_same() && !b.is_same());
+}
+
+void test_raise_refused()
+{
+  const SpansOf one = {{"river", 250, 300, 8}};
+  UT_CHECK(refuses_raise(one, 12, "curve.raise: row 0 (id "));
+  UT_CHECK(refuses_raise(one, 12, ") needs the height 8 m from 250 m to 300 m, and beside it the ramp gets too steep: "));
+  UT_CHECK(refuses_raise(one, 12, "and can't be more than 25%. A longer ramp is less steep"));
+  UT_CHECK(refuses_raise(one, 0.5, "curve.raise: the ramp is 0.5 m long, and only 1 to 10000 m are possible"));
+  UT_CHECK(refuses_raise({one[0], {"b", 320, 310, 5}}, 60, "row 1 (id "));
+  UT_CHECK(refuses_raise({{"b", 320, 310, 5}}, 60, "goes from 320 m to 310 m, and can't end before it begins"));
+  UT_CHECK(refuses_raise({{"b", 601, 610, 5}}, 60, "goes from 601 m to 610 m, but the curve goes from 0 to 600 m"));
+
+  /* a closed curve, and one with a corner in its heights */
+  const auto fails = [&](const PathPoints &points, bool closed, const char *part) {
+    DefMaker d(line_table(), "d1");
+    const std::string line = d.add(
+        "curve.polyline", {{"points", waypoint_list(points, line_table())}, {"closed", flag_value(closed)}});
+    const std::string rows = add_keyed_rows<SpanOf>(
+        d, {{"river", 50, 60, 8}}, {{"from", &SpanOf::from}, {"to", &SpanOf::to}, {"height", &SpanOf::height}});
+    d.out("curve", add_raise(d, line, rows));
+    return RoadBench({&d}).fails(ErrorCode::OpFailed, part);
+  };
+  UT_CHECK(fails({{"a", 0, 0}, {"b", 100, 0}, {"c", 0, 100}}, true, "curve.raise: the curve is closed, and only one"));
+  UT_CHECK(fails({{"a", 0, 0, 1}, {"b", 100, 0, 1}, {"c", 200, 0, 9}}, false, "curve.raise: "));
 }
 
 /* ---- Saved ---- */
@@ -490,6 +591,8 @@ int main(int argc, char **argv)
   }
   test_profile();
   test_profile_refused();
+  test_raise();
+  test_raise_refused();
   test_saved();
   test_road_line();
   test_sweep();

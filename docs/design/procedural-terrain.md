@@ -119,6 +119,8 @@ All lengths are in metres. A value without a default has to be given.
 | `ground.follow` | `spacing` | 200 | Distance between the heights taken from the ground. Larger: a smoother road with higher slopes |
 | | `above` | 0.3 | How far the road lies above the ground at these places |
 | `curve.profile` | `distance`, `height` | – | Heights that you give yourself |
+| `curve.raise` | `heights` | – | Least height for each row of `spans` |
+| | `ramp` | 60 | Length over which the line comes down again |
 | `road.lane` | `side` | `left` | On which side of the line the lane is |
 | | `widths` | – | Width of the lane, at one or more distances |
 | | `crossfall` | -0.02 | How far it rises for each metre outwards |
@@ -184,6 +186,7 @@ All lengths are in metres. A value without a default has to be given.
 - **Begin and end outside the tile,** or on its edge. The curve has to cross the tile exactly once.
 - **`ground.follow`** takes the height of the ground at equal distances of at most `spacing` between the two edges, adds `above`, and draws a smooth line through these heights. A larger `spacing` gives a smoother road, with more cut and fill. Beyond the tile the grade goes on.
 - **`curve.profile`** is for heights that you know. `at` is a table with one row for each height, with the columns `distance` and `height`. The first distance is 0, and the last one is the length of the curve. A changed height changes the line by at most two rows on each side.
+- **`curve.raise`** lifts such a line to a least height in some stretches, for example [over rivers](procedural-road-gaps.md#gaps-at-rivers).
 - **Distances** are measured on the map, not along the slope.
 - **Stations with `even`** stand at both ends of each bend, with the keys `KEY/in` and `KEY/out` in the column `corner`, and at equal distances between.
 - **Things beside the road:** use `place.turn` with a frame that has the shift to the side. `place.offset` shifts all rows in the same direction.
@@ -300,7 +303,7 @@ Real heights are less smooth than hills from a formula. "Bumps of 0.6 m" means h
 ## Limits
 
 - **One road for each tile,** and it goes from edge to edge. No junctions of roads, and no road that ends inside. A lane can get wider for a [drive](#a-drive-that-joins-the-road).
-- **No bridges, tunnels or retaining walls.** A road can have [gaps](procedural-road-gaps.md) with abutments, but no op puts a bridge into them yet. Without a gap it crosses a river [on a dam](procedural-water.md#water-and-roads). Where a slope doesn't meet the ground within `limit`, the road is refused.
+- **No bridges, tunnels or retaining walls.** A road can have [gaps](procedural-road-gaps.md) with abutments, and finds them itself at rivers, but no op puts a bridge into them yet. Without a gap it crosses a river [on a dam](procedural-water.md#water-and-roads). Where a slope doesn't meet the ground within `limit`, the road is refused.
 - **The ground can't be cut or joined** with other solids, so there is no cellar. For a level place under a building, change the heights first ([procedural-level-ground.md](procedural-level-ground.md)).
 - **Tiles that lie side by side** weren't tried. No op makes sure that the ground or a road goes on in the next tile.
 - **The crossfall is the same along a whole lane,** also in bends.

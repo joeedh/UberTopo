@@ -7,8 +7,6 @@
 #include "terrain_ground.h"
 
 #include "ubertopo/gen/road/fit_corridor.h"
-#include "ubertopo/proc/nodes/columns/text_ops.h"
-#include "ubertopo/proc/nodes/place/points.h"
 
 #include <optional>
 
@@ -90,25 +88,7 @@ struct FitOptions {
 /** Nodes that make a table with the columns `key`, `from` and `to`. */
 inline std::string add_gaps(DefMaker &d, const GapsOf &gaps)
 {
-  const OpTable &table = line_table();
-  const TypeId point = table.find_type(kPlacePointType), pair = table.find_type(kTextNumberType);
-  ListBuilder points(table.type(point)->list);
-  for (const GapOf &gap : gaps) {
-    const Value v[4] = {text_value(gap.key.c_str()), number(0), number(0), number(0)};
-    points.append(v);
-  }
-  const std::string rows = d.add("place.points", {{"points", list_value(point, points.finish())}});
-  const std::string keys = get_column(d, rows, "key");
-  const auto column = [&](double GapOf::*member) {
-    ListBuilder b(table.type(pair)->list);
-    for (const GapOf &gap : gaps) {
-      const Value v[2] = {text_value(gap.key.c_str()), number(gap.*member)};
-      b.append(v);
-    }
-    return d.add("column.by_text", {{"keys", keys}, {"numbers", list_value(pair, b.finish())}});
-  };
-  const std::string with_from = set_column(d, rows, "from", column(&GapOf::from));
-  return set_column(d, with_from, "to", column(&GapOf::to));
+  return add_keyed_rows<GapOf>(d, gaps, {{"from", &GapOf::from}, {"to", &GapOf::to}});
 }
 
 /** What a road is made from. */

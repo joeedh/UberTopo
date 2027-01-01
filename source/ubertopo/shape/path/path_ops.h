@@ -20,7 +20,13 @@ void curve_stations(proc::OpCall &call);
 /** curve.chords, in chords.cc. */
 void curve_chords(proc::OpCall &call);
 
-/** The type `bend_point`, and the ops curve.alignment, curve.profile and bend_point.add, in alignment_ops.cc. */
+/** curve.raise, in raise_op.cc. Each row of `spans` is a stretch with the columns `from` and `to`, and `heights` has the
+ * least height there. Beside it the line comes down again over `ramp` metres (raise.h). A line that is high enough stays
+ * the same one. The spans may overlap, but they have to touch the curve. */
+void curve_raise(proc::OpCall &call);
+
+/** The type `bend_point`, and the ops curve.alignment, curve.profile, curve.raise and bend_point.add, in
+ * alignment_ops.cc. */
 bool add_alignment_ops(proc::OpTable &table, proc::string &why);
 
 } // namespace ubertopo::shape

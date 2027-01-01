@@ -1,6 +1,6 @@
-# Procedural generators: the nodes and their order
+# Procedural generators: the nodes
 
-Part of [procedural-generators.md](../procedural-generators.md): its sections 3 and 4. All stages are built, except for the nodes that are
+Part of [procedural-generators.md](../procedural-generators.md): its section 3. Section 4 is in [order.md](order.md). All stages are built, except for the nodes that are
 listed there as missing. "Exists" was checked in the source on 2026-12-20, and for each stage when it was built.
 
 ## 3. Helper nodes by stage
@@ -182,6 +182,7 @@ All of these are built. `terrain.level`, `terrain.level_along`, `ground.drape` a
 | `ground.follow` | Op | terrain, curve, spacing, above → curve | Gives a road's line the heights of the ground | – | G3, G5 | Yes, in stage 4 of plan 7 | S |
 | `curve.alignment` | Op | list of corner points with radius and transition → curve | Straight parts, arcs and clothoids. `bend_point.add` makes the points inside a group | Point key | G3, G5 | Yes, in stage 4 of plan 7 | S |
 | `curve.profile` | Op | curve, Coll with distances and heights → curve | Gives a line heights from a table | – | G3, G5 | Yes, in stage 4 of plan 7 | S |
+| `curve.raise` | Op | curve, Coll with stretches, heights, ramp → curve | Lifts a line to a least height in each stretch | – | – | Yes, in [stage 2](../../plans/2026-12-31-bridges/stage-2-crossings.md) of plan 12 | S |
 | `road.lane` | Op | lanes before, key, side, widths, crossfall, class, material → lanes | Adds a lane or a shoulder on one side. `lane_width.add` makes widths inside a group. It was planned as `road.section` | Lane key | G3, G5 | Yes, in stage 5 of plan 7 | S |
 | `road.mouth` | Op | lanes, road, drive, width, radii, depth, length of the apron, lane → lanes, mouth, line, drive | Makes a lane wider where a drive joins the road | – | G5 | Yes, in stage 1 of the [plan for it](../../plans/2026-12-30-drive-joins-road.md) | M |
 | `terrain.level_mouth` | Op | terrain, mouth, line of the drive, depth below → terrain | Shapes the ground below the piece between a drive and the road | – | G5 | Yes, in stage 2 of the same plan | S |
@@ -196,6 +197,7 @@ All of these are built. `terrain.level`, `terrain.level_along`, `ground.drape` a
 | `water.at` | Op | water, terrain, places, farthest → depth, distance, surface | How deep water is, and how far the shore is | Kept | – | Yes, in the same stage | M |
 | `water.body` | Op | terrain, water, steps, material → body | Makes the body of the water: a level surface, a bed and sides that the bank hides | (lake, block, part) for faces, places in the grid for sides | – | Yes, in [stage 2](../../plans/2026-12-30-water/stage-2-body.md) of the same plan | L |
 | `water.river` | Op | terrain, water before, curve, reach → water, width | Fills a river's bed | River | – | Yes, in [stage 3](../../plans/2026-12-30-water/stage-3-rivers.md) | L |
+| `water.crossings` | Op | terrain, water, curve, lanes, room, margin, ramp, slopes → Coll | Finds where a road is over water, and how high it has to be there | Name of the water | – | Yes, in [stage 2](../../plans/2026-12-31-bridges/stage-2-crossings.md) of plan 12 | M |
 | `water.cover` | Op | terrain, water → terrain | Ground with the water on top, for roads | – | – | Stage 3 | S |
 | `terrain.basin`, `terrain.channel` | Op | terrain, area or curve, sizes → terrain | Dig a hollow, or a river's bed | – | – | Stages 3, 4b | S |
 | `ground.descend` | Op | terrain, curve, … → curve | A line that always falls, down to `lowest` | – | – | Stage 3 | M |
@@ -245,41 +247,4 @@ All of these are built, by [plan 8](../../plans/2026-12-27-vegetation-stand.md).
 
 ## 4. Check of the order
 
-Each generator was walked through its nodes.
-
-| Generator | Path through the nodes | Latest stage |
-|---|---|---|
-| G1 | input → profile.make → frame.fit → series → extrude → roof.pitched → shape.faces, filter → layout.grid → random.pick → face.openings → attr.set, shape.set_faces → body.finish → proto.make.body → place.set → output | 1 |
-| G2 | section.make → revolve, and extrude → shape.mirror → body.finish → proto.make.body with connector.add (pole, insulator, cross-arm); curve.polyline → curve.stations → place.offset (ground heights) → place.at (poles) → place.connectors → place.at → place.mate (cross-arms) → place.connectors → filter (by the connector's kind) → place.at → place.mate (insulators) → place.connectors → filter, attr.join → wire.span; for one body: assembly.add → body.realize; section.make → sweep (fence, wall) → body.finish → body.set_columns (porosity) → proto.make.body → place.set → output | 2 |
-| G3 | input → terrain.grid → terrain.body; curve.alignment → curve.stations; road.section → corridor.fit → corridor.place → body.finish → output | 3 |
-| G4 | sample.lattice → random.pick, random.value, column.by_text → prune.spacing → query.inside, query.distance, corridor.clearance, field.noise → logic, filter → ground.height, place.offset, random.turn, place.turn → random.pick, column.join_text, column.lookup → place.at (section.make → revolve → body.finish → proto.make.body for the plants) → stand.measure, aggregate, stand.layers → output | 4 |
-| G5 | input → terrain.grid → ground.follow, terrain.level_along (beside the road) → place.points, column.by_text, attr.set → ground.height, place.offset → terrain.level → ground.drape, terrain.level_along (drive) → a group for each row (G1, with `row.number` and `row.seed`) → place.at → groups for fence, gate, mast and lamp (G2) → place.joint (gate, camera) → assembly.add → assembly.place (masts, lamps) → corridor.fit → corridor.keep_clear → corridor.place → G4 for the plants → output | 5 |
-
-**G2's whole path is proven:** plan 6 ran it from texts without coredcc, as a line of placed parts, as a line of joined poles, and as a fence with a noise wall
-([stage 5](../../plans/2026-12-24-barriers-and-power-lines-outcome/stage-5-proof.md)). The insulators sit on connectors of the cross-arm, so no array is needed.
-
-**G3's whole path is proven:** plan 7 ran it from texts without coredcc, as a tile with a road, and with G2's power line and G1's building beside the road
-([stage 7](../../plans/2026-12-25-terrain-and-road-outcome/stage-7-proof.md)).
-
-**G4's whole path is proven:** plan 8 ran it from texts without coredcc, as a wood of 2 km × 2 km with a road, a clearing and a power line
-([stage 9](../../plans/2026-12-27-vegetation-stand-outcome/stage-9-proof.md)). The spacing comes before the masks, and not after them as this table had it: a mask
-then takes plants out and moves no other one.
-
-**G5's whole path is proven:** plan 9 ran it from texts without coredcc, as a compound with a road and a wood on 18 different sites
-([stage 5](../../plans/2026-12-28-small-site-outcome/stage-5-site.md)). It needed neither `profile.inset`, which came later, nor `merge`.
-
-**G1's whole path is proven:** plan 5 ran it from a text without coredcc, once with a flat roof and once with `roof.pitched`, with a `switch` for the level of
-detail before the materials ([stage 5](../../plans/2026-12-24-simple-building-outcome/stage-5-proof.md)).
-
-What the walk changed:
-- **The placement record moved from stage 2 to stage 1.** G1 builds in its own frame, so it needs one to be
-  put in the world.
-- **Inset moved out of stage 1.** Parapets no longer need it.
-- **Revolve moved from stage 4 to stage 2,** because poles need it before trees do.
-- **G2 takes ground height as an optional column,** because `ground.height` arrives in stage 3. The column has to be made from the line's own
-  stations, since a column fits rows only by their ids. So the group for the line takes the stations as an input.
-- **Simple fastening is in stage 2** and typed mates in stage 5, since crossarms and wires need only the
-  first.
-
-Stages 0 and 1 can be built side by side. The stage 1 operators are plain functions with their own tests, and
-need the evaluator only when they become nodes. G1 was to be finished when it runs from IR text without coredcc, which it does since plan 5.
+It is in [order.md](order.md): each generator's path through the nodes, and what the walk changed.

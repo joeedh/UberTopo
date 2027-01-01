@@ -126,7 +126,8 @@ add_library(ubertopo_shape STATIC
   shape/join/join_parts.cc shape/join/placed_part.cc shape/join/realize.cc
   shape/overlap/part_overlaps.cc shape/overlap/part_solid.cc
   shape/path/alignment_ops.cc shape/path/bends.cc shape/path/chords.cc shape/path/footprints.cc
-  shape/path/heights.cc shape/path/path.cc shape/path/path_ops.cc shape/path/road_line.cc shape/path/stations.cc
+  shape/path/heights.cc shape/path/path.cc shape/path/path_ops.cc shape/path/raise.cc shape/path/raise_op.cc
+  shape/path/road_line.cc shape/path/stations.cc
   shape/profile/corner_checks.cc shape/profile/frame_fit.cc shape/profile/inset.cc shape/profile/outline.cc
   shape/profile/profile.cc shape/profile/profile_ops.cc shape/profile/section.cc
   shape/scatter/area_rows.cc shape/scatter/level_distance.cc shape/scatter/nearest_line.cc
@@ -149,7 +150,8 @@ add_library(ubertopo_road STATIC gen/road/clearance.cc gen/road/lanes.cc gen/roa
             gen/road/keep_clear.cc gen/road/road_ops.cc
             gen/road/fit/abutments.cc gen/road/fit/crossings.cc gen/road/fit/cuts.cc gen/road/fit/foot.cc
             gen/road/fit/lane_lines.cc
-            gen/road/fit/near_itself.cc gen/road/fit/slope_fit.cc gen/road/fit/stations.cc
+            gen/road/fit/near_itself.cc gen/road/fit/road_samples.cc gen/road/fit/slope_fit.cc
+            gen/road/fit/stations.cc
             gen/road/mouth/apron_surface.cc gen/road/mouth/corridor_apron.cc gen/road/mouth/find_mouth.cc
             gen/road/mouth/lane_change.cc gen/road/mouth/level_mouth.cc gen/road/mouth/mouth.cc
             gen/road/mouth/road_mouth.cc
@@ -160,8 +162,10 @@ target_link_libraries(ubertopo_road PUBLIC ubertopo_terrain ubertopo_shape ubert
 add_library(ubertopo_water STATIC gen/water/at_op.cc gen/water/body_cells.cc gen/water/body_op.cc
             gen/water/cover_op.cc gen/water/fill.cc gen/water/fine_grid.cc gen/water/joined.cc gen/water/lake_op.cc gen/water/river_fill.cc
             gen/water/channel_op.cc gen/water/river_gaps.cc gen/water/river_line.cc gen/water/river_op.cc gen/water/shore.cc gen/water/water.cc
-            gen/water/water_body.cc gen/water/water_ops.cc)
-target_link_libraries(ubertopo_water PUBLIC ubertopo_terrain ubertopo_shape ubertopo_curves ubertopo_proc)
+            gen/water/water_body.cc gen/water/water_ops.cc
+            gen/water/crossings/crossing_keys.cc gen/water/crossings/crossings_op.cc
+            gen/water/crossings/near_water.cc gen/water/crossings/road_over_water.cc)
+target_link_libraries(ubertopo_water PUBLIC ubertopo_road ubertopo_terrain ubertopo_shape ubertopo_curves ubertopo_proc)
 add_library(ubertopo_generators STATIC gen/all_ops.cc)
 target_link_libraries(ubertopo_generators PUBLIC ubertopo_shape ubertopo_terrain ubertopo_road ubertopo_water)
 

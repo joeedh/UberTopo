@@ -151,8 +151,8 @@ Vector<Waypoint> waypoints_of(const Path &path);
 proc::TypeFns path_fns();
 
 /** Adds the types `curve`, `waypoint`, `station_spread` and `bend_point`, and the ops curve.polyline, curve.stations,
- * curve.chords, curve.alignment, curve.profile, waypoint.add, bend_point.add and switch.curve. The table needs the types `coll`,
- * `column` and `frame` first (add_collection_types() and add_frame_ops()). */
+ * curve.chords, curve.alignment, curve.profile, curve.raise, waypoint.add, bend_point.add and switch.curve. The table
+ * needs the types `coll`, `column` and `frame` first (add_collection_types() and add_frame_ops()). */
 bool add_path_ops(proc::OpTable &table, proc::string &why);
 
 } // namespace ubertopo::shape

@@ -86,6 +86,7 @@ const struct {
             {"bend_point.add", 6, 1, 0},
             {"curve.alignment", 1, 1, 1},
             {"curve.profile", 4, 1, 0},
+            {"curve.raise", 4, 1, 0},
             {"text_number.add", 3, 1, 0},
             {"column.by_text", 2, 1, 1},
             {"column.join_text", 3, 1, 0},

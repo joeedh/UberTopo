@@ -26,6 +26,10 @@ struct RoadLine {
   Vector<Bend> bends;
 };
 
+/** The heights of an open path as rows from 0 to its length: those of its profile, or one grade from end to end. False,
+ * with a reason, if it has no profile and a corner in its heights. */
+bool height_rows(const Path &path, Vector<HeightRow> &out, proc::string &why);
+
 /** The line of an open path with bends, or of a straight one. It goes on for `beyond` metres behind both ends: first
  * with a curvature that falls to 0 over kFadeLength, if the path ends in a bend, and then straight. The grade there
  * is that of the end.

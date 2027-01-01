@@ -5,6 +5,7 @@
 #include "ubertopo/gen/road/fit/cuts.h"
 #include "ubertopo/gen/road/fit/lane_lines.h"
 #include "ubertopo/gen/road/fit/near_itself.h"
+#include "ubertopo/gen/road/fit/road_samples.h"
 #include "ubertopo/gen/road/fit/slope_fit.h"
 #include "ubertopo/gen/road/fit/stations.h"
 #include "ubertopo/gen/terrain/follow.h"
@@ -25,7 +26,6 @@ constexpr int kMostRounds = 10;
 constexpr double kPiece = 4 * kSteps;
 /* The borders go on for so long behind the places where they are last needed. */
 constexpr double kBehind = 8 * kSteps;
-constexpr double kMostLength = 100000;
 
 /* The work of fit_corridor(). First the line gets samples for a good way beyond the tile, which says where everything
  * crosses its edge. Then the lines are made for the part between the crossings only, so that a bend far outside doesn't
@@ -106,14 +106,8 @@ private:
   const Lanes *lanes_ = nullptr;
   int lane_count_ = 0;
 
-  shape::RoadLine line_;
-  std::unique_ptr<RoadFrame> frame_;
-  /* where the curve itself crosses */
-  double enter_ = 0, leave_ = 0;
+  RoadSamples road_;
   Vector<Gap> gaps_;
-  /* a good way beyond the tile */
-  LineSamples samples_;
-  RoadBorders wide_;
   FootSamples feet_[kSides];
   /* the part that the result has, and the corners of the tile in the road there */
   double lo_ = 0, hi_ = 0;
@@ -142,43 +136,11 @@ string Fitter::border_name(int border) const
 
 bool Fitter::make_line(const terrain::Terrain &terrain, const shape::Path &path)
 {
-  string why;
-  const shape::Measured along(path);
-  terrain::Crossing crossing;
-  if (!terrain::find_crossing(terrain, along, crossing, why)) {
-    return refuse(std::move(why));
+  if (!sample_road(terrain, path, *lanes_, settings_.limit, road_, fault_)) {
+    return false;
   }
-  if (!(crossing.leave - crossing.enter >= 1 && crossing.leave - crossing.enter <= kMostLength)) {
-    why = "the curve is in the tile for ";
-    append_metres(why, crossing.leave - crossing.enter);
-    append(why, ", but 1 m to 100 km are possible");
-    return refuse(std::move(why));
-  }
-  double most_width = 0;
-  for (const Vector<Lane> &lanes : lanes_->side) {
-    for (const Lane &lane : lanes) {
-      double widest = 0;
-      for (const LaneWidth &w : lane.widths) {
-        widest = std::max(widest, w.width);
-      }
-      most_width += widest;
-    }
-  }
-  const double beyond = std::ceil(200 + 2 * (settings_.limit + most_width));
-  if (!shape::make_road_line(path, beyond, kSteps, line_, why)) {
-    return refuse(std::move(why));
-  }
-  frame_ = std::make_unique<RoadFrame>(line_.plan);
-  out_.line = line_.plan;
-  out_.begin = line_.begin;
-  enter_ = line_.begin + crossing.enter * kSteps;
-  leave_ = line_.begin + crossing.leave * kSteps;
-  const double lo = std::max(std::floor(enter_ / kSteps) - beyond, 0.0) * kSteps;
-  const double hi = std::min(leave_ + beyond * kSteps, line_.plan.length());
-  samples_ = LineSamples(*frame_, lo, hi);
-  if (const char *error = lane_lines(line_, *lanes_, lo, samples_.s(samples_.size() - 1), wide_)) {
-    return refuse(string("the lanes can't be made: ") + error, FitFault::About::Lanes);
-  }
+  out_.line = road_.line.plan;
+  out_.begin = road_.line.begin;
   return true;
 }
 
@@ -204,7 +166,7 @@ bool Fitter::check_gap(const Gap &gap, double first, double last)
 bool Fitter::place_gaps()
 {
   for (const GapRow &row : settings_.gaps) {
-    const Gap gap{row.key, line_.begin + row.from * kSteps, line_.begin + row.to * kSteps};
+    const Gap gap{row.key, road_.line.begin + row.from * kSteps, road_.line.begin + row.to * kSteps};
     if (!is_long_enough(gap.to - gap.from, kLeastGapLength)) {
       string text = gap_name(gap);
       append(text, " goes from ");
@@ -225,7 +187,7 @@ bool Fitter::place_gaps()
       append(text, ". There has to be at least 1 m of road between them");
       return refuse(std::move(text), FitFault::About::Gaps);
     }
-    if (!check_gap(gap, enter_, leave_)) {
+    if (!check_gap(gap, road_.enter, road_.leave)) {
       return false;
     }
     gaps_.append(gap);
@@ -236,7 +198,7 @@ bool Fitter::place_gaps()
 bool Fitter::check_walls()
 {
   string why;
-  return check_abutments(out_, *frame_, ground_, why) || refuse(std::move(why), FitFault::About::Gaps);
+  return check_abutments(out_, *road_.frame, ground_, why) || refuse(std::move(why), FitFault::About::Gaps);
 }
 
 /* ---- The feet ---- */
@@ -249,17 +211,17 @@ bool Fitter::take_samples()
   rule.verge = settings_.verge * kSteps;
   rule.limit = settings_.limit * kSteps;
   for (const int side : {kRight, kLeft}) {
-    const Fn1D &offset = wide_.borders[edge_of(side) - 1], &height = wide_.heights[edge_of(side) - 1];
+    const Fn1D &offset = road_.lanes.borders[edge_of(side) - 1], &height = road_.lanes.heights[edge_of(side) - 1];
     EdgeSamples edge;
-    for (int i = 0; i < samples_.size(); i++) {
-      edge.offset.append(offset.eval(samples_.s(i)));
-      edge.height.append(height.eval(samples_.s(i)));
+    for (int i = 0; i < road_.samples.size(); i++) {
+      edge.offset.append(offset.eval(road_.samples.s(i)));
+      edge.height.append(height.eval(road_.samples.s(i)));
     }
     FootSamples &feet = feet_[side];
-    feet = find_foot(samples_, edge, side, rule, ground_, tile_, gaps_);
-    for (int i = 0; i < samples_.size(); i++) {
+    feet = find_foot(road_.samples, edge, side, rule, ground_, tile_, gaps_);
+    for (int i = 0; i < road_.samples.size(); i++) {
       if (feet.state[i] == FootState::Found ||
-          !tile_.holds(samples_.line[i].beside(edge.offset[i] + sign_of(side) * feet.width[i])))
+          !tile_.holds(road_.samples.line[i].beside(edge.offset[i] + sign_of(side) * feet.width[i])))
       {
         continue;
       }
@@ -267,7 +229,7 @@ bool Fitter::take_samples()
         string text = slope_name(side);
         append(text, " doesn't meet the ground within ");
         append_metres(text, settings_.limit);
-        append_place(text, samples_.s(i));
+        append_place(text, road_.samples.s(i));
         append(text, "; ");
         append_metres(text, feet.height_left[i] / kSteps);
         append(text, " of height are left there");
@@ -275,7 +237,7 @@ bool Fitter::take_samples()
       }
       string text = border_name(foot_of(side));
       append(text, " is beyond the samples of the terrain");
-      append_place(text, samples_.s(i));
+      append_place(text, road_.samples.s(i));
       append(text, "; the terrain needs a larger margin, or the road has to be further inside");
       return refuse(std::move(text));
     }
@@ -294,7 +256,7 @@ bool Fitter::check_folds(const LineSamples &line, bool only_inside)
     /* the inside of the bend */
     const int side = at.curvature > 0 ? kLeft : kRight;
     const double s = line.s(i);
-    const double edge = wide_.borders[edge_of(side) - 1].eval(s);
+    const double edge = road_.lanes.borders[edge_of(side) - 1].eval(s);
     const double foot = edge + sign_of(side) * feet_[side].width_at(s);
     if (!(1 - at.curvature * foot < kNearFold) || (only_inside && !tile_.holds(at.at))) {
       continue;
@@ -345,16 +307,17 @@ bool Fitter::find_corners(const double (&enter)[2], const double (&leave)[2])
     Place feet[kSides];
     double offsets[kSides];
     for (const int side : {kLeft, kRight}) {
-      offsets[side] = wide_.borders[edge_of(side) - 1].eval(at[side]) + sign_of(side) * feet_[side].width_at(at[side]);
-      feet[side] = tile_.on_grid(frame_->place(at[side], offsets[side]));
+      const double edge = road_.lanes.borders[edge_of(side) - 1].eval(at[side]);
+      offsets[side] = edge + sign_of(side) * feet_[side].width_at(at[side]);
+      feet[side] = tile_.on_grid(road_.frame->place(at[side], offsets[side]));
     }
     const Vector<Place> corners = end == 0 ? corners_between(tile_, feet[kLeft], feet[kRight]) :
                                              corners_between(tile_, feet[kRight], feet[kLeft]);
     double &out = end == 0 ? corner_enter_ : corner_leave_;
     for (const Place &corner : corners) {
       double s = 0.5 * (at[0] + at[1]), t = 0;
-      if (corners.size() > 2 || !frame_->locate(corner, s, t) || s < samples_.s(0) ||
-          s > samples_.s(samples_.size() - 1))
+      if (corners.size() > 2 || !road_.frame->locate(corner, s, t) || s < road_.samples.s(0) ||
+          s > road_.samples.s(road_.samples.size() - 1))
       {
         string text = "the road is too wide for the tile where it ";
         append(text, end == 0 ? "enters" : "leaves");
@@ -371,22 +334,22 @@ bool Fitter::find_corners(const double (&enter)[2], const double (&leave)[2])
 
 bool Fitter::find_part()
 {
-  lo_ = enter_;
-  hi_ = leave_;
+  lo_ = road_.enter;
+  hi_ = road_.leave;
   double enter[kSides] = {0, 0}, leave[kSides] = {0, 0};
   for (int border = 0; border < border_count(); border++) {
     const int side = border == 0 ? kRight : kLeft;
     const bool is_foot = border == foot_of(side);
-    const Fn1D &offset = wide_.borders[std::clamp(border - 1, 0, lane_count_)];
+    const Fn1D &offset = road_.lanes.borders[std::clamp(border - 1, 0, lane_count_)];
     const auto place = [&](int i) {
-      const double s = samples_.s(i);
-      return samples_.line[i].beside(offset.eval(s) + (is_foot ? sign_of(side) * feet_[side].width[i] : 0));
+      const double s = road_.samples.s(i);
+      return road_.samples.line[i].beside(offset.eval(s) + (is_foot ? sign_of(side) * feet_[side].width[i] : 0));
     };
-    const InTile in = places_in_tile(tile_, samples_.size(), place);
-    if (!check_crossing(in, border, samples_)) {
+    const InTile in = places_in_tile(tile_, road_.samples.size(), place);
+    if (!check_crossing(in, border, road_.samples)) {
       return false;
     }
-    const double first = samples_.s(in.first - 1), last = samples_.s(in.last + 1);
+    const double first = road_.samples.s(in.first - 1), last = road_.samples.s(in.last + 1);
     lo_ = std::min(lo_, first);
     hi_ = std::max(hi_, last);
     if (is_foot) {
@@ -398,12 +361,12 @@ bool Fitter::find_part()
     return false;
   }
   /* whole metres */
-  lo_ = std::max(std::floor((lo_ - kBehind) / kSteps) * kSteps, samples_.s(0));
-  hi_ = std::min(std::ceil((hi_ + kBehind) / kSteps) * kSteps, samples_.s(samples_.size() - 1));
-  if (!check_folds(LineSamples(*frame_, lo_, hi_), false)) {
+  lo_ = std::max(std::floor((lo_ - kBehind) / kSteps) * kSteps, road_.samples.s(0));
+  hi_ = std::min(std::ceil((hi_ + kBehind) / kSteps) * kSteps, road_.samples.s(road_.samples.size() - 1));
+  if (!check_folds(LineSamples(*road_.frame, lo_, hi_), false)) {
     return false;
   }
-  if (const char *error = lane_lines(line_, *lanes_, lo_, hi_, borders_)) {
+  if (const char *error = lane_lines(road_.line, *lanes_, lo_, hi_, borders_)) {
     return refuse(string("the lanes can't be made: ") + error, FitFault::About::Lanes);
   }
   return true;
@@ -413,7 +376,7 @@ bool Fitter::find_part()
 bool Fitter::cross(int border, double &enter, double &leave)
 {
   const Fn1D &offset = out_.borders[border].offset;
-  const auto place = [&](double s) { return frame_->place(s, offset.eval(s)); };
+  const auto place = [&](double s) { return road_.frame->place(s, offset.eval(s)); };
   const int count = int((hi_ - lo_) / LineSamples::kGap) + 1;
   LineSamples places;
   places.from = lo_;
@@ -445,7 +408,7 @@ void Fitter::first_knots(const RoadBorders &borders, Vector<double> &knots) cons
       ends.append(s);
     }
   };
-  for (const double s : line_.plan.seg_start) {
+  for (const double s : road_.line.plan.seg_start) {
     add(s);
   }
   for (const Fn1D &height : borders.heights) {
@@ -529,9 +492,11 @@ bool Fitter::fit_slopes()
   }
   curves::attr::PoolStore store;
   curves::register_pools(store);
-  const curves::attr::PoolRef line = curves::store_interner(store)(curves::cesaro2_kind(), line_.plan);
-  SlopeFit fits[kSides] = {SlopeFit(*frame_, ground_, feet_[kLeft], out_.borders[edge_of(kLeft)], gaps_, kLeft),
-                           SlopeFit(*frame_, ground_, feet_[kRight], out_.borders[edge_of(kRight)], gaps_, kRight)};
+  const curves::attr::PoolRef line = curves::store_interner(store)(curves::cesaro2_kind(), road_.line.plan);
+  const auto fit_of = [&](int side) {
+    return SlopeFit(*road_.frame, ground_, feet_[side], out_.borders[edge_of(side)], gaps_, side);
+  };
+  SlopeFit fits[kSides] = {fit_of(kLeft), fit_of(kRight)};
   for (SlopeFit &fit : fits) {
     first_knots(borders_, fit.knots);
   }
@@ -556,7 +521,7 @@ bool Fitter::fit_slopes()
     if (gaps_.size() > 0 && (!check_gap(gaps_[0], first, last) || !check_gap(gaps_.last(), first, last))) {
       return false;
     }
-    out_.stations = make_stations(line_.bends, first, last, settings_.step * kSteps);
+    out_.stations = make_stations(road_.line.bends, first, last, settings_.step * kSteps);
     add_gap_stations(gaps_, out_.stations);
     for (const int side : {kRight, kLeft}) {
       const Border &foot = out_.borders[foot_of(side)];
@@ -611,7 +576,7 @@ bool Fitter::make_surfaces()
     return refuse(border_name(foot_of(close.side)) + " can't be followed");
   }
   string why;
-  return make_cuts(out_, made, store, *frame_, tile_, why) || refuse(std::move(why));
+  return make_cuts(out_, made, store, *road_.frame, tile_, why) || refuse(std::move(why));
 }
 
 void Fitter::measure_heights()
@@ -647,8 +612,8 @@ bool Fitter::run(const terrain::Terrain &terrain, const shape::Path &path, const
   }
   out_.slope_material = settings_.material;
   out_.wall_material = settings_.gaps.size() > 0 ? settings_.wall_material : string();
-  if (!make_line(terrain, path) || !place_gaps() || !take_samples() || !check_folds(samples_, true) || !find_part() ||
-      !fit_slopes() || !check_walls() || !make_surfaces())
+  if (!make_line(terrain, path) || !place_gaps() || !take_samples() || !check_folds(road_.samples, true) ||
+      !find_part() || !fit_slopes() || !check_walls() || !make_surfaces())
   {
     return false;
   }
