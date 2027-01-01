@@ -601,11 +601,12 @@ set(ut_san_slow
   test_ops_chamfer_style_jumps
   # 2 s in Release, 74 to 172 s under sanitizers in CI (2026-12-31)
   test_ops_chamfer_lattice
-  # 4.3 s and 2.4 s in Release on a busy machine (2026-12-31); not yet measured under a sanitizer
+  # 4.3 s and 2.4 s in Release on a busy machine, 87 to 153 s and 49 to 89 s under sanitizers in CI (2026-12-31)
   test_ops_chamfer_in_line test_ops_chamfer_in_line_random
-  # 7 s in Release on the same machine (2026-12-31); not yet measured under a sanitizer
+  # 7 s in Release on the same machine, 158 to 293 s under sanitizers in CI (2026-12-31)
   test_ops_chamfer_rim
-  # 11 s in Release while other tests took about three times as long as usual (2026-12-31); not yet measured under a sanitizer
+  # 11 s in Release while other tests took about three times as long as usual, 216 to 386 s under sanitizers in CI
+  # (2026-12-31)
   test_ops_chamfer_fans
   # 6 s each in Release. Under ASan and UBSan with gcc, without optimization, 6 s are about a minute (2026-12-30)
   test_ops_chamfer test_ops_chamfer_sweep

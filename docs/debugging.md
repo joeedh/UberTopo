@@ -51,6 +51,7 @@ moved there verbatim in W20 (2026-12-08). Add new UV entries there.
 - `function_ref` from a const lambda does not compile
 - A random test gives other numbers under MSVC than under clang
 - MSVC C4661 on an explicit class instantiation
+- Only one compiler reports an undefined reference to a template's member function
 - A test exits with 0xC0000409 and prints nothing
 - `compile_dcc_*` tests fail under gcc with a correct error
 - A quoted include in a support header fails under gcc

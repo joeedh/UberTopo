@@ -878,6 +878,11 @@ EditCode make_plan(topo::Editor<C> &ed, const ChamferInput &input, Plan<C> &plan
   return Planner<C>(ed, input, plan, out, flat, merge, first).run();
 }
 
+/* chamfer_line.cc calls it too. */
+template ChamferCorner Planner<double>::corner_of(const PlanCornerRing &, double) const;
+template ChamferCorner Planner<float>::corner_of(const PlanCornerRing &, double) const;
+template ChamferCorner Planner<geom::Lattice>::corner_of(const PlanCornerRing &, double) const;
+
 template EditCode make_plan<double>(topo::Editor<double> &, const ChamferInput &, Plan<double> &, ChamferResult &, bool,
                                     double, const Plan<double> *);
 template EditCode make_plan<float>(topo::Editor<float> &, const ChamferInput &, Plan<float> &, ChamferResult &, bool,
