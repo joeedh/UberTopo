@@ -104,6 +104,7 @@ moved there verbatim in W20 (2026-12-08). Add new UV entries there.
 - A check for rounding faults reports short edges that really lean
 - A test of ties passes although rounding decides them
 - A test program that crashed looks as if it had passed
+- A test prints failures but its program exits with 0
 
 ## [Memory, lifetimes and sanitizers](debugging/memory.md)
 
@@ -274,3 +275,4 @@ moved there verbatim in W20 (2026-12-08). Add new UV entries there.
 - A surface moves by half a cell when the values are large
 - A test reads garbage on Linux, but not on Windows
 - The names of two flush parts are speckled
+- A function of a program returns the value of another function

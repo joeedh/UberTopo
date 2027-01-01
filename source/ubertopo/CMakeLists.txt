@@ -216,6 +216,15 @@ elseif (NOT CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
   target_compile_options(ubertopo_implicit PRIVATE -fno-math-errno -fno-trapping-math)
 endif()
 
+# implicit/lang/: from a program's text to such a graph (plan 2026-12-31-implicit-reader). A run part: no coredcc.
+add_library(ubertopo_implicit_lang STATIC implicit/lang/additions.cc implicit/lang/arrays.cc
+            implicit/lang/bad_value.cc implicit/lang/builder.cc implicit/lang/calculate.cc implicit/lang/combine.cc
+            implicit/lang/context.cc implicit/lang/functions.cc implicit/lang/hints.cc
+            implicit/lang/library.cc implicit/lang/message.cc implicit/lang/names.cc implicit/lang/np.cc
+            implicit/lang/parse.cc implicit/lang/read.cc implicit/lang/run.cc implicit/lang/tokens.cc
+            implicit/lang/value.cc)
+target_link_libraries(ubertopo_implicit_lang PUBLIC ubertopo_implicit detmath util)
+
 # implicit/mesh/: closed triangle meshes of implicit surfaces (plan 2026-12-30-implicit-mesher). A run part: no coredcc.
 add_library(ubertopo_implicit_mesh STATIC implicit/mesh/bad_pairs.cc implicit/mesh/clean.cc implicit/mesh/contour.cc
             implicit/mesh/cycles.cc implicit/mesh/divide.cc implicit/mesh/mesher.cc implicit/mesh/pieces.cc

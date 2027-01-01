@@ -1,0 +1,3960 @@
+# Rules of Python: small programs and the value of the name `result` after them, from real Python 3 and NumPy.
+#
+#   case <name>
+#   |<a line of the program>        one or more
+#   value <value>                   on one line
+#   end
+#
+# The program is the lines that begin with '|' or '>'. A line with '|' ends with a line feed, a line with '>' doesn't
+# (only the last line of a program can be one). In them \\ is a backslash, \t a tab, \r a carriage return and
+# \xHH the byte HH. Everything else is itself. Lines that begin with '#' and empty lines are comments.
+#
+# A value is one of these, with single spaces between the words:
+#   none, true, false
+#   whole <n>                       a whole number of Python
+#   np_whole <n>                    a whole number that NumPy made. In the prototype and in the plan arrays hold decimal
+#                                   numbers only, so there it is a decimal number of the same size. Accept both.
+#   decimal <hexadecimal float>
+#   tuple <count> <values...>, list <count> <values...>
+#   array 1 <n> <kind> <n numbers>, array 2 <rows> <columns> <kind> <numbers, row by row>
+#                                   kind is decimal, np_whole (see above) or truth (1 or 0). Numbers are hexadecimal floats.
+#
+# Compare whole numbers and truth values exactly, decimal numbers to 1e-13*max(1, |value|). The sign of a zero doesn't matter.
+# The names np, pi and the library are there, as in every program.
+# Cases whose name begins with open_ use forms that the plan neither allows nor refuses. A reader may refuse them, but if it
+# gives a value, it has to be this one.
+# Written by docs/plans/2026-12-31-implicit-reader-data/make_python_rules.py.
+
+case precedence_1
+|result = -3**2
+value whole -9
+end
+
+case precedence_2
+|result = (-3)**2
+value whole 9
+end
+
+case precedence_3
+|result = 2**-1
+value decimal 0x1p-1
+end
+
+case precedence_4
+|result = 2**3**2
+value whole 512
+end
+
+case precedence_5
+|result = (2**3)**2
+value whole 64
+end
+
+case precedence_6
+|result = -2**-2
+value decimal -0x1p-2
+end
+
+case precedence_7
+|result = 2*3**2
+value whole 18
+end
+
+case precedence_8
+|result = -2.5**2
+value decimal -0x1.9p+2
+end
+
+case precedence_9
+|result = 2 + 3*4 - 5
+value whole 9
+end
+
+case precedence_10
+|result = 2 - 3 - 4
+value whole -5
+end
+
+case precedence_11
+|result = 2 - (3 - 4)
+value whole 3
+end
+
+case precedence_12
+|result = 16/4/2
+value decimal 0x1p+1
+end
+
+case precedence_13
+|result = 16/(4/2)
+value decimal 0x1p+3
+end
+
+case precedence_14
+|result = 7 // 2 * 2
+value whole 6
+end
+
+case precedence_15
+|result = 2 * 7 // 4
+value whole 3
+end
+
+case precedence_16
+|result = 7 % 4 * 3
+value whole 9
+end
+
+case precedence_17
+|result = 3 * 7 % 4
+value whole 1
+end
+
+case precedence_18
+|result = -7 // 2
+value whole -4
+end
+
+case precedence_19
+|result = -(7 // 2)
+value whole -3
+end
+
+case precedence_20
+|result = -7 % 3
+value whole 2
+end
+
+case precedence_21
+|result = -(7 % 3)
+value whole -1
+end
+
+case precedence_22
+|result = - - 3
+value whole 3
+end
+
+case precedence_23
+|result = +-+3
+value whole -3
+end
+
+case precedence_24
+|result = 2 - -3
+value whole 5
+end
+
+case precedence_25
+|result = 2*-3
+value whole -6
+end
+
+case precedence_26
+|result = 2**-2*8
+value decimal 0x1p+1
+end
+
+case precedence_27
+|result = not 3 < 2
+value true
+end
+
+case precedence_28
+|result = not 3 < 2 and 1 > 2
+value false
+end
+
+case precedence_29
+|result = not (3 < 2 and 1 > 2)
+value true
+end
+
+case precedence_30
+|result = not True == False
+value true
+end
+
+case precedence_31
+|result = 1 < 2 and 3 or 4
+value whole 3
+end
+
+case precedence_32
+|result = 0 or 1 and 0
+value whole 0
+end
+
+case precedence_33
+|result = 1 or 0 and 0
+value whole 1
+end
+
+case precedence_34
+|result = (1 or 0) and 0
+value whole 0
+end
+
+case precedence_35
+|result = 1 if 0 else 2 if 0 else 3
+value whole 3
+end
+
+case precedence_36
+|result = 1 + 1 if 1 > 2 else 5 + 5
+value whole 10
+end
+
+case precedence_37
+|result = (1 + 1 if 1 > 2 else 5) + 5
+value whole 10
+end
+
+case precedence_38
+|result = 1 if 1 or 0 else 2
+value whole 1
+end
+
+case precedence_39
+|result = 0 and 1 if 1 else 7
+value whole 0
+end
+
+case precedence_40
+|result = 1 < 2 if 3 < 2 else 4 + 1
+value whole 5
+end
+
+case precedence_41
+|result = [1 if i % 2 else -1 for i in range(4)]
+value list 4 whole -1 whole 1 whole -1 whole 1
+end
+
+case precedence_42
+|result = -abs(-3)**2
+value whole -9
+end
+
+case precedence_43
+|result = -[1, 2, 3][1]**2
+value whole -4
+end
+
+case precedence_44
+|result = 2**[1, 2, 3][2]
+value whole 8
+end
+
+case precedence_45
+|result = [4, 5][0]*2
+value whole 8
+end
+
+case precedence_46
+|result = [4, 5, 6][7 // 3]
+value whole 6
+end
+
+case precedence_47
+|result = [4, 5, 6][int(1.5)]
+value whole 5
+end
+
+case precedence_48
+|result = [4, 5, 6][-1 - 1]
+value whole 5
+end
+
+case precedence_49
+|result = (1, 2, 3)[-1] - 1
+value whole 2
+end
+
+case precedence_50
+|result = 6 & 3
+value whole 2
+end
+
+case precedence_51
+|result = 6 | 3
+value whole 7
+end
+
+case precedence_52
+|result = 1 + 1 & 3
+value whole 2
+end
+
+case precedence_53
+|result = 1 | 2 & 2
+value whole 3
+end
+
+case precedence_54
+|result = 3 & 1 == 1
+value true
+end
+
+case precedence_55
+|result = (3 & 1) == 1
+value true
+end
+
+case precedence_56
+|result = 4 | 1 < 2
+value false
+end
+
+case precedence_57
+|result = np.array([[1, 2], [3, 4]]) @ np.array([1, 2])*2
+value array 1 2 np_whole 0x1.4p+3 0x1.6p+4
+end
+
+case precedence_58
+|result = 2*np.array([1, 2]) @ np.array([3, 4])
+value np_whole 22
+end
+
+case precedence_59
+|result = -np.array([1, 2]) @ np.array([3, 4])
+value np_whole -11
+end
+
+case chain_1
+|result = 1 < 2 < 3
+value true
+end
+
+case chain_2
+|result = 1 < 3 < 2
+value false
+end
+
+case chain_3
+|result = 3 > 2 > 1
+value true
+end
+
+case chain_4
+|result = 1 < 3 > 2
+value true
+end
+
+case chain_5
+|result = 1 < 2 == 2
+value true
+end
+
+case chain_6
+|result = (1 < 2) == 2
+value false
+end
+
+case chain_7
+|result = 1 == 1 == 1
+value true
+end
+
+case chain_8
+|result = 2 == 2 != 3
+value true
+end
+
+case chain_9
+|result = 1 < 2 <= 2 < 3 >= 3
+value true
+end
+
+case chain_10
+|result = 1 != 2 != 1
+value true
+end
+
+case chain_11
+|result = 0 <= 0.5 < 1
+value true
+end
+
+case chain_12
+|result = 5 > 4 > 4
+value false
+end
+
+case chain_13
+|result = None is None
+value true
+end
+
+case chain_14
+|result = 0 is not None
+value true
+end
+
+case chain_15
+|result = [] is None
+value false
+end
+
+case chain_16
+|result = (None if 1 > 2 else 3) is not None
+value true
+end
+
+case chain_17
+|result = not None
+value true
+end
+
+case chain_18
+|result = None is not None or 5
+value whole 5
+end
+
+case numbers_1
+|result = 7/2
+value decimal 0x1.cp+1
+end
+
+case numbers_2
+|result = 6/2
+value decimal 0x1.8p+1
+end
+
+case numbers_3
+|result = 7//2
+value whole 3
+end
+
+case numbers_4
+|result = 7//2.0
+value decimal 0x1.8p+1
+end
+
+case numbers_5
+|result = 7.5//2
+value decimal 0x1.8p+1
+end
+
+case numbers_6
+|result = 6.0
+value decimal 0x1.8p+2
+end
+
+case numbers_7
+|result = 2.0 + 1
+value decimal 0x1.8p+1
+end
+
+case numbers_8
+|result = 2 + 1
+value whole 3
+end
+
+case numbers_9
+|result = 2*3.0
+value decimal 0x1.8p+2
+end
+
+case numbers_10
+|result = 2*3
+value whole 6
+end
+
+case numbers_11
+|result = 2**3
+value whole 8
+end
+
+case numbers_12
+|result = 2.0**3
+value decimal 0x1p+3
+end
+
+case numbers_13
+|result = 2**3.0
+value decimal 0x1p+3
+end
+
+case numbers_14
+|result = 4**0.5
+value decimal 0x1p+1
+end
+
+case numbers_15
+|result = 2**0.5
+value decimal 0x1.6a09e667f3bcdp+0
+end
+
+case numbers_16
+|result = 10**-2
+value decimal 0x1.47ae147ae147bp-7
+end
+
+case numbers_17
+|result = 0**0
+value whole 1
+end
+
+case numbers_18
+|result = 0.0**0
+value decimal 0x1p+0
+end
+
+case numbers_19
+|result = (-2)**3
+value whole -8
+end
+
+case numbers_20
+|result = (-2.0)**-3
+value decimal -0x1p-3
+end
+
+case numbers_21
+|result = 1.5e3
+value decimal 0x1.77p+10
+end
+
+case numbers_22
+|result = 10**15
+value whole 1000000000000000
+end
+
+case numbers_23
+|result = 999999999999999 + 1
+value whole 1000000000000000
+end
+
+case numbers_24
+|result = 123456789*1000
+value whole 123456789000
+end
+
+case numbers_25
+|result = 3 - 3.0
+value decimal 0x0p+0
+end
+
+case numbers_26
+|result = True + True
+value whole 2
+end
+
+case numbers_27
+|result = True*3
+value whole 3
+end
+
+case numbers_28
+|result = -True
+value whole -1
+end
+
+case numbers_29
+|result = True + 0.5
+value decimal 0x1.8p+0
+end
+
+case numbers_30
+|result = True & False
+value false
+end
+
+case numbers_31
+|result = True | False
+value true
+end
+
+case numbers_32
+|result = True == 1
+value true
+end
+
+case numbers_33
+|result = 1 == 1.0
+value true
+end
+
+case numbers_34
+|result = 0.1 + 0.2 == 0.3
+value false
+end
+
+case numbers_35
+|result = 0.1 + 0.2
+value decimal 0x1.3333333333334p-2
+end
+
+case numbers_36
+|result = 1/3
+value decimal 0x1.5555555555555p-2
+end
+
+case numbers_37
+|result = 2/3 - 1/3
+value decimal 0x1.5555555555555p-2
+end
+
+case numbers_38
+|result = 5 - 5
+value whole 0
+end
+
+case numbers_39
+|result = -0.5 + 0.5
+value decimal 0x0p+0
+end
+
+case floor_and_mod_1
+|result = (7 // 3, 7 % 3)
+value tuple 2 whole 2 whole 1
+end
+
+case floor_and_mod_2
+|result = (-7 // 3, -7 % 3)
+value tuple 2 whole -3 whole 2
+end
+
+case floor_and_mod_3
+|result = (7 // -3, 7 % -3)
+value tuple 2 whole -3 whole -2
+end
+
+case floor_and_mod_4
+|result = (-7 // -3, -7 % -3)
+value tuple 2 whole 2 whole -1
+end
+
+case floor_and_mod_5
+|result = (6 // 3, 6 % 3, -6 // 3, -6 % 3)
+value tuple 4 whole 2 whole 0 whole -2 whole 0
+end
+
+case floor_and_mod_6
+|result = (6 // -3, 6 % -3)
+value tuple 2 whole -2 whole 0
+end
+
+case floor_and_mod_7
+|result = (0 // 5, 0 % 5, 0 // -5, 0 % -5)
+value tuple 4 whole 0 whole 0 whole 0 whole 0
+end
+
+case floor_and_mod_8
+|result = (7.5 // 2, 7.5 % 2)
+value tuple 2 decimal 0x1.8p+1 decimal 0x1.8p+0
+end
+
+case floor_and_mod_9
+|result = (-7.5 // 2, -7.5 % 2)
+value tuple 2 decimal -0x1p+2 decimal 0x1p-1
+end
+
+case floor_and_mod_10
+|result = (7.5 // -2, 7.5 % -2)
+value tuple 2 decimal -0x1p+2 decimal -0x1p-1
+end
+
+case floor_and_mod_11
+|result = (-7.5 // -2, -7.5 % -2)
+value tuple 2 decimal 0x1.8p+1 decimal -0x1.8p+0
+end
+
+case floor_and_mod_12
+|result = (7 // 0.5, 7 % 0.5)
+value tuple 2 decimal 0x1.cp+3 decimal 0x0p+0
+end
+
+case floor_and_mod_13
+|result = (-7 // 0.75, -7 % 0.75)
+value tuple 2 decimal -0x1.4p+3 decimal 0x1p-1
+end
+
+case floor_and_mod_14
+|result = (1.0 // 0.1, 1.0 % 0.1)
+value tuple 2 decimal 0x1.2p+3 decimal 0x1.9999999999996p-4
+end
+
+case floor_and_mod_15
+|result = (0.3 // 0.1, 0.3 % 0.1)
+value tuple 2 decimal 0x1p+1 decimal 0x1.9999999999998p-4
+end
+
+case floor_and_mod_16
+|result = (0.7 // 0.1, 0.7 % 0.1)
+value tuple 2 decimal 0x1.8p+2 decimal 0x1.9999999999994p-4
+end
+
+case floor_and_mod_17
+|result = (6.0 // 0.1, 6.0 % 0.1)
+value tuple 2 decimal 0x1.d8p+5 decimal 0x1.9999999999982p-4
+end
+
+case floor_and_mod_18
+|result = (-1.0 // 0.1, -1.0 % 0.1)
+value tuple 2 decimal -0x1.4p+3 decimal 0x1p-54
+end
+
+case floor_and_mod_19
+|result = (1 // 0.2, 1 % 0.2)
+value tuple 2 decimal 0x1p+2 decimal 0x1.9999999999998p-3
+end
+
+case floor_and_mod_20
+|result = (1e15 // 7, 1e15 % 7)
+value tuple 2 decimal 0x1.03db0a81db6cp+47 decimal 0x1.8p+2
+end
+
+case floor_and_mod_21
+|result = (999999999999999 // 7, 999999999999999 % 7, -999999999999999 // 7, -999999999999999 % 7)
+value tuple 4 whole 142857142857142 whole 5 whole -142857142857143 whole 2
+end
+
+case floor_and_mod_22
+|result = (3 // 5, 3 % 5, -3 // 5, -3 % 5)
+value tuple 4 whole 0 whole 3 whole -1 whole 2
+end
+
+case floor_and_mod_23
+|result = (-0.25 // 1, -0.25 % 1)
+value tuple 2 decimal -0x1p+0 decimal 0x1.8p-1
+end
+
+case floor_and_mod_24
+|result = (5.0 // 2.5, 5.0 % 2.5, -5.0 % 2.5, 5.0 % -2.5)
+value tuple 4 decimal 0x1p+1 decimal 0x0p+0 decimal 0x0p+0 decimal -0x0p+0
+end
+
+case floor_and_mod_25
+|result = -1e-20 % 3
+value decimal 0x1.8p+1
+end
+
+case floor_and_mod_26
+|result = (True // 1, 5 % True)
+value tuple 2 whole 1 whole 0
+end
+
+case floor_and_mod_27
+|result = np.array([7, -7, 7.5, -7.5]) // 2
+value array 1 4 decimal 0x1.8p+1 -0x1p+2 0x1.8p+1 -0x1p+2
+end
+
+case floor_and_mod_28
+|result = np.array([7, -7, 7.5, -7.5]) % 2
+value array 1 4 decimal 0x1p+0 0x1p+0 0x1.8p+0 0x1p-1
+end
+
+case floor_and_mod_29
+|result = np.array([7, -7, 7.5, -7.5]) // -2
+value array 1 4 decimal -0x1p+2 0x1.8p+1 -0x1p+2 0x1.8p+1
+end
+
+case floor_and_mod_30
+|result = np.array([7, -7, 7.5, -7.5]) % -2
+value array 1 4 decimal -0x1p+0 -0x1p+0 -0x1p-1 -0x1.8p+0
+end
+
+case floor_and_mod_31
+|result = np.array([1.0, 0.3, 0.7]) // 0.1
+value array 1 3 decimal 0x1.2p+3 0x1p+1 0x1.8p+2
+end
+
+case floor_and_mod_32
+|result = np.array([1.0, 0.3, 0.7]) % 0.1
+value array 1 3 decimal 0x1.9999999999996p-4 0x1.9999999999998p-4 0x1.9999999999994p-4
+end
+
+case floor_and_mod_33
+|result = 10 // np.array([3, -3, 4])
+value array 1 3 np_whole 0x1.8p+1 -0x1p+2 0x1p+1
+end
+
+case floor_and_mod_34
+|result = 10 % np.array([3, -3, 4])
+value array 1 3 np_whole 0x1p+0 -0x1p+1 0x1p+1
+end
+
+case floor_and_mod_35
+|result = np.mod(-7, 3)
+value np_whole 2
+end
+
+case floor_and_mod_36
+|result = np.mod(7.5, -2)
+value decimal -0x1p-1
+end
+
+case floor_and_mod_37
+|result = np.mod([5, -5, 5.5], 3)
+value array 1 3 decimal 0x1p+1 0x1p+0 0x1.4p+1
+end
+
+case floor_and_mod_38
+|result = np.mod([5, -5], [-3, 3])
+value array 1 2 np_whole -0x1p+0 0x1p+0
+end
+
+case short_circuit_1
+|result = 0 and 1
+value whole 0
+end
+
+case short_circuit_2
+|result = 2 and 3
+value whole 3
+end
+
+case short_circuit_3
+|result = 0 or 3
+value whole 3
+end
+
+case short_circuit_4
+|result = 2 or 3
+value whole 2
+end
+
+case short_circuit_5
+|result = 0.0 or 2.5
+value decimal 0x1.4p+1
+end
+
+case short_circuit_6
+|result = [] or 3
+value whole 3
+end
+
+case short_circuit_7
+|result = [0] or 3
+value list 1 whole 0
+end
+
+case short_circuit_8
+|result = () or None
+value none
+end
+
+case short_circuit_9
+|result = None and 1
+value none
+end
+
+case short_circuit_10
+|result = [] and 1
+value list 0
+end
+
+case short_circuit_11
+|result = 0 or [] or ()
+value tuple 0
+end
+
+case short_circuit_12
+|result = 1 and [2] and (3,) and 4
+value whole 4
+end
+
+case short_circuit_13
+|result = False or 0
+value whole 0
+end
+
+case short_circuit_14
+|result = True and 1.0
+value decimal 0x1p+0
+end
+
+case short_circuit_15
+|result = 1 > 2 or 3 > 2
+value true
+end
+
+case short_circuit_16
+|result = 0 != 0 and 1/0 > 1
+value false
+end
+
+case short_circuit_17
+|result = 1 == 1 or 1//0
+value true
+end
+
+case short_circuit_18
+|result = 1 if True else 1/0
+value whole 1
+end
+
+case short_circuit_19
+|result = 1/0 if False else 2
+value whole 2
+end
+
+case short_circuit_20
+|result = 2 < 1 < 1/0
+value false
+end
+
+case short_circuit_21
+|result = [1/x if x != 0 else 0 for x in [2, 0, 4]]
+value list 3 decimal 0x1p-1 whole 0 decimal 0x1p-2
+end
+
+case short_circuit_22
+|result = [x for x in [2, 0, 4] if x != 0 and 1/x < 1]
+value list 2 whole 2 whole 4
+end
+
+case lists_1
+|result = [1, 2.0, True, None]
+value list 4 whole 1 decimal 0x1p+1 true none
+end
+
+case lists_2
+|result = []
+value list 0
+end
+
+case lists_3
+|result = ()
+value tuple 0
+end
+
+case lists_4
+|result = (1,)
+value tuple 1 whole 1
+end
+
+case lists_5
+|result = 1,
+value tuple 1 whole 1
+end
+
+case lists_6
+|result = (1, (2, [3, (4,)]))
+value tuple 2 whole 1 tuple 2 whole 2 list 2 whole 3 tuple 1 whole 4
+end
+
+case lists_7
+|result = [1, 2] + [3]
+value list 3 whole 1 whole 2 whole 3
+end
+
+case lists_8
+|result = [1] + [] + [2.5]
+value list 2 whole 1 decimal 0x1.4p+1
+end
+
+case lists_9
+|result = (1, 2) + (3,)
+value tuple 3 whole 1 whole 2 whole 3
+end
+
+case lists_10
+|result = [[1, 2], [3]][0][1]
+value whole 2
+end
+
+case lists_11
+|result = [[1, 2], [3]][-1]
+value list 1 whole 3
+end
+
+case lists_12
+|result = len([1, 2, 3]) + len(()) + len((4,))
+value whole 4
+end
+
+case lists_13
+|result = [1, 2, 3,]
+value list 3 whole 1 whole 2 whole 3
+end
+
+case lists_14
+|result = [(1, 2), (3, 4)][1][0]
+value whole 3
+end
+
+case lists_15
+|result = ((1, 2), 3)[0]
+value tuple 2 whole 1 whole 2
+end
+
+case slices_1
+|result = [0, 1, 2, 3, 4, 5][1:4]
+value list 3 whole 1 whole 2 whole 3
+end
+
+case slices_2
+|result = [0, 1, 2, 3, 4, 5][:2]
+value list 2 whole 0 whole 1
+end
+
+case slices_3
+|result = [0, 1, 2, 3, 4, 5][4:]
+value list 2 whole 4 whole 5
+end
+
+case slices_4
+|result = [0, 1, 2, 3, 4, 5][:]
+value list 6 whole 0 whole 1 whole 2 whole 3 whole 4 whole 5
+end
+
+case slices_5
+|result = [0, 1, 2, 3, 4, 5][::2]
+value list 3 whole 0 whole 2 whole 4
+end
+
+case slices_6
+|result = [0, 1, 2, 3, 4, 5][1::2]
+value list 3 whole 1 whole 3 whole 5
+end
+
+case slices_7
+|result = [0, 1, 2, 3, 4, 5][::-1]
+value list 6 whole 5 whole 4 whole 3 whole 2 whole 1 whole 0
+end
+
+case slices_8
+|result = [0, 1, 2, 3, 4, 5][::-2]
+value list 3 whole 5 whole 3 whole 1
+end
+
+case slices_9
+|result = [0, 1, 2, 3, 4, 5][4:1:-1]
+value list 3 whole 4 whole 3 whole 2
+end
+
+case slices_10
+|result = [0, 1, 2, 3, 4, 5][1:4:-1]
+value list 0
+end
+
+case slices_11
+|result = [0, 1, 2, 3, 4, 5][-2:]
+value list 2 whole 4 whole 5
+end
+
+case slices_12
+|result = [0, 1, 2, 3, 4, 5][:-2]
+value list 4 whole 0 whole 1 whole 2 whole 3
+end
+
+case slices_13
+|result = [0, 1, 2, 3, 4, 5][-4:-1]
+value list 3 whole 2 whole 3 whole 4
+end
+
+case slices_14
+|result = [0, 1, 2, 3, 4, 5][-1:-4]
+value list 0
+end
+
+case slices_15
+|result = [0, 1, 2, 3, 4, 5][-1:-4:-1]
+value list 3 whole 5 whole 4 whole 3
+end
+
+case slices_16
+|result = [0, 1, 2, 3, 4, 5][2:100]
+value list 4 whole 2 whole 3 whole 4 whole 5
+end
+
+case slices_17
+|result = [0, 1, 2, 3, 4, 5][-100:2]
+value list 2 whole 0 whole 1
+end
+
+case slices_18
+|result = [0, 1, 2, 3, 4, 5][100:]
+value list 0
+end
+
+case slices_19
+|result = [0, 1, 2, 3, 4, 5][100::-3]
+value list 2 whole 5 whole 2
+end
+
+case slices_20
+|result = [0, 1, 2, 3, 4, 5][-100::-1]
+value list 0
+end
+
+case slices_21
+|result = [0, 1, 2, 3, 4, 5][:-100:-1]
+value list 6 whole 5 whole 4 whole 3 whole 2 whole 1 whole 0
+end
+
+case slices_22
+|result = [0, 1, 2, 3, 4, 5][:-100]
+value list 0
+end
+
+case slices_23
+|result = [0, 1, 2, 3, 4, 5][3:3]
+value list 0
+end
+
+case slices_24
+|result = [0, 1, 2, 3, 4, 5][None:None:None]
+value list 6 whole 0 whole 1 whole 2 whole 3 whole 4 whole 5
+end
+
+case slices_25
+|result = [0, 1, 2, 3, 4, 5][None:3]
+value list 3 whole 0 whole 1 whole 2
+end
+
+case slices_26
+|result = [0, 1, 2, 3, 4, 5][::10]
+value list 1 whole 0
+end
+
+case slices_27
+|result = [0, 1, 2, 3, 4, 5][1 + 1:2*2]
+value list 2 whole 2 whole 3
+end
+
+case slices_28
+|result = [][1:]
+value list 0
+end
+
+case slices_29
+|result = (0, 1, 2, 3)[1:3]
+value tuple 2 whole 1 whole 2
+end
+
+case slices_30
+|result = (0, 1, 2, 3)[::-1]
+value tuple 4 whole 3 whole 2 whole 1 whole 0
+end
+
+case slices_31
+|result = (0, 1, 2, 3)[2:2]
+value tuple 0
+end
+
+case slices_32
+|result = [0, 1, 2][-3]
+value whole 0
+end
+
+case slices_33
+|result = [0, 1, 2][-1:][0]
+value whole 2
+end
+
+case np_one_1
+|result = (np.sin(0.5), np.cos(0.5), np.tan(0.5))
+value tuple 3 decimal 0x1.eaee8744b05fp-2 decimal 0x1.c1528065b7d5p-1 decimal 0x1.17b4f5bf3474ap-1
+end
+
+case np_one_2
+|result = (np.arcsin(0.5), np.arccos(0.5), np.arcsin(-1), np.arccos(-1))
+value tuple 4 decimal 0x1.0c152382d7366p-1 decimal 0x1.0c152382d7366p+0 decimal -0x1.921fb54442d18p+0 decimal 0x1.921fb54442d18p+1
+end
+
+case np_one_3
+|result = (np.arctan2(1, 2), np.arctan2(1, -2), np.arctan2(-1, -2), np.arctan2(-1, 2), np.arctan2(0, -1), np.arctan2(3, 0))
+value tuple 6 decimal 0x1.dac670561bb4fp-2 decimal 0x1.56c6e7397f5aep+1 decimal -0x1.56c6e7397f5aep+1 decimal -0x1.dac670561bb4fp-2 decimal 0x1.921fb54442d18p+1 decimal 0x1.921fb54442d18p+0
+end
+
+case np_one_4
+|result = (np.sqrt(2), np.sqrt(0), np.sqrt(9))
+value tuple 3 decimal 0x1.6a09e667f3bcdp+0 decimal 0x0p+0 decimal 0x1.8p+1
+end
+
+case np_one_5
+|result = (np.exp(1), np.exp(0), np.exp(-20.5), np.log(10), np.log(1), np.log(1e-9))
+value tuple 6 decimal 0x1.5bf0a8b145769p+1 decimal 0x1p+0 decimal 0x1.57a3afeed00abp-30 decimal 0x1.26bb1bbb55516p+1 decimal 0x0p+0 decimal -0x1.4b927f32bffb8p+4
+end
+
+case np_one_6
+|result = (np.floor(2.5), np.floor(-2.5), np.ceil(2.5), np.ceil(-2.5), np.floor(-3.0), np.ceil(3.0))
+value tuple 6 decimal 0x1p+1 decimal -0x1.8p+1 decimal 0x1.8p+1 decimal -0x1p+1 decimal -0x1.8p+1 decimal 0x1.8p+1
+end
+
+case np_one_7
+|result = (np.floor(4), np.ceil(-4))
+value tuple 2 np_whole 4 np_whole -4
+end
+
+case np_one_8
+|result = (np.sign(-2.5), np.sign(0.0), np.sign(3.5), np.sign(-2), np.sign(0))
+value tuple 5 decimal -0x1p+0 decimal 0x0p+0 decimal 0x1p+0 np_whole -1 np_whole 0
+end
+
+case np_one_9
+|result = (np.abs(-2.5), np.abs(3), abs(-2.5), abs(-3), abs(4.5), abs(True))
+value tuple 6 decimal 0x1.4p+1 np_whole 3 decimal 0x1.4p+1 whole 3 decimal 0x1.2p+2 whole 1
+end
+
+case np_one_10
+|result = (np.hypot(3, 4), np.hypot(-1.5, 2.5), np.hypot(0, -2))
+value tuple 3 decimal 0x1.4p+2 decimal 0x1.752e50db3a3a2p+1 decimal 0x1p+1
+end
+
+case np_one_11
+|result = (np.radians(180), np.radians(-45), np.degrees(1), np.degrees(-0.5))
+value tuple 4 decimal 0x1.921fb54442d18p+1 decimal -0x1.921fb54442d18p-1 decimal 0x1.ca5dc1a63c1f8p+5 decimal -0x1.ca5dc1a63c1f8p+4
+end
+
+case np_one_12
+|result = (np.minimum(2, 3), np.maximum(2, 3), np.minimum(2, 2.5), np.maximum(-2, -2.5))
+value tuple 4 np_whole 2 np_whole 3 decimal 0x1p+1 decimal -0x1p+1
+end
+
+case np_one_13
+|result = (np.clip(5, 0, 3), np.clip(-5, 0, 3), np.clip(1.5, 0, 3), np.clip(2, 2.5, 3))
+value tuple 4 np_whole 3 np_whole 0 decimal 0x1.8p+0 decimal 0x1.4p+1
+end
+
+case np_one_14
+|result = np.clip(1.0, 3, 0)
+value decimal 0x0p+0
+end
+
+case np_one_15
+|result = (np.where(1 < 2, 3, 4), np.where(1 > 2, 3, 4.5), np.where(2, 5, 6), np.where(0, 5, 6))
+value tuple 4 np_whole 3 decimal 0x1.2p+2 np_whole 5 np_whole 6
+end
+
+case np_one_16
+|result = (np.pi, pi)
+value tuple 2 decimal 0x1.921fb54442d18p+1 decimal 0x1.921fb54442d18p+1
+end
+
+case np_one_17
+|result = np.sin(np.array([0, 0.5, -1]))
+value array 1 3 decimal 0x0p+0 0x1.eaee8744b05fp-2 -0x1.aed548f090ceep-1
+end
+
+case np_one_18
+|result = np.cos([0, 0.5, -1])
+value array 1 3 decimal 0x1p+0 0x1.c1528065b7d5p-1 0x1.14a280fb5068cp-1
+end
+
+case np_one_19
+|result = np.tan([[0.1, 0.2], [0.3, -0.4]])
+value array 2 2 2 decimal 0x1.9af8877430b8p-4 0x1.9f267068a55ecp-3 0x1.3cc2a44e29998p-2 -0x1.b0f0b49dcdcd8p-2
+end
+
+case np_one_20
+|result = np.arctan2([1, -1, 0], [1, -2, 3])
+value array 1 3 decimal 0x1.921fb54442d18p-1 -0x1.56c6e7397f5aep+1 0x0p+0
+end
+
+case np_one_21
+|result = np.arctan2([[1.0], [2.0]], [3, -4])
+value array 2 2 2 decimal 0x1.4978fa3269ee1p-2 0x1.72c43f4b1650ap+1 0x1.2d0ead6066395p-1 0x1.56c6e7397f5aep+1
+end
+
+case np_one_22
+|result = np.sqrt([4, 2])
+value array 1 2 decimal 0x1p+1 0x1.6a09e667f3bcdp+0
+end
+
+case np_one_23
+|result = np.exp([1, -1])
+value array 1 2 decimal 0x1.5bf0a8b145769p+1 0x1.78b56362cef38p-2
+end
+
+case np_one_24
+|result = np.log((1, 2, 0.5))
+value array 1 3 decimal 0x0p+0 0x1.62e42fefa39efp-1 -0x1.62e42fefa39efp-1
+end
+
+case np_one_25
+|result = np.floor([1.5, -1.5, 2])
+value array 1 3 decimal 0x1p+0 -0x1p+1 0x1p+1
+end
+
+case np_one_26
+|result = np.ceil([1.5, -1.5, 2])
+value array 1 3 decimal 0x1p+1 -0x1p+0 0x1p+1
+end
+
+case np_one_27
+|result = np.sign([-3.5, 0, 2])
+value array 1 3 decimal -0x1p+0 0x0p+0 0x1p+0
+end
+
+case np_one_28
+|result = np.abs([-1, 2.5])
+value array 1 2 decimal 0x1p+0 0x1.4p+1
+end
+
+case np_one_29
+|result = np.hypot([3, 5], [4, 12])
+value array 1 2 decimal 0x1.4p+2 0x1.ap+3
+end
+
+case np_one_30
+|result = np.hypot([3, 5], 4)
+value array 1 2 decimal 0x1.4p+2 0x1.99ccc999fffp+2
+end
+
+case np_one_31
+|result = np.radians([0, 90, 360])
+value array 1 3 decimal 0x0p+0 0x1.921fb54442d18p+0 0x1.921fb54442d18p+2
+end
+
+case np_one_32
+|result = np.degrees([0, 1])
+value array 1 2 decimal 0x0p+0 0x1.ca5dc1a63c1f8p+5
+end
+
+case np_one_33
+|result = np.minimum([1, 5, 3], [2, 4, 3])
+value array 1 3 np_whole 0x1p+0 0x1p+2 0x1.8p+1
+end
+
+case np_one_34
+|result = np.maximum([1, 5, 3], 2.5)
+value array 1 3 decimal 0x1.4p+1 0x1.4p+2 0x1.8p+1
+end
+
+case np_one_35
+|result = np.maximum([[1], [5]], [2, 4, 6])
+value array 2 2 3 np_whole 0x1p+1 0x1p+2 0x1.8p+2 0x1.4p+2 0x1.4p+2 0x1.8p+2
+end
+
+case np_one_36
+|result = np.clip([-1, 0.5, 7], 0, 1)
+value array 1 3 decimal 0x0p+0 0x1p-1 0x1p+0
+end
+
+case np_one_37
+|result = np.clip([1, 5, 9], [2, 2, 2], [8, 4, 6])
+value array 1 3 np_whole 0x1p+1 0x1p+2 0x1.8p+2
+end
+
+case np_one_38
+|result = np.where(np.array([1, 5, 3]) > 2, 1, 0)
+value array 1 3 np_whole 0x0p+0 0x1p+0 0x1p+0
+end
+
+case np_one_39
+|result = np.where(np.array([1, 5, 3]) > 2, [10, 20, 30], -1.5)
+value array 1 3 decimal -0x1.8p+0 0x1.4p+4 0x1.ep+4
+end
+
+case np_one_40
+|result = np.where(np.array([[1], [5]]) > 2, [1, 2, 3], [4, 5, 6])
+value array 2 2 3 np_whole 0x1p+2 0x1.4p+2 0x1.8p+2 0x1p+0 0x1p+1 0x1.8p+1
+end
+
+case np_one_41
+|result = np.where([1, 0, 2], [1, 2, 3], [4, 5, 6])
+value array 1 3 np_whole 0x1p+0 0x1.4p+2 0x1.8p+1
+end
+
+case np_one_42
+|result = np.arcsin([0.1, -0.2])
+value array 1 2 decimal 0x1.9a49276037884p-4 -0x1.9c618aa4ae23dp-3
+end
+
+case np_one_43
+|result = np.arccos([0.1, -0.2])
+value array 1 2 decimal 0x1.787b22ce3f59p+0 0x1.c5abe698d896p+0
+end
+
+case np_array_1
+|result = np.array([1, 2.5, 3])
+value array 1 3 decimal 0x1p+0 0x1.4p+1 0x1.8p+1
+end
+
+case np_array_2
+|result = np.array((1, 2, 3))
+value array 1 3 np_whole 0x1p+0 0x1p+1 0x1.8p+1
+end
+
+case np_array_3
+|result = np.array([[1, 2, 3], [4, 5, 6]])
+value array 2 2 3 np_whole 0x1p+0 0x1p+1 0x1.8p+1 0x1p+2 0x1.4p+2 0x1.8p+2
+end
+
+case np_array_4
+|result = np.array([(1, 2), (3, 4), (5, 6)])
+value array 2 3 2 np_whole 0x1p+0 0x1p+1 0x1.8p+1 0x1p+2 0x1.4p+2 0x1.8p+2
+end
+
+case np_array_5
+|result = np.array([np.array([1.0, 2]), np.array([3, 4])])
+value array 2 2 2 decimal 0x1p+0 0x1p+1 0x1.8p+1 0x1p+2
+end
+
+case np_array_6
+|result = np.array([1, 2, 3]) + 1
+value array 1 3 np_whole 0x1p+1 0x1.8p+1 0x1p+2
+end
+
+case np_array_7
+|result = 1 - np.array([1, 2, 3])
+value array 1 3 np_whole 0x0p+0 -0x1p+0 -0x1p+1
+end
+
+case np_array_8
+|result = np.array([1, 2, 3])*np.array([4, 5, 6])
+value array 1 3 np_whole 0x1p+2 0x1.4p+3 0x1.2p+4
+end
+
+case np_array_9
+|result = np.array([1, 2, 3])/2
+value array 1 3 decimal 0x1p-1 0x1p+0 0x1.8p+0
+end
+
+case np_array_10
+|result = 2/np.array([1, 2, 4])
+value array 1 3 decimal 0x1p+1 0x1p+0 0x1p-1
+end
+
+case np_array_11
+|result = np.array([1.5, 2, 3])**2
+value array 1 3 decimal 0x1.2p+1 0x1p+2 0x1.2p+3
+end
+
+case np_array_12
+|result = np.array([1.5, 2, 3])**-1
+value array 1 3 decimal 0x1.5555555555555p-1 0x1p-1 0x1.5555555555555p-2
+end
+
+case np_array_13
+|result = np.array([4, 9])**0.5
+value array 1 2 decimal 0x1p+1 0x1.8p+1
+end
+
+case np_array_14
+|result = 2**np.array([1.0, 2, -1])
+value array 1 3 decimal 0x1p+1 0x1p+2 0x1p-1
+end
+
+case np_array_15
+|result = -np.array([1.5, -2])
+value array 1 2 decimal -0x1.8p+0 0x1p+1
+end
+
+case np_array_16
+|result = +np.array([1.5, -2])
+value array 1 2 decimal 0x1.8p+0 -0x1p+1
+end
+
+case np_array_17
+|result = np.array([1, 2]) + [10, 20]
+value array 1 2 np_whole 0x1.6p+3 0x1.6p+4
+end
+
+case np_array_18
+|result = (10, 20) - np.array([1, 2])
+value array 1 2 np_whole 0x1.2p+3 0x1.2p+4
+end
+
+case np_array_19
+|result = np.array([[1, 2], [3, 4]]) + np.array([10, 20])
+value array 2 2 2 np_whole 0x1.6p+3 0x1.6p+4 0x1.ap+3 0x1.8p+4
+end
+
+case np_array_20
+|result = np.array([[1, 2], [3, 4]])*np.array([[10], [20]])
+value array 2 2 2 np_whole 0x1.4p+3 0x1.4p+4 0x1.ep+5 0x1.4p+6
+end
+
+case np_array_21
+|result = np.array([[1], [2]]) + np.array([[10, 20, 30]])
+value array 2 2 3 np_whole 0x1.6p+3 0x1.5p+4 0x1.fp+4 0x1.8p+3 0x1.6p+4 0x1p+5
+end
+
+case np_array_22
+|result = np.array([1, 2, 3])[:, None]*np.array([1, 10])
+value array 2 3 2 np_whole 0x1p+0 0x1.4p+3 0x1p+1 0x1.4p+4 0x1.8p+1 0x1.ep+4
+end
+
+case np_array_23
+|result = np.array([1, 2])[None, :] + np.array([10, 20, 30])[:, None]
+value array 2 3 2 np_whole 0x1.6p+3 0x1.8p+3 0x1.5p+4 0x1.6p+4 0x1.fp+4 0x1p+5
+end
+
+case np_array_24
+|result = np.array([1, 2, 3])[None, :]
+value array 2 1 3 np_whole 0x1p+0 0x1p+1 0x1.8p+1
+end
+
+case np_array_25
+|result = np.array([1, 2, 3])[:, None]
+value array 2 3 1 np_whole 0x1p+0 0x1p+1 0x1.8p+1
+end
+
+case np_array_26
+|result = np.array([1, 2, 3])[None]
+value array 2 1 3 np_whole 0x1p+0 0x1p+1 0x1.8p+1
+end
+
+case np_array_27
+|result = np.array([1, 5, 3]) > 2
+value array 1 3 truth 0x0p+0 0x1p+0 0x1p+0
+end
+
+case np_array_28
+|result = np.array([1, 5, 3]) == np.array([1, 3, 3])
+value array 1 3 truth 0x1p+0 0x0p+0 0x1p+0
+end
+
+case np_array_29
+|result = np.array([1, 5, 3]) != 5
+value array 1 3 truth 0x1p+0 0x0p+0 0x1p+0
+end
+
+case np_array_30
+|result = (np.array([1, 5, 3]) > 2) & (np.array([1, 5, 3]) < 4)
+value array 1 3 truth 0x0p+0 0x0p+0 0x1p+0
+end
+
+case np_array_31
+|result = (np.array([1, 5, 3]) < 2) | (np.array([1, 5, 3]) > 4)
+value array 1 3 truth 0x1p+0 0x1p+0 0x0p+0
+end
+
+case np_array_32
+|result = ~(np.array([1, 5, 3]) > 2)
+value array 1 3 truth 0x1p+0 0x0p+0 0x0p+0
+end
+
+case np_array_33
+|result = (np.array([1, 5, 3]) > 2)*2.5
+value array 1 3 decimal 0x0p+0 0x1.4p+1 0x1.4p+1
+end
+
+case np_array_34
+|result = (np.array([1, 5, 3]) > 2) + 1
+value array 1 3 np_whole 0x1p+0 0x1p+1 0x1p+1
+end
+
+case np_array_35
+|result = (np.array([1, 5, 3]) > 2)*(np.array([1, 5, 3]) < 4)
+value array 1 3 truth 0x0p+0 0x0p+0 0x1p+0
+end
+
+case np_array_36
+|result = (np.array([1, 5, 3]) > 2) + (np.array([1, 5, 3]) < 4)
+value array 1 3 truth 0x1p+0 0x1p+0 0x1p+0
+end
+
+case np_array_37
+|result = np.array([1.5, 2, 3])[0]
+value decimal 0x1.8p+0
+end
+
+case np_array_38
+|result = np.array([1.5, 2, 3])[-1]
+value decimal 0x1.8p+1
+end
+
+case np_array_39
+|result = np.array([1.5, 2, 3])[1:]
+value array 1 2 decimal 0x1p+1 0x1.8p+1
+end
+
+case np_array_40
+|result = np.array([1.5, 2, 3, 4])[::-1]
+value array 1 4 decimal 0x1p+2 0x1.8p+1 0x1p+1 0x1.8p+0
+end
+
+case np_array_41
+|result = np.array([1.5, 2, 3, 4])[::-2]
+value array 1 2 decimal 0x1p+2 0x1p+1
+end
+
+case np_array_42
+|result = np.array([1.5, 2, 3, 4])[-3:-1]
+value array 1 2 decimal 0x1p+1 0x1.8p+1
+end
+
+case np_array_43
+|result = np.array([1.5, 2, 3, 4])[2:100]
+value array 1 2 decimal 0x1.8p+1 0x1p+2
+end
+
+case np_array_44
+|result = np.array([1.5, 2, 3, 4])[-100:2]
+value array 1 2 decimal 0x1.8p+0 0x1p+1
+end
+
+case np_array_45
+|result = np.array([1.5, 2, 3, 4])[[3, 0, 0]]
+value array 1 3 decimal 0x1p+2 0x1.8p+0 0x1.8p+0
+end
+
+case np_array_46
+|result = np.array([1.5, 2, 3, 4])[[-1, 1]]
+value array 1 2 decimal 0x1p+2 0x1p+1
+end
+
+case np_array_47
+|result = np.array([[1, 2, 3], [4, 5, 6.5]])[1]
+value array 1 3 decimal 0x1p+2 0x1.4p+2 0x1.ap+2
+end
+
+case np_array_48
+|result = np.array([[1, 2, 3], [4, 5, 6.5]])[1, 2]
+value decimal 0x1.ap+2
+end
+
+case np_array_49
+|result = np.array([[1, 2, 3], [4, 5, 6.5]])[1][2]
+value decimal 0x1.ap+2
+end
+
+case np_array_50
+|result = np.array([[1, 2, 3], [4, 5, 6.5]])[-1, -3]
+value decimal 0x1p+2
+end
+
+case np_array_51
+|result = np.array([[1, 2, 3], [4, 5, 6.5]])[:, 1]
+value array 1 2 decimal 0x1p+1 0x1.4p+2
+end
+
+case np_array_52
+|result = np.array([[1, 2, 3], [4, 5, 6.5]])[0, :]
+value array 1 3 decimal 0x1p+0 0x1p+1 0x1.8p+1
+end
+
+case np_array_53
+|result = np.array([[1, 2, 3], [4, 5, 6.5]])[:, 1:]
+value array 2 2 2 decimal 0x1p+1 0x1.8p+1 0x1.4p+2 0x1.ap+2
+end
+
+case np_array_54
+|result = np.array([[1, 2, 3], [4, 5, 6.5]])[:, ::-1]
+value array 2 2 3 decimal 0x1.8p+1 0x1p+1 0x1p+0 0x1.ap+2 0x1.4p+2 0x1p+2
+end
+
+case np_array_55
+|result = np.array([[1, 2, 3], [4, 5, 6.5]])[::-1]
+value array 2 2 3 decimal 0x1p+2 0x1.4p+2 0x1.ap+2 0x1p+0 0x1p+1 0x1.8p+1
+end
+
+case np_array_56
+|result = np.array([[1, 2, 3], [4, 5, 6.5]])[::-1, ::2]
+value array 2 2 2 decimal 0x1p+2 0x1.ap+2 0x1p+0 0x1.8p+1
+end
+
+case np_array_57
+|result = np.array([[1, 2, 3], [4, 5, 6.5]])[0:1]
+value array 2 1 3 decimal 0x1p+0 0x1p+1 0x1.8p+1
+end
+
+case np_array_58
+|result = np.array([[1, 2, 3], [4, 5, 6.5]])[-5:1, -2:50]
+value array 2 1 2 decimal 0x1p+1 0x1.8p+1
+end
+
+case np_array_59
+|result = np.array([[1, 2, 3], [4, 5, 6.5]])[:, [2, 0]]
+value array 2 2 2 decimal 0x1.8p+1 0x1p+0 0x1.ap+2 0x1p+2
+end
+
+case np_array_60
+|result = np.array([[1, 2, 3], [4, 5, 6.5]])[[1, 0, 1]]
+value array 2 3 3 decimal 0x1p+2 0x1.4p+2 0x1.ap+2 0x1p+0 0x1p+1 0x1.8p+1 0x1p+2 0x1.4p+2 0x1.ap+2
+end
+
+case np_array_61
+|result = np.array([[1, 2, 3], [4, 5, 6.5]])[1, [2, 0]]
+value array 1 2 decimal 0x1.ap+2 0x1p+2
+end
+
+case np_array_62
+|result = np.array([[1, 2, 3], [4, 5, 6.5]])[:, 1][:, None]
+value array 2 2 1 decimal 0x1p+1 0x1.4p+2
+end
+
+case np_array_63
+|result = len(np.array([[1, 2, 3], [4, 5, 6]]))
+value whole 2
+end
+
+case np_array_64
+|result = len(np.array([1, 2, 3, 4]))
+value whole 4
+end
+
+case np_array_65
+|result = np.array([1, 2, 3]) @ np.array([4, 5, 6.5])
+value decimal 0x1.0cp+5
+end
+
+case np_array_66
+|result = np.array([[1, 2], [3, 4]]) @ np.array([5, 6.5])
+value array 1 2 decimal 0x1.2p+4 0x1.48p+5
+end
+
+case np_array_67
+|result = np.array([5, 6.5]) @ np.array([[1, 2], [3, 4]])
+value array 1 2 decimal 0x1.88p+4 0x1.2p+5
+end
+
+case np_array_68
+|result = np.array([[1, 2], [3, 4]]) @ np.array([[0, 1.5], [1, 0]])
+value array 2 2 2 decimal 0x1p+1 0x1.8p+0 0x1p+2 0x1.2p+2
+end
+
+case np_array_69
+|result = np.array([[1, 2, 3]]) @ np.array([[1], [2], [3.5]])
+value array 2 1 1 decimal 0x1.fp+3
+end
+
+case np_many_1
+|result = np.sum([1, 2, 3.5])
+value decimal 0x1.ap+2
+end
+
+case np_many_2
+|result = np.sum([1, 2, 3])
+value np_whole 6
+end
+
+case np_many_3
+|result = np.sum((1.5, 2))
+value decimal 0x1.cp+1
+end
+
+case np_many_4
+|result = np.sum([[1, 2], [3, 4.5]])
+value decimal 0x1.5p+3
+end
+
+case np_many_5
+|result = np.sum([[1, 2], [3, 4.5]], axis=0)
+value array 1 2 decimal 0x1p+2 0x1.ap+2
+end
+
+case np_many_6
+|result = np.sum([[1, 2], [3, 4.5]], axis=1)
+value array 1 2 decimal 0x1.8p+1 0x1.ep+2
+end
+
+case np_many_7
+|result = np.sum([[1, 2], [3, 4.5]], axis=-1)
+value array 1 2 decimal 0x1.8p+1 0x1.ep+2
+end
+
+case np_many_8
+|result = np.sum([[1, 2], [3, 4.5]], axis=-2)
+value array 1 2 decimal 0x1p+2 0x1.ap+2
+end
+
+case np_many_9
+|result = np.sum([[1, 2], [3, 4.5]], 1)
+value array 1 2 decimal 0x1.8p+1 0x1.ep+2
+end
+
+case np_many_10
+|result = np.sum(np.array([1, 2, 3.5]), axis=0)
+value decimal 0x1.ap+2
+end
+
+case np_many_11
+|result = np.sum([1 > 0, 2 > 0, 0 > 1])
+value np_whole 2
+end
+
+case np_many_12
+|result = np.sum(np.array([1, 5, 3]) > 2)
+value np_whole 2
+end
+
+case np_many_13
+|result = np.min([3, 1.5, 2])
+value decimal 0x1.8p+0
+end
+
+case np_many_14
+|result = np.max([3, 1.5, 2])
+value decimal 0x1.8p+1
+end
+
+case np_many_15
+|result = np.min([[3, 1.5], [2, 7]], axis=0)
+value array 1 2 decimal 0x1p+1 0x1.8p+0
+end
+
+case np_many_16
+|result = np.max([[3, 1.5], [2, 7]], axis=1)
+value array 1 2 decimal 0x1.8p+1 0x1.cp+2
+end
+
+case np_many_17
+|result = np.max([[3, 1.5], [2, 7]])
+value decimal 0x1.cp+2
+end
+
+case np_many_18
+|result = np.max([(1, 2), (0, 3.5)], axis=0)
+value array 1 2 decimal 0x1p+0 0x1.cp+1
+end
+
+case np_many_19
+|result = np.min([np.array([1, 5.5]), np.array([3, 4])], axis=0)
+value array 1 2 decimal 0x1p+0 0x1p+2
+end
+
+case np_many_20
+|result = np.mean([1, 2, 4])
+value decimal 0x1.2aaaaaaaaaaabp+1
+end
+
+case np_many_21
+|result = np.mean([[1, 2], [3, 5]], axis=0)
+value array 1 2 decimal 0x1p+1 0x1.cp+1
+end
+
+case np_many_22
+|result = np.mean([[1, 2], [3, 5]], axis=1)
+value array 1 2 decimal 0x1.8p+0 0x1p+2
+end
+
+case np_many_23
+|result = np.mean([1 > 0, 2 > 5])
+value decimal 0x1p-1
+end
+
+case np_many_24
+|result = np.linalg.norm([3, 4])
+value decimal 0x1.4p+2
+end
+
+case np_many_25
+|result = np.linalg.norm(np.array([1, 2, 2.0]))
+value decimal 0x1.8p+1
+end
+
+case np_many_26
+|result = np.linalg.norm([1, 2, 3, 4])
+value decimal 0x1.5e8add236a58fp+2
+end
+
+case np_many_27
+|result = np.linalg.norm([[3, 4], [5, 12]], axis=1)
+value array 1 2 decimal 0x1.4p+2 0x1.ap+3
+end
+
+case np_many_28
+|result = np.linalg.norm([[3, 4], [4, 3]], axis=0)
+value array 1 2 decimal 0x1.4p+2 0x1.4p+2
+end
+
+case np_many_29
+|result = np.linalg.norm([[3, 4], [5, 12]], axis=-1)
+value array 1 2 decimal 0x1.4p+2 0x1.ap+3
+end
+
+case np_many_30
+|result = np.linalg.norm([[1, 2], [3, 4]])
+value decimal 0x1.5e8add236a58fp+2
+end
+
+case np_many_31
+|result = np.linalg.norm(np.array([1, 2, 3]) - np.array([3, 2, 1]))
+value decimal 0x1.6a09e667f3bcdp+1
+end
+
+case np_many_32
+|result = np.dot([1, 2, 3], [4, 5, 6.5])
+value decimal 0x1.0cp+5
+end
+
+case np_many_33
+|result = np.dot([[1, 2], [3, 4]], [5, 6.5])
+value array 1 2 decimal 0x1.2p+4 0x1.48p+5
+end
+
+case np_many_34
+|result = np.dot([5, 6.5], [[1, 2], [3, 4]])
+value array 1 2 decimal 0x1.88p+4 0x1.2p+5
+end
+
+case np_many_35
+|result = np.dot([[1, 2], [3, 4]], [[5, 6.5], [7, 8]])
+value array 2 2 2 decimal 0x1.3p+4 0x1.68p+4 0x1.58p+5 0x1.9cp+5
+end
+
+case np_many_36
+|result = np.dot(2, 3.5)
+value decimal 0x1.cp+2
+end
+
+case np_many_37
+|result = np.dot([1, 2], 3.5)
+value array 1 2 decimal 0x1.cp+1 0x1.cp+2
+end
+
+case np_many_38
+|result = np.cross([1, 2, 3], [4, 5, 6.5])
+value array 1 3 decimal -0x1p+1 0x1.6p+2 -0x1.8p+1
+end
+
+case np_many_39
+|result = np.cross([1, 0, 0], [0, 1, 0])
+value array 1 3 np_whole 0x0p+0 0x0p+0 0x1p+0
+end
+
+case np_many_40
+|result = np.cross([[1, 2, 3], [0, 1, 0]], [4, 5, 6.5])
+value array 2 2 3 decimal -0x1p+1 0x1.6p+2 -0x1.8p+1 0x1.ap+2 0x0p+0 -0x1p+2
+end
+
+case np_many_41
+|result = np.stack([[1, 2], [3, 4.5]])
+value array 2 2 2 decimal 0x1p+0 0x1p+1 0x1.8p+1 0x1.2p+2
+end
+
+case np_many_42
+|result = np.stack([[1, 2], [3, 4.5]], axis=0)
+value array 2 2 2 decimal 0x1p+0 0x1p+1 0x1.8p+1 0x1.2p+2
+end
+
+case np_many_43
+|result = np.stack([[1, 2], [3, 4.5]], axis=1)
+value array 2 2 2 decimal 0x1p+0 0x1.8p+1 0x1p+1 0x1.2p+2
+end
+
+case np_many_44
+|result = np.stack([[1, 2, 3], [4, 5, 6.5]], axis=-1)
+value array 2 3 2 decimal 0x1p+0 0x1p+2 0x1p+1 0x1.4p+2 0x1.8p+1 0x1.ap+2
+end
+
+case np_many_45
+|result = np.stack([[1, 2], [3, 4.5]], 1)
+value array 2 2 2 decimal 0x1p+0 0x1.8p+1 0x1p+1 0x1.2p+2
+end
+
+case np_many_46
+|result = np.stack([1, 2.5, 3])
+value array 1 3 decimal 0x1p+0 0x1.4p+1 0x1.8p+1
+end
+
+case np_many_47
+|result = np.stack([np.array([1.0, 2]), np.array([3, 4]), np.array([5, 6])], axis=1)
+value array 2 2 3 decimal 0x1p+0 0x1.8p+1 0x1.4p+2 0x1p+1 0x1p+2 0x1.8p+2
+end
+
+case built_in_1
+|result = [i for i in range(4)]
+value list 4 whole 0 whole 1 whole 2 whole 3
+end
+
+case built_in_2
+|result = [i for i in range(2, 5)]
+value list 3 whole 2 whole 3 whole 4
+end
+
+case built_in_3
+|result = [i for i in range(5, 0, -2)]
+value list 3 whole 5 whole 3 whole 1
+end
+
+case built_in_4
+|result = [i for i in range(0, -3, -1)]
+value list 3 whole 0 whole -1 whole -2
+end
+
+case built_in_5
+|result = [i for i in range(3, 3)]
+value list 0
+end
+
+case built_in_6
+|result = [i for i in range(-2)]
+value list 0
+end
+
+case built_in_7
+|result = [i for i in range(5, 1)]
+value list 0
+end
+
+case built_in_8
+|result = [i for i in range(int(np.ceil(2.2)))]
+value list 3 whole 0 whole 1 whole 2
+end
+
+case built_in_9
+|result = [i for i in range(7//2)]
+value list 3 whole 0 whole 1 whole 2
+end
+
+case built_in_10
+|result = [i for i in range(2*len([1, 2]) - 1)]
+value list 3 whole 0 whole 1 whole 2
+end
+
+case built_in_11
+|result = (len(range(10)), len(range(1, 10, 4)))
+value tuple 2 whole 10 whole 3
+end
+
+case built_in_12
+|result = (int(2.9), int(-2.9), int(3), int(True), int(-0.5))
+value tuple 5 whole 2 whole -2 whole 3 whole 1 whole 0
+end
+
+case built_in_13
+|result = (float(3), float(2.5), float(True))
+value tuple 3 decimal 0x1.8p+1 decimal 0x1.4p+1 decimal 0x1p+0
+end
+
+case built_in_14
+|result = (min(3, 1, 2), max(3, 1, 2), min(3, 1.5), max(3, 1.5))
+value tuple 4 whole 1 whole 3 decimal 0x1.8p+0 whole 3
+end
+
+case built_in_15
+|result = (min([3, 1, 2]), max([3, 1, 2]), min((3, 1.5)), max([3, 1.5]))
+value tuple 4 whole 1 whole 3 decimal 0x1.8p+0 whole 3
+end
+
+case built_in_16
+|result = (min([4]), max(-1, -2))
+value tuple 2 whole 4 whole -1
+end
+
+case built_in_17
+|result = min(np.array([3, 1.5, 2]))
+value decimal 0x1.8p+0
+end
+
+case built_in_18
+|result = max(x*x for x in [-3, 2])
+value whole 9
+end
+
+case built_in_19
+|result = min(abs(x) for x in (-3, 2))
+value whole 2
+end
+
+case built_in_20
+|result = sum([1, 2, 3])
+value whole 6
+end
+
+case built_in_21
+|result = sum([1, 2.5])
+value decimal 0x1.cp+1
+end
+
+case built_in_22
+|result = sum([])
+value whole 0
+end
+
+case built_in_23
+|result = sum(x*x for x in range(4))
+value whole 14
+end
+
+case built_in_24
+|result = sum([x > 1 for x in [1, 2, 3]])
+value whole 2
+end
+
+case built_in_25
+|result = sum(1 for x in range(10) if x % 3 == 0)
+value whole 4
+end
+
+case built_in_26
+|result = sum(np.array([1.5, 2, 3]))
+value decimal 0x1.ap+2
+end
+
+case built_in_27
+|result = sum([np.array([1, 2]), np.array([3, 4.5])])
+value array 1 2 decimal 0x1p+2 0x1.ap+2
+end
+
+case built_in_28
+|result = sum([0.1 for i in range(10)])
+value decimal 0x1p+0
+end
+
+case built_in_29
+|result = np.sum([x*x for x in range(4)])
+value np_whole 14
+end
+
+case built_in_30
+|result = [(i, v) for i, v in enumerate([5, 6.5])]
+value list 2 tuple 2 whole 0 whole 5 tuple 2 whole 1 decimal 0x1.ap+2
+end
+
+case built_in_31
+|result = [(a, b) for a, b in zip([1, 2, 3], (4, 5.5))]
+value list 2 tuple 2 whole 1 whole 4 tuple 2 whole 2 decimal 0x1.6p+2
+end
+
+case built_in_32
+|result = [a + b + c for a, b, c in zip([1, 2], [10, 20], [100, 200])]
+value list 2 whole 111 whole 222
+end
+
+case built_in_33
+|result = [(i, a, b) for i, (a, b) in enumerate(zip([1, 2], [3, 4]))]
+value list 2 tuple 3 whole 0 whole 1 whole 3 tuple 3 whole 1 whole 2 whole 4
+end
+
+case built_in_34
+|result = [a*b for a, b in zip(range(3), range(5, 8))]
+value list 3 whole 0 whole 6 whole 14
+end
+
+case built_in_35
+|result = [a for a in zip([1, 2], [3, 4])]
+value list 2 tuple 2 whole 1 whole 3 tuple 2 whole 2 whole 4
+end
+
+case built_in_36
+|result = [a for a in enumerate([5, 6])]
+value list 2 tuple 2 whole 0 whole 5 tuple 2 whole 1 whole 6
+end
+
+case built_in_37
+|result = [x*2 for x in np.array([1.5, 2])]
+value list 2 decimal 0x1.8p+1 decimal 0x1p+2
+end
+
+case built_in_38
+|result = [r[0] + r[1] for r in np.array([[1.5, 2], [3, 4]])]
+value list 2 decimal 0x1.cp+1 decimal 0x1.cp+2
+end
+
+case built_in_39
+|result = [i*v for i, v in enumerate(np.array([1.5, 2]))]
+value list 2 decimal 0x0p+0 decimal 0x1p+1
+end
+
+case built_in_40
+|result = [a*b for a, b in zip(np.array([1.5, 2]), [2, 4])]
+value list 2 decimal 0x1.8p+1 decimal 0x1p+3
+end
+
+case built_in_41
+|result = [a - b for a, b in np.array([[1.5, 2], [3, 4]])]
+value list 2 decimal -0x1p-1 decimal -0x1p+0
+end
+
+case built_in_42
+|result = abs(np.array([1.5, -2]))
+value array 1 2 decimal 0x1.8p+0 0x1p+1
+end
+
+case comprehension_1
+|result = [x*x for x in [1, 2.5]]
+value list 2 whole 1 decimal 0x1.9p+2
+end
+
+case comprehension_2
+|result = [x for x in range(10) if x % 2 if x > 3]
+value list 3 whole 5 whole 7 whole 9
+end
+
+case comprehension_3
+|result = [(a, b) for a in range(2) for b in range(3)]
+value list 6 tuple 2 whole 0 whole 0 tuple 2 whole 0 whole 1 tuple 2 whole 0 whole 2 tuple 2 whole 1 whole 0 tuple 2 whole 1 whole 1 tuple 2 whole 1 whole 2
+end
+
+case comprehension_4
+|result = [(a, b) for a in range(4) if a % 2 for b in range(a)]
+value list 4 tuple 2 whole 1 whole 0 tuple 2 whole 3 whole 0 tuple 2 whole 3 whole 1 tuple 2 whole 3 whole 2
+end
+
+case comprehension_5
+|result = [a*b for a in [1, 2, 3] if a != 2 for b in (10, 100) if a + b != 11]
+value list 3 whole 100 whole 30 whole 300
+end
+
+case comprehension_6
+|result = [[i*j for j in range(3)] for i in range(2)]
+value list 2 list 3 whole 0 whole 0 whole 0 list 3 whole 0 whole 1 whole 2
+end
+
+case comprehension_7
+|result = [[a, b] for a, (b, c) in [(1, (2, 3)), (4, (5, 6))] if c > 3]
+value list 1 list 2 whole 4 whole 5
+end
+
+case comprehension_8
+|result = [x for row in [[1, 2], [3], []] for x in row]
+value list 3 whole 1 whole 2 whole 3
+end
+
+case comprehension_9
+|result = [x for x in [1, 2, 3] if x > 5]
+value list 0
+end
+
+case comprehension_10
+|result = [i for i in range(3) for i in range(i)]
+value list 3 whole 0 whole 0 whole 1
+end
+
+case comprehension_11
+|result = [(x, x > 1) for x in (1, 2)]
+value list 2 tuple 2 whole 1 false tuple 2 whole 2 true
+end
+
+case comprehension_12
+|result = [len(v) for v in [[], [1], (1, 2)]]
+value list 3 whole 0 whole 1 whole 2
+end
+
+case comprehension_13
+|result = [a if a > b else b for a, b in [(1, 2), (4, 3)]]
+value list 2 whole 2 whole 4
+end
+
+case tokens_1
+|result = 1_000 + 1_0.5
+value decimal 0x1.f94p+9
+end
+
+case tokens_2
+|result = .5 + 5.
+value decimal 0x1.6p+2
+end
+
+case tokens_3
+|result = 1e-3
+value decimal 0x1.0624dd2f1a9fcp-10
+end
+
+case tokens_4
+|result = 1E3 + 2.5e+2
+value decimal 0x1.388p+10
+end
+
+case tokens_5
+|result = 1e3
+value decimal 0x1.f4p+9
+end
+
+case tokens_6
+|result = 1_000e-3
+value decimal 0x1p+0
+end
+
+case tokens_7
+|result = 0
+value whole 0
+end
+
+case tokens_8
+|result = (1 +
+|    2
+| + 3)
+value whole 6
+end
+
+case tokens_9
+|result = [1,
+|
+|  2,  # a comment
+|  # another ) one
+|  3]
+value list 3 whole 1 whole 2 whole 3
+end
+
+case tokens_10
+|result = 1 + \\
+|    2
+value whole 3
+end
+
+case tokens_11
+|result = (1) \\
+|  + 2
+value whole 3
+end
+
+case tokens_12
+|result = 3#comment
+value whole 3
+end
+
+case tokens_13
+|result = 3 \t+\t4
+value whole 7
+end
+
+case tokens_14
+|result = [1,2][ 0 ]
+value whole 1
+end
+
+case tokens_15
+|result = np . pi
+value decimal 0x1.921fb54442d18p+1
+end
+
+case tokens_16
+|result = np.linalg . norm([3, 4])
+value decimal 0x1.4p+2
+end
+
+case tokens_17
+|result = ( ( ( 1 ) ) )
+value whole 1
+end
+
+case open_1
+|result = 1 <= True
+value true
+end
+
+case open_2
+|result = (1, 2) == (1, 2)
+value true
+end
+
+case open_3
+|result = [1, 2] == [1, 3]
+value false
+end
+
+case open_4
+|result = [1, 2] != [1, 2]
+value false
+end
+
+case open_5
+|result = [1, 2.0] == [1.0, 2]
+value true
+end
+
+case open_6
+|result = None == None
+value true
+end
+
+case open_7
+|result = 3 != None
+value true
+end
+
+case open_8
+|result = 'a' == 'a'
+value true
+end
+
+case open_9
+|result = 'a' != 'b'
+value true
+end
+
+case open_10
+|result = sum([1, 2], 10)
+value whole 13
+end
+
+case open_11
+|result = sum([[1], [2]], [])
+value list 2 whole 1 whole 2
+end
+
+case open_12
+|result = [(i, v) for i, v in enumerate([5, 6], 1)]
+value list 2 tuple 2 whole 1 whole 5 tuple 2 whole 2 whole 6
+end
+
+case open_13
+|result = range(5, 10)[2]
+value whole 7
+end
+
+case open_14
+|result = [x for x in range(10)[2:5]]
+value list 3 whole 2 whole 3 whole 4
+end
+
+case open_15
+|result = np.array([1.5, 2, 3])[np.array([1.5, 2, 3]) > 1.7]
+value array 1 2 decimal 0x1p+1 0x1.8p+1
+end
+
+case open_16
+|result = np.array([[1, 2], [3, 4.5]])[None, 1]
+value array 2 1 2 decimal 0x1.8p+1 0x1.2p+2
+end
+
+case open_17
+|result = np.array([1.5])[0:0]
+value array 1 0 decimal
+end
+
+case open_18
+|result = np.array([])
+value array 1 0 decimal
+end
+
+case open_19
+|result = np.array(2.5)
+value decimal 0x1.4p+1
+end
+
+case open_20
+|result = 0x10 + 0b11 + 0o7
+value whole 26
+end
+
+case open_21
+|result = np.sum(5)
+value np_whole 5
+end
+
+case open_22
+|result = np.sum([[1, 2], [3, 4.5]], None)
+value decimal 0x1.5p+3
+end
+
+case open_23
+|result = [1, 2]*2
+value list 4 whole 1 whole 2 whole 1 whole 2
+end
+
+case open_24
+|result = 2*(1, 2)
+value tuple 4 whole 1 whole 2 whole 1 whole 2
+end
+
+case open_25
+|result = [*[1, 2], 3]
+value list 3 whole 1 whole 2 whole 3
+end
+
+case open_26
+|result = 3 in [1, 2, 3]
+value true
+end
+
+case open_27
+|result = 4 not in (1, 2)
+value true
+end
+
+case open_28
+|result = np.clip(np.array([1, 2.5]), a_min=0, a_max=2)
+value array 1 2 decimal 0x1p+0 0x1p+1
+end
+
+case open_29
+|result = np.array([1.5, 2]) @ [3, 4]
+value decimal 0x1.9p+3
+end
+
+case open_30
+|result = [1.5, 2] @ np.array([3, 4])
+value decimal 0x1.9p+3
+end
+
+case open_31
+|result = np.array([1, 2, 3])[1,]
+value np_whole 2
+end
+
+case open_32
+|result = True & 1
+value whole 1
+end
+
+case open_33
+|result = 1if 1 else 2
+value whole 1
+end
+
+case open_34
+|result = 007.5
+value decimal 0x1.ep+2
+end
+
+case open_35
+|result = 00
+value whole 0
+end
+
+case open_36
+|result = [4, 5, 6][np.array([1, 2])[0]]
+value whole 5
+end
+
+case open_37
+|result = [i for i in range(np.array([3, 1])[0])]
+value list 3 whole 0 whole 1 whole 2
+end
+
+case unpack_tuple
+|a, b = 1, 2.5
+|result = (b, a)
+value tuple 2 decimal 0x1.4p+1 whole 1
+end
+
+case unpack_swap
+|a, b = 1, 2
+|a, b = b, a
+|result = [a, b]
+value list 2 whole 2 whole 1
+end
+
+case unpack_nested
+|(a, (b, c)), d = (1, (2, 3)), [4]
+|result = [a, b, c, d]
+value list 4 whole 1 whole 2 whole 3 list 1 whole 4
+end
+
+case unpack_list_target
+|[a, [b, c]] = [1, (2, 3)]
+|result = [a, b, c]
+value list 3 whole 1 whole 2 whole 3
+end
+
+case unpack_array
+|x, y, z = np.array([1.5, 2, 3])
+|result = (z, y, x)
+value tuple 3 decimal 0x1.8p+1 decimal 0x1p+1 decimal 0x1.8p+0
+end
+
+case unpack_rows
+|a, b = np.array([[1.5, 2], [3, 4]])
+|result = a*b
+value array 1 2 decimal 0x1.2p+2 0x1p+3
+end
+
+case unpack_one
+|a, = [5]
+|(b,) = (6,)
+|result = (a, b)
+value tuple 2 whole 5 whole 6
+end
+
+case unpack_parens
+|(a) = 3
+|result = a
+value whole 3
+end
+
+case unpack_enumerate
+|r = []
+|for i, (a, b) in enumerate([(1, 2), (3, 4)]):
+|    r.append(i*100 + a*10 + b)
+|result = r
+value list 2 whole 12 whole 134
+end
+
+case unpack_zip
+|r = []
+|for (a, b), c in zip([(1, 2), (3, 4)], [5, 6, 7]):
+|    r.append((c, b, a))
+|result = r
+value list 2 tuple 3 whole 5 whole 2 whole 1 tuple 3 whole 6 whole 4 whole 3
+end
+
+case unpack_zip_result
+|a, b = zip([1, 2], [3, 4])
+|result = (a, b)
+value tuple 2 tuple 2 whole 1 whole 3 tuple 2 whole 2 whole 4
+end
+
+case unpack_same_name
+|a, a = 1, 2
+|result = a
+value whole 2
+end
+
+case chained_assignment
+|a = b = c = 2 + 1
+|result = [a, b, c]
+value list 3 whole 3 whole 3 whole 3
+end
+
+case chained_with_tuple
+|a = (b, c) = (1, 2)
+|result = [a, b, c]
+value list 3 tuple 2 whole 1 whole 2 whole 1 whole 2
+end
+
+case chained_shares
+|a = b = []
+|a.append(1)
+|result = (a, b)
+value tuple 2 list 1 whole 1 list 1 whole 1
+end
+
+case chained_calls_once
+|n = []
+|def f():
+|    n.append(1)
+|    return len(n)
+|a = b = f()
+|result = (a, b, n)
+value tuple 3 whole 1 whole 1 list 1 whole 1
+end
+
+case right_side_first
+|a = 1
+|a = a + (a if a == 1 else 100)
+|result = a
+value whole 2
+end
+
+case loop_over_tuple
+|s = 0
+|for i in 1, 2, 3:
+|    s = s*10 + i
+|result = s
+value whole 123
+end
+
+case loop_name_stays
+|for i in range(3):
+|    j = i*2
+|result = (i, j)
+value tuple 2 whole 2 whole 4
+end
+
+case loop_name_changed
+|r = []
+|for i in range(3):
+|    i = i*10
+|    r.append(i)
+|result = r
+value list 3 whole 0 whole 10 whole 20
+end
+
+case loop_empty
+|i = 7
+|for i in []:
+|    i = 8
+|result = i
+value whole 7
+end
+
+case loop_array
+|s = 0
+|for v in np.array([1.5, 2, 4]):
+|    s = s*2 + v
+|result = s
+value decimal 0x1.cp+3
+end
+
+case loop_array_rows
+|r = []
+|for a, b in np.array([[1.5, 2], [3, 4]]):
+|    r.append(a - b)
+|result = r
+value list 2 decimal -0x1p-1 decimal -0x1p+0
+end
+
+case loop_nested
+|r = []
+|for i in range(3):
+|    for j in range(i):
+|        if (i + j) % 2:
+|            r.append((i, j))
+|result = r
+value list 2 tuple 2 whole 1 whole 0 tuple 2 whole 2 whole 1
+end
+
+case loop_grows_list
+|a = [1]
+|for x in a:
+|    if x < 5:
+|        a.append(x + 1)
+|result = a
+value list 5 whole 1 whole 2 whole 3 whole 4 whole 5
+end
+
+case loop_with_texts
+|r = []
+|for name, v in [('leg', 1), ("arm", 2.5)]:
+|    r.append(v)
+|result = r
+value list 2 whole 1 decimal 0x1.4p+1
+end
+
+case loop_range_fixed
+|n = 3
+|r = []
+|for i in range(n):
+|    n = 10
+|    r.append(i + n)
+|result = r
+value list 3 whole 10 whole 11 whole 12
+end
+
+case def_default
+|def f(a, b=2, c=3.5):
+|    return (a, b, c)
+|result = [f(1), f(1, 5), f(1, c=0), f(c=1, a=2)]
+value list 4 tuple 3 whole 1 whole 2 decimal 0x1.cp+1 tuple 3 whole 1 whole 5 decimal 0x1.cp+1 tuple 3 whole 1 whole 2 whole 0 tuple 3 whole 2 whole 2 whole 1
+end
+
+case def_star
+|def f(a, b, c=9):
+|    return a*100 + b*10 + c
+|t = [1, 2]
+|result = [f(*t), f(*(1, 2, 3)), f(4, *[5]), f(*t, 7), f(*t, c=1), f(*[], 1, 2)]
+value list 6 whole 129 whole 123 whole 459 whole 127 whole 121 whole 129
+end
+
+case def_star_twice
+|def f(a, b, c, d):
+|    return [a, b, c, d]
+|result = f(*[1, 2], *(3, 4))
+value list 4 whole 1 whole 2 whole 3 whole 4
+end
+
+case def_star_slice
+|def f(a, b):
+|    return a - b
+|result = f(*[5, 1.5][::-1])
+value decimal -0x1.cp+1
+end
+
+case def_star_built_in
+|result = (max(*[1, 5, 3]), min(*(4, 2.5)), [i for i in range(*[1, 4])])
+value tuple 3 whole 5 decimal 0x1.4p+1 list 3 whole 1 whole 2 whole 3
+end
+
+case def_no_return
+|def f(a):
+|    b = a
+|result = f(1)
+value none
+end
+
+case def_bare_return
+|def f(a):
+|    if a:
+|        return
+|    return 1
+|result = (f(1), f(0))
+value tuple 2 none whole 1
+end
+
+case def_return_tuple
+|def f(a):
+|    return a, a*2
+|x, y = f(3)
+|result = [f(1), x, y]
+value list 3 tuple 2 whole 1 whole 2 whole 3 whole 6
+end
+
+case def_return_in_loop
+|def f(l):
+|    for i, v in enumerate(l):
+|        if v > 2:
+|            return i
+|    return -1
+|result = [f([1, 3, 5]), f([]), f([1])]
+value list 3 whole 1 whole -1 whole -1
+end
+
+case def_recursive
+|def f(n):
+|    return 1 if n <= 1 else n*f(n - 1)
+|result = f(10)
+value whole 3628800
+end
+
+case def_fibonacci
+|def fib(n):
+|    if n < 2: return n
+|    return fib(n - 1) + fib(n - 2)
+|result = [fib(i) for i in range(10)]
+value list 10 whole 0 whole 1 whole 1 whole 2 whole 3 whole 5 whole 8 whole 13 whole 21 whole 34
+end
+
+case def_calls_later_one
+|def f(x):
+|    return g(x) + 1
+|def g(x):
+|    return x*2
+|result = f(3)
+value whole 7
+end
+
+case def_redefined
+|def f():
+|    return 1
+|a = f()
+|def f():
+|    return 2
+|result = (a, f())
+value tuple 2 whole 1 whole 2
+end
+
+case def_name_reused
+|def f():
+|    return 1
+|f = f()
+|result = f
+value whole 1
+end
+
+case def_other_name
+|def f(x):
+|    return x + 1
+|g = f
+|result = g(2)
+value whole 3
+end
+
+case def_default_once
+|x = 1
+|def f(a=x):
+|    return a
+|x = 2
+|result = (f(), x)
+value tuple 2 whole 1 whole 2
+end
+
+case def_default_shared
+|def f(v, l=[]):
+|    l.append(v)
+|    return len(l)
+|result = [f(1), f(2), f(3, []), f(4)]
+value list 4 whole 1 whole 2 whole 1 whole 3
+end
+
+case def_default_order
+|def f(a, b=[1, 2][1], c=(3,)):
+|    return a + b + c[0]
+|result = f(1)
+value whole 6
+end
+
+case def_annotations
+|def f(a: float, b: int = 2, c: list = None) -> float:
+|    return a if c is None else c[b]
+|result = (f(1.5), f(1, 0, [7]))
+value tuple 2 decimal 0x1.8p+0 whole 7
+end
+
+case def_one_line
+|def f(x): return x*2
+|def g(x): y = f(x); return y + 1
+|result = g(3)
+value whole 7
+end
+
+case def_docstring
+|def f(x):
+|    """A text
+|  over lines: with ) and ' and # in it
+|"""
+|    return x
+|result = f(2)
+value whole 2
+end
+
+case def_only_docstring
+|def f():
+|    'nothing else'
+|result = f()
+value none
+end
+
+case def_pass
+|def f(): pass
+|result = f()
+value none
+end
+
+case def_trailing_commas
+|def f(a, b=2,):
+|    return a - b
+|result = f(1, b=5,)
+value whole -4
+end
+
+case def_over_lines
+|def f(
+|    a,
+|  b=2,  # the second
+|        c=3
+|):
+|    return (a,
+|b, c)
+|result = f(
+|1,
+|    c=5)
+value tuple 3 whole 1 whole 2 whole 5
+end
+
+case def_keyword_order
+|n = []
+|def v(x):
+|    n.append(x)
+|    return x
+|def f(a, b, c):
+|    return a*100 + b*10 + c
+|result = (f(v(1), c=v(2), b=v(3)), n)
+value tuple 2 whole 132 list 3 whole 1 whole 2 whole 3
+end
+
+case def_changes_list
+|def f(l):
+|    l.append(9)
+|a = [1]
+|f(a)
+|result = a
+value list 2 whole 1 whole 9
+end
+
+case def_rebinds_argument
+|def f(l):
+|    l = [5]
+|    l.append(9)
+|    return l
+|a = [1]
+|b = f(a)
+|result = (a, b)
+value tuple 2 list 1 whole 1 list 2 whole 5 whole 9
+end
+
+case def_early_return_nested
+|def f(n):
+|    for i in range(n):
+|        for j in range(n):
+|            if i*j == 6:
+|                return (i, j)
+|result = (f(5), f(2))
+value tuple 2 tuple 2 whole 2 whole 3 none
+end
+
+case scope_global_read
+|k = 3
+|def f(x):
+|    return x*k
+|a = f(2)
+|k = 5
+|result = (a, f(2))
+value tuple 2 whole 6 whole 10
+end
+
+case scope_local_only
+|k = 3
+|def f():
+|    k = 4
+|    return k
+|result = (f(), k)
+value tuple 2 whole 4 whole 3
+end
+
+case scope_argument_hides
+|k = 3
+|def f(k):
+|    k = k + 1
+|    return k
+|result = (f(10), k)
+value tuple 2 whole 11 whole 3
+end
+
+case scope_nested
+|def f(a):
+|    b = a*2
+|    def g(c):
+|        return a*100 + b*10 + c
+|    return g(3)
+|result = f(1)
+value whole 123
+end
+
+case scope_nested_late
+|def f():
+|    def g():
+|        return x
+|    x = 1
+|    a = g()
+|    x = 2
+|    return (a, g())
+|result = f()
+value tuple 2 whole 1 whole 2
+end
+
+case scope_nested_returned
+|def adder(n):
+|    def add(x):
+|        return x + n
+|    return add
+|a = adder(1)
+|b = adder(10)
+|result = (a(5), b(5), adder(100)(5))
+value tuple 3 whole 6 whole 15 whole 105
+end
+
+case scope_nested_hides
+|x = 1
+|def f():
+|    x = 2
+|    def g():
+|        x = 3
+|        return x
+|    return (g(), x)
+|result = (f(), x)
+value tuple 2 tuple 2 whole 3 whole 2 whole 1
+end
+
+case scope_nested_global
+|x = 1
+|def f():
+|    def g():
+|        return x
+|    return g()
+|x = 5
+|result = f()
+value whole 5
+end
+
+case scope_not_the_caller
+|x = 1
+|def g():
+|    return x
+|def f():
+|    x = 2
+|    return g() + x*10
+|result = f()
+value whole 21
+end
+
+case scope_three_levels
+|def f(a):
+|    def g(b):
+|        def h(c):
+|            return a*100 + b*10 + c
+|        return h(b + 1)
+|    return g(a + 1)
+|result = f(1)
+value whole 123
+end
+
+case scope_nested_recursive
+|def f(n):
+|    def g(k):
+|        return 0 if k == 0 else n + g(k - 1)
+|    return g(n)
+|result = f(4)
+value whole 16
+end
+
+case scope_shared_list
+|def f():
+|    l = []
+|    def add(v):
+|        l.append(v)
+|    add(1)
+|    add(2)
+|    return l
+|result = (f(), f())
+value tuple 2 list 2 whole 1 whole 2 list 2 whole 1 whole 2
+end
+
+case scope_functions_in_list
+|def f():
+|    r = []
+|    for i in range(3):
+|        def g():
+|            return i
+|        r.append(g)
+|    return r
+|result = [g() for g in f()]
+value list 3 whole 2 whole 2 whole 2
+end
+
+case scope_functions_with_default
+|r = []
+|for i in range(3):
+|    def g(i=i):
+|        return i
+|    r.append(g)
+|result = [g() for g in r]
+value list 3 whole 0 whole 1 whole 2
+end
+
+case scope_comprehension_hides
+|x = 5
+|a = [x for x in range(3)]
+|result = (x, a)
+value tuple 2 whole 5 list 3 whole 0 whole 1 whole 2
+end
+
+case scope_comprehension_reads
+|def f(k):
+|    return [k*i for i in range(3)]
+|result = f(4)
+value list 3 whole 0 whole 4 whole 8
+end
+
+case scope_comprehension_nested
+|def f(k):
+|    return [[k*i + j for i in range(2)] for j in range(k)]
+|result = f(3)
+value list 3 list 2 whole 0 whole 3 list 2 whole 1 whole 4 list 2 whole 2 whole 5
+end
+
+case scope_comprehension_function
+|def f(k):
+|    def g(i):
+|        return i*k
+|    return sum(g(i) for i in range(4))
+|result = f(3)
+value whole 18
+end
+
+case scope_comprehension_first_list
+|x = [1, 2]
+|y = [x for x in x]
+|result = (x, y)
+value tuple 2 list 2 whole 1 whole 2 list 2 whole 1 whole 2
+end
+
+case scope_nested_default
+|def f(a):
+|    def g(b=a*2):
+|        return b
+|    a = 100
+|    return (g(), g(1), a)
+|result = f(3)
+value tuple 3 whole 6 whole 1 whole 100
+end
+
+case scope_library_name
+|def f():
+|    max = 3
+|    return max + 1
+|result = (f(), max(1, 2))
+value tuple 2 whole 4 whole 2
+end
+
+case scope_library_name_top
+|cone = 5
+|len = 2
+|result = cone*len
+value whole 10
+end
+
+case scope_loop_in_function
+|i = 100
+|def f():
+|    for i in range(3):
+|        pass
+|    return i
+|result = (f(), i)
+value tuple 2 whole 2 whole 100
+end
+
+case list_shared
+|a = [1]
+|b = a
+|b.append(2)
+|result = (a, b)
+value tuple 2 list 2 whole 1 whole 2 list 2 whole 1 whole 2
+end
+
+case list_plus_equals_shared
+|a = [1]
+|b = a
+|b += [2]
+|result = (a, b)
+value tuple 2 list 2 whole 1 whole 2 list 2 whole 1 whole 2
+end
+
+case list_plus_new
+|a = [1]
+|b = a
+|b = b + [2]
+|result = (a, b)
+value tuple 2 list 1 whole 1 list 2 whole 1 whole 2
+end
+
+case list_plus_equals_tuple
+|a = [1]
+|a += (2, 3)
+|result = a
+value list 3 whole 1 whole 2 whole 3
+end
+
+case list_plus_equals_itself
+|a = [1, 2]
+|a += a
+|result = a
+value list 4 whole 1 whole 2 whole 1 whole 2
+end
+
+case tuple_plus_equals
+|a = (1,)
+|b = a
+|b += (2,)
+|result = (a, b)
+value tuple 2 tuple 1 whole 1 tuple 2 whole 1 whole 2
+end
+
+case list_slice_copies
+|a = [1, 2]
+|b = a[:]
+|b.append(3)
+|result = (a, b)
+value tuple 2 list 2 whole 1 whole 2 list 3 whole 1 whole 2 whole 3
+end
+
+case list_nested_shared
+|a = [1]
+|b = [a, a]
+|a.append(2)
+|result = b
+value list 2 list 2 whole 1 whole 2 list 2 whole 1 whole 2
+end
+
+case list_inner_append
+|a = [[], []]
+|b = a[0]
+|b.append(5)
+|result = a
+value list 2 list 1 whole 5 list 0
+end
+
+case list_in_tuple
+|a = [1]
+|t = (a, 2)
+|a.append(3)
+|result = t
+value tuple 2 list 2 whole 1 whole 3 whole 2
+end
+
+case list_slice_shares_inner
+|a = [[1], [2]]
+|b = a[:1]
+|c = b[0]
+|c.append(9)
+|result = (a, b)
+value tuple 2 list 2 list 2 whole 1 whole 9 list 1 whole 2 list 1 list 2 whole 1 whole 9
+end
+
+case list_append_is_none
+|a = []
+|b = a.append(1)
+|result = (a, b)
+value tuple 2 list 1 whole 1 none
+end
+
+case list_append_list
+|a = [1]
+|a.append([2, 3])
+|a.append((4,))
+|result = a
+value list 3 whole 1 list 2 whole 2 whole 3 tuple 1 whole 4
+end
+
+case list_of_function
+|a = [1]
+|def f():
+|    return a
+|b = f()
+|b.append(2)
+|result = a
+value list 2 whole 1 whole 2
+end
+
+case list_default_argument
+|a = []
+|def f(x, to=a):
+|    to.append(x)
+|f(1)
+|f(2)
+|result = a
+value list 2 whole 1 whole 2
+end
+
+case array_from_list_copies
+|a = [1.5, 2]
+|b = np.array(a)
+|a.append(3)
+|result = b
+value array 1 2 decimal 0x1.8p+0 0x1p+1
+end
+
+case augmented_numbers
+|a = 7
+|a += 1
+|b = a
+|a -= 2.5
+|c = a
+|a *= 2
+|d = a
+|a /= 4
+|result = [b, c, d, a]
+value list 4 whole 8 decimal 0x1.6p+2 decimal 0x1.6p+3 decimal 0x1.6p+1
+end
+
+case augmented_others
+|a = 7
+|a **= 2
+|b = a
+|a //= 4
+|c = a
+|a %= 5
+|result = [b, c, a]
+value list 3 whole 49 whole 12 whole 2
+end
+
+case augmented_whole_right_side
+|a = 10
+|a -= 2 + 3
+|b = 2
+|b *= 3 + 4
+|result = (a, b)
+value tuple 2 whole 5 whole 14
+end
+
+case augmented_logic
+|a = 6
+|a &= 3
+|b = 6
+|b |= 1
+|result = (a, b)
+value tuple 2 whole 2 whole 7
+end
+
+case augmented_in_loop
+|s = 0
+|for i in range(5):
+|    s += i*i
+|result = s
+value whole 30
+end
+
+case augmented_copies_number
+|a = 1
+|b = a
+|b += 1
+|result = (a, b)
+value tuple 2 whole 1 whole 2
+end
+
+case augmented_array
+|a = np.array([1.5, 2])
+|a += 1
+|a *= [2, 3]
+|result = a
+value array 1 2 decimal 0x1.4p+2 0x1.2p+3
+end
+
+case augmented_number_by_array
+|a = 2
+|a *= np.array([1.5, 2])
+|result = a
+value array 1 2 decimal 0x1.8p+1 0x1p+2
+end
+
+case augmented_list_by_array
+|a = [1.5, 2]
+|a += np.array([10, 20])
+|result = a
+value array 1 2 decimal 0x1.7p+3 0x1.6p+4
+end
+
+case augmented_local
+|def f(a):
+|    a += 1
+|    return a
+|a = 5
+|result = (f(1), a)
+value tuple 2 whole 2 whole 5
+end
+
+case augmented_condition
+|a = 1 > 2
+|a += 1
+|a += True
+|result = a
+value whole 2
+end
+
+case if_chain
+|r = []
+|for x in [0, 1, 2, 3]:
+|    if x == 0:
+|        r.append(10)
+|    elif x == 1:
+|        r.append(11)
+|    elif x > 2:
+|        r.append(12)
+|    else:
+|        r.append(13)
+|result = r
+value list 4 whole 10 whole 11 whole 13 whole 12
+end
+
+case if_dangling_else
+|r = []
+|for a in (0, 1):
+|    for b in (0, 1):
+|        if a:
+|            if b:
+|                r.append(1)
+|        else:
+|            r.append(2)
+|result = r
+value list 3 whole 2 whole 2 whole 1
+end
+
+case if_truth
+|r = []
+|for v in [0, 1, -1, 0.0, 0.5, [], [0], (), (0,), None, True, False]:
+|    if v:
+|        r.append(1)
+|    else:
+|        r.append(0)
+|result = r
+value list 12 whole 0 whole 1 whole 1 whole 0 whole 1 whole 0 whole 1 whole 0 whole 1 whole 0 whole 1 whole 0
+end
+
+case if_not_none
+|def f(a=None):
+|    if a is None:
+|        a = 5
+|    return a
+|result = (f(), f(0), f(None))
+value tuple 3 whole 5 whole 0 whole 5
+end
+
+case if_one_line
+|a = 1
+|if a: b = 2; c = 3
+|else: b = 4; c = 5
+|result = (b, c)
+value tuple 2 whole 2 whole 3
+end
+
+case if_array_element
+|a = np.array([1.5, 0])
+|result = [1 if a[0] else 2, 1 if a[1] else 2, 1 if a[0] > 1 and a[1] < 1 else 2]
+value list 3 whole 1 whole 2 whole 1
+end
+
+case open_text_true
+|r = 0
+|if 'text':
+|    r = 1
+|if '':
+|    r = 2
+|result = r
+value whole 1
+end
+
+case order_operands
+|n = []
+|def v(x):
+|    n.append(x)
+|    return x
+|a = v(1) + v(2)*v(3) - v(4)**v(2)
+|result = (a, n)
+value tuple 2 whole -9 list 5 whole 1 whole 2 whole 3 whole 4 whole 2
+end
+
+case order_chain_middle_once
+|n = []
+|def v(x):
+|    n.append(x)
+|    return x
+|a = v(1) < v(2) < v(3)
+|b = v(5) < v(4) < v(6)
+|result = (a, b, n)
+value tuple 3 true false list 5 whole 1 whole 2 whole 3 whole 5 whole 4
+end
+
+case order_conditional
+|n = []
+|def v(x):
+|    n.append(x)
+|    return x
+|a = v(1) if v(0) else v(2)
+|result = (a, n)
+value tuple 2 whole 2 list 2 whole 0 whole 2
+end
+
+case order_and_or
+|n = []
+|def v(x):
+|    n.append(x)
+|    return x
+|a = v(0) and v(1) or v(2) or v(3)
+|result = (a, n)
+value tuple 2 whole 2 list 2 whole 0 whole 2
+end
+
+case order_tuple_and_index
+|n = []
+|def v(x):
+|    n.append(x)
+|    return x
+|a = [v(3), v(4)][v(1)] + (v(5), v(6))[v(0)]
+|result = (a, n)
+value tuple 2 whole 9 list 6 whole 3 whole 4 whole 1 whole 5 whole 6 whole 0
+end
+
+case order_comprehension
+|n = []
+|def v(x):
+|    n.append(x)
+|    return x
+|a = [v(i + 10) for i in [v(1), v(2)] if v(i) > 1]
+|result = (a, n)
+value tuple 2 list 1 whole 12 list 5 whole 1 whole 2 whole 1 whole 2 whole 12
+end
+
+case generator_sum
+|k = [1, 2, 3]
+|result = (sum(x*2 for x in k), max(x % 3 for x in k), min(x*y for x in k for y in k if x != y))
+value tuple 3 whole 12 whole 2 whole 2
+end
+
+case generator_over_lines
+|result = sum(
+|    i*j
+|    for i in range(3)
+|    for j in range(3)
+|    if i < j
+|)
+value whole 2
+end
+
+case layout_semicolons
+|a = 1; b = 2;
+|c = 3 ;d=4
+|result = [a, b, c, d]
+value list 4 whole 1 whole 2 whole 3 whole 4
+end
+
+case layout_no_last_line_end
+>result = 1 + 1
+value whole 2
+end
+
+case layout_comment_at_end
+>result = 2 # the end
+value whole 2
+end
+
+case layout_crlf
+|a = 1\r
+|if a:\r
+|    b = 2\r
+|\r
+|    c = 3 + \\\r
+|        4\r
+|result = (b, c)\r
+value tuple 2 whole 2 whole 7
+end
+
+case layout_tabs
+|def f(x):
+|\tif x:
+|\t\treturn 1
+|\treturn 2
+|result = (f(0), f(1))
+value tuple 2 whole 2 whole 1
+end
+
+case layout_tabs_then_spaces
+|def f(x):
+|\tif x:
+|\t    return 1
+|\treturn 2
+|result = (f(0), f(1))
+value tuple 2 whole 2 whole 1
+end
+
+case layout_uneven
+|r = []
+|if 1:
+|  r.append(1)
+|  if 1:
+|         r.append(2)
+|         if 1:
+|          r.append(3)
+|  r.append(4)
+|if 1:
+|        r.append(5)
+|result = r
+value list 5 whole 1 whole 2 whole 3 whole 4 whole 5
+end
+
+case layout_leave_two_levels
+|r = []
+|for i in range(2):
+|    for j in range(2):
+|        if i == j:
+|            r.append((i, j))
+|r.append(9)
+|result = r
+value list 3 tuple 2 whole 0 whole 0 tuple 2 whole 1 whole 1 whole 9
+end
+
+case layout_blank_lines
+|
+|
+|  
+|\t
+|a = 1
+|
+|if a:
+|
+|    b = 2
+|   
+|    c = 3
+|
+|
+|result = b + c
+|
+value whole 5
+end
+
+case layout_comments
+|# first
+|a = 1  # one
+|if a:  # why
+|# at the edge
+|        # deep
+|    b = 2
+|  # between
+|    b = b + 1
+|    # after
+|else:
+|    b = 5
+|#result = 0
+|result = b
+value whole 3
+end
+
+case layout_comment_first_in_block
+|def f():
+|                # far
+|  # near
+|    return 3
+|result = f()
+value whole 3
+end
+
+case layout_brackets_ignore_indent
+|def f():
+|    a = [1,
+|2,
+|            3]
+|    b = (a[
+|0]
+|+ 1)
+|    return b
+|result = f()
+value whole 2
+end
+
+case layout_backslash
+|a = 1 + \\
+|2 + \\
+|        3
+|if a == 6 and \\
+|   a > 5:
+|    a = 7
+|result = a
+value whole 7
+end
+
+case layout_text_with_escapes
+|r = 0
+|'a \\' quote and a # sign'
+|"it's"
+|r = 1
+|result = r
+value whole 1
+end
+
+case layout_text_over_lines
+|a = 1
+|"""
+|a = 2
+|if a:
+|        x
+|"""
+|'''"" ' " '''
+|result = a
+value whole 1
+end
+
+case layout_other_letters
+|# \xc3\xa9\xc3\xa8 \xe4\xb8\xad\xe6\x96\x87 \xf0\x9f\x98\x80
+|a = 2
+|"""gr\xc3\xb6\xc3\x9fer"""
+|result = a
+value whole 2
+end
+
+case layout_import
+|import numpy as np
+|result = np.sqrt(4)
+value decimal 0x1p+1
+end
+
+case layout_expression_lines
+|1 + 1
+|[2]
+|a = 3
+|a
+|result = a
+value whole 3
+end
+
+case layout_names
+|_a1 = 1
+|A = 2
+|a = 3
+|if_ = 4
+|format_x = 5
+|notes = 6
+|True_ = 7
+|result = [_a1, A, a, if_, format_x, notes, True_]
+value list 7 whole 1 whole 2 whole 3 whole 4 whole 5 whole 6 whole 7
+end
+
+case layout_no_spaces
+|a=[1,2,3]
+|b=a[0]+a[1]*2 if(a[2]>1)else(0)
+|result=b,-b
+value tuple 2 whole 5 whole -5
+end
+
+case layout_for_one_line
+|r = []
+|for i in range(3): r.append(i); r.append(-i)
+|result = r
+value list 6 whole 0 whole 0 whole 1 whole -1 whole 2 whole -2
+end
+
+case layout_suite_ends_with_semicolon
+|r = 0
+|if 1: r = 1;
+|result = r
+value whole 1
+end
+
+case program_curve
+|def curve(pts, n):
+|    out = []
+|    m = len(pts)
+|    for i in range(m - 1):
+|        a, b, c, d = pts[max(i-1, 0)], pts[i], pts[i+1], pts[min(i+2, m-1)]
+|        for j in range(n):
+|            t = j/n
+|            out.append(tuple_of(a, b, c, d, t))
+|    out.append(pts[m-1])
+|    return out
+|def tuple_of(a, b, c, d, t):
+|    q = []
+|    for k in range(2):
+|        q.append(0.5*(2*b[k] + (c[k]-a[k])*t + (2*a[k]-5*b[k]+4*c[k]-d[k])*t*t + (3*b[k]-a[k]-3*c[k]+d[k])*t*t*t))
+|    return (q[0], q[1])
+|result = curve([(0, 0), (1, 2), (3, 1.5), (4, 4)], 3)
+value list 10 tuple 2 decimal 0x0p+0 decimal 0x0p+0 tuple 2 decimal 0x1.c71c71c71c71cp-3 decimal 0x1.38e38e38e38e3p-1 tuple 2 decimal 0x1.1c71c71c71c72p-1 decimal 0x1.71c71c71c71c6p+0 tuple 2 decimal 0x1p+0 decimal 0x1p+1 tuple 2 decimal 0x1.a12f684bda13p+0 decimal 0x1.e84bda12f684cp+0 tuple 2 decimal 0x1.2f684bda12f68p+1 decimal 0x1.897b425ed097bp+0 tuple 2 decimal 0x1.8p+1 decimal 0x1.8p+0 tuple 2 decimal 0x1.b8e38e38e38e4p+1 decimal 0x1.1a12f684bda13p+1 tuple 2 decimal 0x1.e38e38e38e38ep+1 decimal 0x1.9ed097b425edp+1 tuple 2 whole 4 whole 4
+end
+
+case program_polar
+|def polar(r, heading, z=0):
+|    h = np.radians(heading)
+|    return np.array([r*np.sin(h), r*np.cos(h), z])
+|pts = [polar(10 + i, 30*i, z=i/2) for i in range(4)]
+|mid = np.mean(pts, axis=0)
+|result = (pts, mid, np.max(np.linalg.norm(np.array(pts) - mid, axis=1)))
+value tuple 3 list 4 array 1 3 decimal 0x0p+0 0x1.4p+3 0x0p+0 array 1 3 decimal 0x1.5ffffffffffffp+2 0x1.30d747fbcb4b6p+3 0x1p-1 array 1 3 decimal 0x1.4c8dc2e42398p+3 0x1.8000000000002p+2 0x1p+0 array 1 3 decimal 0x1.ap+3 0x1.cadfe1301158bp-51 0x1.8p+0 array 1 3 decimal 0x1.ce46e17211ccp+2 0x1.986ba3fde5a5cp+2 0x1.8p-1 decimal 0x1.147fb4ff47daep+3
+end
+
+case program_primes
+|p = []
+|for n in range(2, 60):
+|    ok = True
+|    for q in p:
+|        if q*q <= n and n % q == 0:
+|            ok = False
+|    if ok:
+|        p.append(n)
+|result = p
+value list 17 whole 2 whole 3 whole 5 whole 7 whole 11 whole 13 whole 17 whole 19 whole 23 whole 29 whole 31 whole 37 whole 41 whole 43 whole 47 whole 53 whole 59
+end
+
+case program_rotation
+|def rot(d):
+|    c, s = np.cos(np.radians(d)), np.sin(np.radians(d))
+|    return np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]])
+|result = rot(30) @ rot(40) @ np.array([1.0, 2, 3])
+value array 1 3 decimal -0x1.8990c252faa1dp+0 0x1.9facf5b6e1c8ap+0 0x1.8p+1
+end
+
+case program_bisection
+|def f(x):
+|    return x**3 - 2*x - 5
+|a, b = 2, 3
+|for i in range(40):
+|    m = (a + b)/2
+|    if f(m) > 0:
+|        b = m
+|    else:
+|        a = m
+|result = m
+value decimal 0x1.0c1a4350818p+1
+end
+
+case program_spiral
+|pts, radii = [], []
+|for i in range(8):
+|    s = 1.7**(-i/3)
+|    a = np.radians(-30 - 45*i)
+|    pts.append((s*np.cos(a), s*np.sin(a), 1 - s))
+|    radii.append(max(0.1, 0.4*s))
+|result = (pts, radii)
+value tuple 2 list 8 tuple 3 decimal 0x1.bb67ae8584cabp-1 decimal -0x1.fffffffffffffp-2 decimal 0x0p+0 tuple 3 decimal 0x1.bc2137fe722c5p-3 decimal -0x1.9e60f3017cbf5p-1 decimal 0x1.4c03ae22e8a98p-3 tuple 3 decimal -0x1.6772f54c4c60fp-2 decimal -0x1.374ac163aae3p-1 decimal 0x1.311a1567673dcp-2 tuple 3 decimal -0x1.22ea0480caca3p-1 decimal -0x1.37cd02f07530ap-3 decimal 0x1.a5a5a5a5a5a5ap-2 tuple 3 decimal -0x1.b5159ec4352c7p-2 decimal 0x1.f8b39f9b6137bp-3 decimal 0x1.03a630324f644p-1 tuple 3 decimal -0x1.b5cc832ea51edp-4 decimal 0x1.9878cf4748505p-2 decimal 0x1.2c8f3378c4032p-1 tuple 3 decimal 0x1.6253443526172p-3 decimal 0x1.32dacc0ae7db1p-2 decimal 0x1.4ed65de56cf48p-1 tuple 3 decimal 0x1.1ec46bef50213p-2 decimal 0x1.335b3244049a9p-4 decimal 0x1.6b8eef2ca72bep-1 list 8 decimal 0x1.999999999999ap-2 decimal 0x1.573276c5d177cp-2 decimal 0x1.1f8f2aa3704dbp-2 decimal 0x1.e1e1e1e1e1e1fp-3 decimal 0x1.93c2e615e75fbp-3 decimal 0x1.524e140b932e4p-3 decimal 0x1.1b75d02a84df4p-3 decimal 0x1.db03690ab5d9fp-4
+end
+
+case program_select
+|data = [('a', 3, (1, 2)), ('b', 5, (3, 4)), ('c', 4, (5, 6))]
+|best = None
+|for name, score, at in data:
+|    if best is None or score > best[1]:
+|        best = (at, score)
+|result = best
+value tuple 2 tuple 2 whole 3 whole 4 whole 5
+end
+
+case return_calls_in_list
+|def f(x):
+|    return x*x
+|def g(l):
+|    return [f(x) for x in l]
+|result = g([1, 2, 3])
+value list 3 whole 1 whole 4 whole 9
+end
+
+case return_calls_in_condition
+|def f(x):
+|    return x*x
+|def g(l):
+|    return [i for i in l if f(i) > 2]
+|result = g([1, 2, 3])
+value list 2 whole 2 whole 3
+end
+
+case return_calls_in_inner_list
+|def f(x):
+|    return x*x
+|def g(l):
+|    return [[f(x), 1] for x in l]
+|result = g([1, 2, 3])
+value list 3 list 2 whole 1 whole 1 list 2 whole 4 whole 1 list 2 whole 9 whole 1
+end
+
+case return_calls_in_two_clauses
+|def f(x):
+|    return [x, x + 1]
+|def g(l):
+|    return [f(y)[0] + z for y in l for z in f(y)]
+|result = g([1, 2, 3])
+value list 6 whole 2 whole 3 whole 4 whole 5 whole 6 whole 7
+end
+
+case return_calls_everywhere
+|def f(x):
+|    return x + 1
+|def g(x):
+|    return (f(x), [f(f(x)), f(x)*f(2)], f(x) if f(x) > 2 else -f(x), max(f(x), f(1)), 1 < f(x) < f(5), f(x) and f(3), [f(0), f(1)][f(-1)])
+|result = (g(0), g(3))
+value tuple 2 tuple 7 whole 1 list 2 whole 2 whole 3 whole -1 whole 2 false whole 4 whole 1 tuple 7 whole 4 list 2 whole 5 whole 12 whole 4 whole 4 true whole 4 whole 1
+end
+
+case return_nothing_after_call
+|def f(x):
+|    return x + 1
+|def g(x):
+|    f(x)
+|    return
+|def h(x):
+|    f(x)
+|result = (g(1) is None, h(1) is None)
+value tuple 2 true true
+end
+
+case whole_generator
+|seed = 42
+|r = []
+|for i in range(40):
+|    seed = (seed*1103515245 + 12345) % 2147483648
+|    r.append(seed)
+|result = (r, [s % 4 for s in r], [s/2147483648 for s in r])
+value tuple 3 list 40 whole 1250496027 whole 1116302264 whole 1000676753 whole 1668674806 whole 908095735 whole 71666532 whole 896336333 whole 1736731266 whole 1314989459 whole 1535244752 whole 391441865 whole 1108520142 whole 1206814703 whole 534045436 whole 1974836613 whole 238077914 whole 1413854219 whole 705377000 whole 397905153 whole 1440974758 whole 1972995559 whole 282367380 whole 881784893 whole 1823504434 whole 879663491 whole 70219520 whole 1215814457 whole 1726604670 whole 318196447 whole 1939145516 whole 1030877685 whole 968547210 whole 1513076219 whole 1793402392 whole 1673312369 whole 1341335126 whole 481933015 whole 1376947140 whole 1980983981 whole 529748450 list 40 whole 3 whole 0 whole 1 whole 2 whole 3 whole 0 whole 1 whole 2 whole 3 whole 0 whole 1 whole 2 whole 3 whole 0 whole 1 whole 2 whole 3 whole 0 whole 1 whole 2 whole 3 whole 0 whole 1 whole 2 whole 3 whole 0 whole 1 whole 2 whole 3 whole 0 whole 1 whole 2 whole 3 whole 0 whole 1 whole 2 whole 3 whole 0 whole 1 whole 2 list 40 decimal 0x1.2a24386cp-1 decimal 0x1.0a25aeep-1 decimal 0x1.dd28ec88p-2 decimal 0x1.8dd7d3d8p-1 decimal 0x1.b10387b8p-2 decimal 0x1.1162d9p-5 decimal 0x1.ab680e68p-2 decimal 0x1.9e11aa08p-1 decimal 0x1.3984964cp-1 decimal 0x1.6e07e74p-1 decimal 0x1.754edc9p-3 decimal 0x1.084ab338p-1 decimal 0x1.1fba1fbcp-1 decimal 0x1.fd4e2fcp-3 decimal 0x1.d6d67614p-1 decimal 0x1.c618fb4p-4 decimal 0x1.5116d02cp-1 decimal 0x1.5059974p-2 decimal 0x1.7b78d01p-3 decimal 0x1.578e1e98p-1 decimal 0x1.d666179cp-1 decimal 0x1.0d49594p-3 decimal 0x1.a477c1e8p-2 decimal 0x1.b2c1e0c8p-1 decimal 0x1.a374cc18p-2 decimal 0x1.0bddcp-5 decimal 0x1.21df6ce4p-1 decimal 0x1.9ba795f8p-1 decimal 0x1.2f74adfp-3 decimal 0x1.ce540cbp-1 decimal 0x1.eb8f8fa8p-2 decimal 0x1.cdd6dc5p-2 decimal 0x1.68bed7ecp-1 decimal 0x1.ab94986p-1 decimal 0x1.8ef2e1c4p-1 decimal 0x1.3fcc9958p-1 decimal 0x1.cb9b6d7p-3 decimal 0x1.484a2f1p-1 decimal 0x1.d84daab4p-1 decimal 0x1.f9351e2p-3
+end
+
+case whole_generator_bits
+|seed = 7
+|r = []
+|for i in range(20):
+|    seed = (seed*1103515245 + 12345) & 2147483647
+|    r.append(seed // 65536 % 100)
+|result = r
+value list 20 whole 64 whole 6 whole 68 whole 74 whole 31 whole 65 whole 34 whole 90 whole 85 whole 13 whole 13 whole 63 whole 30 whole 74 whole 49 whole 22 whole 85 whole 54 whole 50 whole 60
+end
+
+case whole_large
+|a = 9007199254740993
+|b = 9223372036854775807
+|result = [a, a + 1, a - 1, -a, a*1000, a // 3, a % 1000, -a // 1000, -a % 1000, a // -1000, a % -1000, b, -b, b - 1, b // 2, b % 10, b & 255, 3**39, (-3)**39, 2**62, 1**100, (-1)**101, 0**70]
+value list 23 whole 9007199254740993 whole 9007199254740994 whole 9007199254740992 whole -9007199254740993 whole 9007199254740993000 whole 3002399751580331 whole 993 whole -9007199254741 whole 7 whole -9007199254741 whole -7 whole 9223372036854775807 whole -9223372036854775807 whole 9223372036854775806 whole 4611686018427387903 whole 7 whole 255 whole 4052555153018976267 whole -4052555153018976267 whole 4611686018427387904 whole 1 whole -1 whole 0
+end
+
+case whole_large_compared
+|a = 9007199254740993
+|b = a - 1
+|result = [a == b, a != b, a > b, a >= b, a < b, a <= b, (a, 1) == (b, 1), (a, 1) > (b, 1), max(a, b), min(a, b), abs(-a), int(a), int(-1e17), sum([a, 1, 1]), a if a else 0]
+value list 15 false true true true false false false true whole 9007199254740993 whole 9007199254740992 whole 9007199254740993 whole 9007199254740993 whole -100000000000000000 whole 9007199254740995 whole 9007199254740993
+end
+
+case open_compare_texts
+|r = []
+|for k in ['round', 'flat']:
+|    if k == 'round':
+|        r.append(1)
+|    else:
+|        r.append(2)
+|result = r
+value list 2 whole 1 whole 2
+end
+
+case open_list_plus_equals_range
+|a = [9]
+|a += range(3)
+|result = a
+value list 4 whole 9 whole 0 whole 1 whole 2
+end
+
+case open_for_else
+|a = 0
+|for i in [1, 2]:
+|    a = a + i
+|else:
+|    a = a + 50
+|result = a
+value whole 53
+end
+
+case open_annotated_name
+|a: int = 3
+|result = a
+value whole 3
+end

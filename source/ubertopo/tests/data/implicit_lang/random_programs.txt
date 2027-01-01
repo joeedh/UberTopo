@@ -1,0 +1,3306 @@
+# Random programs and their sdf(p) at 20 points each, from the prototype (codelang.py and shapes.py).
+#
+#   points <n>, then n lines "x y z"            once, before the first case. Points that the cases refer to, from 0
+#   case <name>
+#   overlap <h>                                 EPS of the prototype. It reaches cut and smooth_cut
+#   |<a line of the program>                    one or more
+#   at <first> <count> <first> <count> ...      the points of the case: runs of neighboring numbers, from 0
+#   values <n>, then n lines "<value>"          sdf(p) at these points, in that order, as the program returns it. The graph's
+#                                               root is sdf(p) - overlap
+#   end
+#
+# The program is the lines that begin with '|' or '>'. A line with '|' ends with a line feed, a line with '>' doesn't
+# (only the last line of a program can be one). In them \\ is a backslash, \t a tab, \r a carriage return and
+# \xHH the byte HH. Everything else is itself. Lines that begin with '#' and empty lines are comments.
+#
+# All numbers with a point are hexadecimal floats. Compare to 1e-11*max(1, |value|).
+# Real Python with NumPy and the shapes of the prototype gives the same values, if `a += b` is read as `a = a + b` (NumPy
+# would change the array for all its names, the prototype doesn't). The points aren't on a jump, small errors in
+# functions such as sine don't show in the values, and nothing that is calculated on the way is infinite or not a number.
+# Written by docs/plans/2026-12-31-implicit-reader-data/random_programs.py, seed 20261231.
+
+points 120
+0x0p+0 -0x1.b40cf6p+0 0x1.d0ea7ap-1
+-0x1.bbe3dcp+0 0x0p+0 -0x1.cc0536p-4
+-0x1.4ecc22p+0 -0x1.223a78p+1 0x0p+0
+0x0p+0 0x0p+0 0x1.a01bfcp-2
+0x0p+0 -0x1.c38e42p+0 0x0p+0
+0x1.35eb4ep+1 0x0p+0 0x0p+0
+0x0p+0 0x1.b0701p+0 -0x1.29d9ap+1
+0x1.6df694p+1 0x0p+0 0x1.96dfbep-1
+0x1.522a42p-3 -0x1.448824p+0 0x0p+0
+0x0p+0 0x0p+0 -0x1.c71f98p+0
+0x0p+0 -0x1.0a5c62p-1 0x0p+0
+0x1.44e98p-1 0x0p+0 0x0p+0
+0x0p+0 -0x1.3ddf38p+0 -0x1.d8d106p-1
+0x1.a367b8p+0 0x0p+0 -0x1.3ef9b4p+1
+0x1.e7922cp-1 -0x1.373ef8p+0 0x0p+0
+0x0p+0 0x0p+0 -0x1.d0105ep-1
+0x0p+0 -0x1.56473ap-4 0x0p+0
+0x1.4cd5dap-1 0x0p+0 0x0p+0
+0x0p+0 -0x1.31cafp-2 0x1.5b879p-1
+0x0p+0 0x0p+0 0x0p+0
+-0x1.bbc7bap-1 0x1.61c68cp+1 -0x1.a682eap-1
+-0x1.ab9742p+0 0x1.81d00cp-9 -0x1.e6dap-2
+0x1.7b842p+0 -0x1.1c0d12p+1 -0x1.295836p+1
+-0x1.6b453ep-3 -0x1.011886p+1 0x1.1943b4p+0
+0x1.487ee8p-3 0x1.542b72p-2 0x1.9cc3b6p+0
+0x1.18d5aep+1 0x1.1559f4p+1 -0x1.61ba46p-3
+-0x1.ec66c4p-2 0x1.68019ep+0 -0x1.149ce6p+1
+-0x1.142dc8p+1 0x1.2422a6p+0 -0x1.07f42ep+1
+0x1.b3973ep-2 -0x1.e6b108p-4 0x1.49e352p-1
+0x1.16fe44p+1 0x1.78ed04p+1 0x1.5051cp+0
+0x1.1db62ep-2 0x1.33d464p+1 0x1.7d9418p-1
+0x1.202526p+1 -0x1.13e946p+1 0x1.608fdp-4
+0x1.85263ap+0 0x1.8c9796p-2 0x1.d2fdap-3
+0x1.c8a47cp+0 -0x1.b6fbfp-1 -0x1.6db796p+1
+0x1.aa2a7cp+0 0x1.75fa06p+0 0x1.cada5cp-1
+-0x1.dfe3bap-1 0x1.78e7aap+0 -0x1.c5af44p-1
+-0x1.7be162p+1 0x1.febb2p-1 -0x1.2bd13ep+1
+0x1.713bfap+0 0x1.5c780ap-1 0x1.3e8a8ap+1
+-0x1.7341cap+0 -0x1.b67f1p-1 -0x1.19a232p+1
+-0x1.a31e6ap+0 0x1.fae64ep-1 0x1.e2e202p-2
+0x1.199738p+1 0x1.043a54p+1 0x1.251812p-1
+-0x1.502efp+1 0x1.5d1b64p-5 0x1.08af92p+0
+-0x1.49944p+1 -0x1.6c04dep+1 -0x1.1f07eap+0
+-0x1.b30eb6p+0 -0x1.726586p-1 0x1.450872p+0
+-0x1.c3bffcp-1 -0x1.395254p+1 -0x1.8926c2p-3
+0x1.65b33ep+0 0x1.8de8bap-1 0x1.67d5acp-2
+-0x1.033ac4p+1 0x1.d16daep-1 0x1.61c0b2p+1
+0x1.d705b6p-2 0x1.6a6e16p+1 -0x1.13d72p+1
+-0x1.235d46p+1 0x1.08cacep-1 0x1.b58056p-2
+0x1.a456c8p-1 -0x1.6955a6p-1 -0x1.09165ep+0
+0x1.05d87p+1 0x1.cae622p-3 -0x1.30dd96p-1
+-0x1.5ddb5ep-1 0x1.80689cp+0 0x1.6830ap+1
+0x1.51896p+1 0x1.089c6ap+0 0x1.96a28ap+0
+0x1.28e8bap-1 -0x1.e605cep+0 -0x1.6e7f6ap+0
+-0x1.15d8bep-2 -0x1.da949ep+0 -0x1.6651p-1
+0x1.4d6c36p+1 0x1.5e57dcp+0 -0x1.65554ep+1
+0x1.11fd1ep+0 0x1.0dfcbep+0 -0x1.255052p+1
+0x1.28a566p-3 -0x1.add526p+0 -0x1.48b062p+0
+-0x1.f7a236p+0 -0x1.2715dcp+1 0x1.12087p+0
+0x1.2e7c96p-1 0x1.792334p+1 0x1.915866p+0
+-0x1.41058cp+1 -0x1.0b4e48p+0 -0x1.c82006p-1
+0x1.a0026cp+0 0x1.2f399ap+1 0x1.344ffap-1
+0x1.2fa182p-3 -0x1.4b4666p+0 0x1.d5385cp+0
+0x1.88292cp-1 -0x1.6511b2p+1 0x1.63a31ap+1
+0x1.20adbep-8 0x1.a34f54p-4 0x1.2ad972p-1
+-0x1.7111dep+1 -0x1.73207p+1 -0x1.b7427p+0
+0x1.fb99d4p-2 0x1.676742p+1 0x1.5b6e2ep+1
+-0x1.2abe1ep+0 -0x1.7c5424p+1 0x1.62b2cep+0
+-0x1.d3f6fcp+0 -0x1.76c7aep+1 -0x1.6e083ep+0
+0x1.4afb4ep+0 0x1.a94556p-1 -0x1.68d2e4p-5
+-0x1.4a2174p+0 -0x1.2184d8p+1 0x1.bbba3ap+0
+-0x1.d0433ap+0 -0x1.33baa2p+0 -0x1.5e381p+1
+0x1.098da8p+1 0x1.430b3ap+1 0x1.6c9316p+1
+-0x1.3605c6p+0 0x1.36badcp+1 0x1.18ca6ep+1
+0x1.e3fcd6p-3 -0x1.e618a4p-2 -0x1.05cd5p+1
+-0x1.3764ccp+0 0x1.15a558p+0 0x1.bcdd7ap-7
+-0x1.70b71ep+1 -0x1.54a864p-5 -0x1.2cd78cp+1
+-0x1.072c1cp+0 -0x1.e0e306p-3 -0x1.5cc1fap+1
+-0x1.76d2ccp-2 -0x1.94b12cp+0 -0x1.9ff1a2p+0
+0x1.cc0b3cp+0 -0x1.377a9cp+1 -0x1.0fc328p+1
+-0x1.e5f92ap-1 0x1.3bde32p+1 0x1.0585b4p+1
+0x1.5ae8f2p-1 0x1.dbc52cp-3 0x1.3f75cp+0
+0x1.4faf18p-2 -0x1.56a942p+1 -0x1.896a1p-1
+-0x1.510b0ap-1 0x1.92240ap+0 0x1.1e5002p-1
+0x1.b4ceeep-1 0x1.d6b546p-1 -0x1.7b4bdp-1
+0x1.220a5cp+0 0x1.437c9p+0 -0x1.2c3518p+0
+-0x1.562c5p-3 0x1.51dce6p-1 0x1.5026c4p+1
+-0x1.6ec92ap+0 0x1.9f16ap+0 0x1.23c6aap-2
+-0x1.1961fp-3 -0x1.062d2ep+1 0x1.4203dp+0
+0x1.3057b6p+1 0x1.5a1c64p-1 0x1.f4a45cp-4
+0x1.296ep+1 0x1.37838cp-1 0x1.2e427ep+1
+-0x1.610c4ep+0 0x1.4c19f2p-4 0x1.f69f2p+0
+-0x1.72d7ap+1 -0x1.16b532p+1 -0x1.31ee5p+0
+-0x1.e3fef6p+0 -0x1.fdbcc6p+0 0x1.43d1fep+1
+-0x1.360134p+1 0x1.1703fep+1 -0x1.1dc4ap+1
+0x1.3cfdf4p-1 0x1.2edf42p-2 -0x1.c31cb8p+0
+-0x1.73fa96p+0 -0x1.43b644p+1 -0x1.1d7ef6p+0
+0x1.0a9f2p+0 -0x1.a88888p+0 0x1.71507cp+1
+-0x1.0a406ep-8 -0x1.1a753p-1 -0x1.cd5546p+0
+-0x1.27b82ap+0 0x1.8357cep-3 0x1.6130e2p+1
+0x1.21327ep+0 -0x1.5f210ap+0 -0x1.718918p+1
+-0x1.4f3c2cp+0 0x1.3fb0b6p+1 0x1.31643ap+1
+0x1.bdd0e8p+0 0x1.4bcfp+1 -0x1.5109c6p-2
+0x1.702a5ap-3 0x1.984754p-1 -0x1.7ded4cp+0
+-0x1.5f0312p-5 0x1.571a6cp+0 0x1.c2edf6p+0
+0x1.0bd8eep+1 -0x1.280fa8p-5 0x1.3542e4p+1
+-0x1.5d30e6p+1 0x1.1d01dep-1 -0x1.3af064p-2
+0x1.742cep+1 0x1.6a513ap+1 0x1.407d16p+1
+-0x1.458cc4p+0 -0x1.7de858p-1 0x1.6a37c2p+1
+0x1.594fcep-2 0x1.de76ep+0 -0x1.0b90fcp+1
+-0x1.3b4c68p+0 0x1.30a2cep+1 -0x1.22b05cp+1
+-0x1.eb58ccp+0 -0x1.3cf468p+1 -0x1.133042p+1
+-0x1.6182a8p+1 -0x1.8b2f4ap-2 0x1.e2d484p-1
+0x1.5e18cep+1 -0x1.46cf18p+0 0x1.122148p+1
+0x1.07a1dap+1 0x1.757dap+1 -0x1.fdf15ep+0
+-0x1.7462fep-3 -0x1.20c2b8p-1 -0x1.88ae12p-1
+0x1.3232a4p+0 -0x1.5b736cp+1 0x1.0f8edp+0
+-0x1.5928a6p-1 -0x1.2b34bp+1 -0x1.1d0c6ap+1
+0x1.9b0d4ap-1 -0x1.559a36p+1 -0x1.aa66cp+0
+-0x1.af0cbcp-1 0x1.67903cp+0 0x1.b6abfep+0
+
+case random_0
+overlap 0x1.0c6f7a0b5ed8dp-20
+|L1 = [(0.5 if 1 >= 3 else 0.8) + 2.0 / (abs(1.0) + 0.5) for k2 in range(4)]
+|L3 = [(abs(-3) + 0.5) ** (-2) for k4 in range(3)] #
+|def g5(p, r):
+|    x, y, z = p[:,0], p[:,1], p[:,2]
+|    w = np.where(~((y >= 2.2) & (z >= r)), np.linalg.norm(np.cross(p, (r, 4, r)), axis=1), z)
+|    return extrude(p, [(np.clip(r, 0.3, 1.5)*np.cos(2*np.pi*k6/5), (1 + 0.2*(k6 % 2))*np.sin(2*np.pi*k6/5)) for k6 in range(5)],
+|            1.24)
+|def g7(q, r):
+|    w = ((q[:, 2] > q[:, -1]) & (1.6 > r))*((q[:, -1] < q[:, 1]) & (q[:,
+|    1] <= q[:, 0]))*np.sum(q[:, 0][:, None]*np.array([1.6, r,  # more
+| r]), axis=1)
+|    return cylinder(q, np.clip(r, 0.3, 1.5), h=0.37)
+|def sdf(p):
+|    x, y, z = p[:,0], p[:,1], p[:,2]
+|    d = extrude(move(p, np.array([16e-1, 12e-1, 11e-1])), [(0.96*np.cos(2*np.pi*k8/7),  # more
+|          (1 + 0.2*(k8 % 2))*np.sin(2*np.pi*k8/7)) for k8 in range(7)],  # more
+|       1.18)
+|    for i9 in range(3):
+|        d = np.minimum(d, ellipsoid(move(turn(p, (1, 2, 0.5), -50), np.array([1,
+|        5, 1.8])), 0.33, 1.28, 0.56))
+|    for i10 in range(4, 0, -2):
+|        d = smooth_union(d, cylinder(p + np.array([2, 2.2, 0.5]) * (0, 5, 0), 1.73, h=1.55), 0.47)  # it's here
+>    return d + 1.72
+at 11 3 16 2 20 2 27 1 32 5 44 1 51 3 57 1 59 1 62 1
+values 20
+0x1.7b827b30466eep+1
+0x1.1ee8a336a92ffp+2
+0x1.5421c022013c5p+2
+0x1.a48342646ecc9p+1
+0x1.7ad20b422471ap+1
+0x1.1533ee81034dbp+2
+0x1.2c798af8c7845p+2
+0x1.805cd6a0281d1p+2
+0x1.4bc5e88f5c28fp+1
+0x1.72df62a4aafa2p+2
+0x1.ec7e571eb851fp+0
+0x1.14402648111cep+2
+0x1.b1a670dec6fabp+2
+0x1.547255fee0c0cp+2
+0x1.9e2728615b496p+1
+0x1.dc15e0faca84p+0
+0x1.4033b5e7b04f9p+2
+0x1.39ef3e69b015ep+2
+0x1.6768c08867f2ap+1
+0x1.c432feaaf38dap+1
+end
+
+case random_1
+overlap 0x1p-7
+|Size_1 = 3
+|def sdf(p):
+|    x, y, z = p[:,0], p[:,1], p[:,2]
+|    w2 = np.clip(Size_1, -1, 2.23)
+|    v4 = p
+|    d = box(turn(turn(p, [0, -1, 1], 0.37), 'y', 30), 1.76, max(0.3, min(0.1,  # more
+|      1.6)), np.clip(Size_1, 0.3, 1.5))  # it's here
+|    parts5 = [extrude(move(turn(p, [0, -1, 1], 20*1), [w2, w2, 0.81]), [(1.2,
+|          0), (1.2, -1), (-1, -1)], 0.71) for i6 in range(3, 0,
+|         -1)]
+|    d = union(parts5[-1], d)  # a note: (
+|    path7 = []; radii8 = []
+|    for i9 in range(5):
+|        path7.append([Size_1, 4, w2])
+|        radii8.append(np.clip(w2, 0.3, 1.5))
+|    d = smooth_cut(d, sweep(move(v4, (2.0, w2, w2)), path7, radii8), 1.24)  # a note: (
+|    return 0.8*d
+at 5 4 10 1 13 1 16 1 18 2 21 1 25 4 30 2 33 1 36 2 39 1
+values 20
+0x1.0ad55ad17357bp+0
+0x1.9c47d7c61a165p+0
+0x1.744f497752397p+0
+0x1.ca1d427b9942p-1
+0x1.2f4afebc7fdd5p-2
+0x1.8082a1ce47ef2p+0
+-0x1.b3668a041568fp-5
+0x1.e7079ac41aa98p-4
+-0x1.eb851eb851eb8p-4
+0x1.e6e515e7cb35dp-2
+0x1.423ea1483218p+0
+0x1.7bbeac6762778p+0
+0x1.ddf6bb8d19782p+0
+0x1.08a2f9c8b3333p-6
+0x1.a6ce2c9e272acp-1
+0x1.d78bde8c8dcadp+0
+0x1.e349def62556p+0
+0x1.2c68854913d44p+1
+0x1.cc3689aa242dcp-1
+0x1.d570e772f2fffp-1
+end
+
+case random_2
+overlap 0x1.0c6f7a0b5ed8dp-20
+|L1 = [4 / (abs(1.9) + 0.5), 0.36, 0 + 3.0]
+|B2 = (-(2 - 2.14)**2)  # a note: (
+|L3 = [L1[k4 % 3] for k4 in range(5)]  # it's here
+|def g5(p, r=24e-1, s=.90):
+|  w = -np.floor(p[:, 2])
+|  return cone(np.stack([p[:, 1] * w, box(p, 0.29, 1.43, 1.32, chamfer=0.1,
+|        round=0.05), w % -2], axis=1), (r, r, B2), (s, r, 0),  # more
+| np.clip(s, 0.3, 1.5), 1.32)
+|def sdf(p):
+|    u6 = np.clip(p[:, 1]/(abs(p[:, 1]) + 1), 0, 1)
+|    d = ellipsoid(move(p, (1, 0.77, B2)), 1.8, 1.73, np.clip(B2, 0.3, 1.5)) #
+|    for i7 in range(3):
+|        if B2 == 3.0:
+|            d = union(box(p, 0.48, 1.12, 0.7, chamfer=0.1, round=0.05), d)
+|    if (B2 > (-1.7**2)):
+|        d = union(box(p, np.clip(B2, 0.3, 1.5), max(0.3, min(B2 + B2, 1.6)),
+| max(0.3, min(B2 - B2, 1.6))), d)  # it's here
+|    elif not B2 >= B2:
+|        d = d * 1.38  # it's here
+|    else:
+|      d = np.minimum(d, ellipsoid(p, 1.25, np.clip(B2, 0.3, 1.5), np.clip(B2, 0.3, 1.5)))
+|    parts8 = [box(p, max(0.3, min(B2 + B2, 1.6)), np.clip(B2, 0.3, 1.5), 1.48,  # more
+|           chamfer=0.1) for i9 in range(3)]
+|    d = smooth_union(d, parts8[-1], 1.18)  # it's here
+|    return d + 3
+at 0 1 2 1 15 2 20 2 26 1 32 1 36 2 39 1 41 2 44 1 46 1 48 1 50 1 60 2 63 1
+values 20
+0x1.07983775e1979p+2
+0x1.3a8c82a1a5981p+2
+0x1.88ce4de74a684p+1
+0x1.4a44a4f9e79aep+1
+0x1.0fd704d0104e9p+2
+0x1.fb5d79885a173p+1
+0x1.2ab04888609ccp+2
+0x1.7bf0026f5a9c7p+1
+0x1.7d1284b12e4dep+2
+0x1.3ba646c22567ap+2
+0x1.f747e0ade4b2p+1
+0x1.40d3e3878431cp+2
+0x1.9280376225a64p+2
+0x1.3775be85dd58fp+2
+0x1.684be46650f4cp+2
+0x1.1ec3593093da9p+2
+0x1.ac71b5570d17ap+1
+0x1.47f9f043f92b8p+2
+0x1.c1be6d87aed5ap+1
+0x1.83ac169066952p+2
+end
+
+case random_3
+overlap 0x1p-7
+|V1 = np.array([np.minimum(3.0, 4), max((k2 for k2 in range(1, 4))), 4 - 0.4])
+|L3 = [3 - 1.1, np.sum([k4 for k4 in range(1, 6, 2)]), -2, -5 ** 2]  # a note: (
+|def f5(a, b, c=2):
+|    t6 = b  # it's here
+|    for i7 in range(2):
+|        t6 += c
+|    return a/(abs(1.1) + 2) + np.array([0, a, t6]) @ V1
+|def f8(a):
+|    t9 = abs(a)  # a note: (
+|    for i10 in range(4):
+|        t9 = 0.5 * t9 + i10 #
+|    return V1
+|def g11(q, r, s=3):
+|  x, y, z = q[:,0], q[:,1], q[:,2]
+|  w = z + 1 * (x >= x) #
+|  return np.stack([y + q[:, 2], q[:, 0] - w, y + 1*((q[:, 2] <= q[:, 1]) & (x <= 4))], axis=1)
+|def sdf(p):
+|  d = ellipsoid(np.stack([p[:, -1]/(abs(1.2) + 0.5), np.where(p[:, 1] >= p[:,
+|      1], 2.9, p[:, 2]), extrude(p, [(-1, -1), (1.2, -1), (1.2,  # more
+|   0), (0.1, 0.2)], 1.7)], axis=1), 1.06, 0.71, 1.04)  # it's here
+|  d = d + 0.1*(2.5 - np.radians(0.29) + d) #
+|          # deep
+|  return 0.8*d
+at 0 2 6 1 14 3 26 4 32 1 35 1 38 1 40 2 43 1 45 1 47 1 51 1 53 1
+values 20
+0x1.1be79c857edf1p+1
+0x1.2699a374512a7p+1
+0x1.92347663df4fcp+1
+0x1.10ef904737f3dp+1
+0x1.20c137d7e39abp+1
+0x1.103ad240b4f51p+1
+0x1.80479ce3880afp+1
+0x1.a468d7b937b8ap+1
+0x1.135bb8fd850b4p+1
+0x1.9b0fa0fc658ccp+1
+0x1.14511f35fc87dp+1
+0x1.46dff9110ec2dp+1
+0x1.6f083b3bb2f06p+1
+0x1.5b70c4ee90a5dp+1
+0x1.4bbd62b3922aap+1
+0x1.20f54882527c3p+1
+0x1.1a8c86817c0dep+1
+0x1.bf1ce0d154cb4p+1
+0x1.68f244f981696p+1
+0x1.4432a1615cba4p+1
+end
+
+case random_4
+overlap 0x0p+0
+|L1 = [max(k2 for k2 in range(1, 4)), (1.6 - 2), 2.8] #
+|def f3(a, b, c=0.2):
+|    """Known values only"""
+|    t4 = c
+|    if c < b and 2.9 != 1:
+|        return (b + t4)
+|    return np.abs(b) - (t4 + b)
+|def f5(a):
+|    """Known values only"""
+|    t6 = max((a for k7 in range(3)))  # it's here
+|    return np.mean(L1)*(np.array([0, a, t6]) - np.array([a, t6, 2.0]))
+|C8 = int(5) - f3(3.0, 2) #
+|def g9(q, r=1, s=1.6):
+|    x = q[:,0]; y = q[:,1]; z = q[:,2]
+|    w = np.where((x >= q[:, 2]) * (x >= x), x, q[:, 1]) - np.linalg.norm(q[:, [0, 2]], axis=-1)  # it's here
+|    return np.dot(q - np.array([2, 1, s]), np.array([0.2, 2.6, 5]))
+|def sdf(p):
+|  x, y, z = p[:,0], p[:,1], p[:,2]
+|  u10 = np.min(move(p, [1.0, 4, C8]), axis=1)  # it's here
+|  d = sphere(move(p, (C8, C8, C8)), 1.15)
+|  for a11, b12 in zip((1, 2.5), [0.5, 1, 2]):
+|      d = cut(d, sweep(p, [[C8, b12, 0.83], (a11, b12, 5), (a11, b12, b12),
+|         (2, a11, 0)], [np.clip(C8, 0.3, 1.5), np.clip(a11, 0.3,
+| 1.5), 1.6, max(0.3, min(a11 - b12, 1.6))]))
+|  for i13 in range(3):
+|      a14 = 72 * i13 + float(C8) #
+|      d = np.minimum(d, extrude(np.abs(p), [(1.2, 0), (1.2, -1), (-1, -1)], abs(C8) % 1.3 + 0.25))
+|  return d + 2
+at 0 1 6 2 9 1 11 1 20 1 22 1 30 1 32 1 35 2 39 1 41 1 45 1 47 3 55 1 57 1 61 1
+values 20
+0x1.0642c88ddb4a6p+2
+0x1.3126392998897p+2
+0x1.d8e5c91a6a058p+1
+0x1.b5752759de8f6p+1
+0x1.1df29ec90396bp+1
+0x1.33c7a8b4f708fp+2
+0x1.3aba7373bba1cp+2
+0x1.08135c3781105p+2
+0x1.4050d00af3d51p+1
+0x1.c766e85e813f7p+1
+0x1.319b0659d7e1ap+2
+0x1.8a8ecee891f62p+1
+0x1.c55d6f9e56d12p+1
+0x1.66a1c02e2276p+1
+0x1.58c51483ffdcdp+2
+0x1.98d7fd02d17dap+1
+0x1.7ed3041063e9ap+1
+0x1.437cc65925614p+2
+0x1.08a05bebf050ep+2
+0x1.b0893a4c433d4p+1
+end
+
+case random_5
+overlap 0x1.0c6f7a0b5ed8dp-20
+|L1 = [1.2 - k2 for k2 in range(3)]  # a note: (
+|def f3(a):
+|    t4 = (abs(2.) + 0.5)**(-1)  # it's here
+|    return np.floor(t4 * t4)
+|def f5(a):
+|  t6 = L1[-3] #
+|  if (a == .34): t6 = np.array([2., 0.3, t6])[1]
+|  elif (not (t6 > 1.2)): t6 -= 23e-1
+|  else: t6 *= 0.5; t6 += 1
+|  return np.dot((4, 0.18, t6), (t6, 2.0, t6)) + t6 / (abs(2.8) + 0.5)
+|C7 = 1.0
+|def sdf(p):
+|    x, y, z = p[:,0], p[:,1], p[:,2]
+|    w8 = C7  # it's here
+|    w9 = np.linalg.norm((C7, 1.3, 1.0))
+|    d = extrude(turn(np.stack([np.where((p[:, 0] < p[:, 2]) & (z >= 0.65),
+|     w8, z), np.where(z <= 3, C7, y), p[:, 1]], axis=1), 'z',  # more
+|     20 * 4), [(-1, -1), (1.2, -1), (1.2, 0), (0.1, 0.2), (0.3,
+| 1.4), (-1, 1)], max(0.3, min(w9 if w8 >= w8 else 0.3, 1.6)))
+|    for i10 in range(1, 4):
+|        d = intersect(d, box(np.stack([p[:, 1] // 0.6, y, np.where(z <= p[:,
+|  -1], y, p[:, 2])], axis=1), 0.4 + 0.3 * np.sin(w9) ** 2, 1.46,  # more
+|    max(0.3, min(len(L1), 1.6)), 0.05) - 1)
+|    for i11 in range(3):
+|        a12 = 0.7*i11 + np.sqrt(abs(C7))  # it's here
+|        d = intersect(d, box(mirror(move(p, (C7, 4, w9)), 'z'), (0.4 + 0.3*np.sin(w9)**2),
+|  np.clip(a12, 0.3, 1.5), 0.51, round=0.1) - 1)  # a note: (
+|    parts14 = [cone(move(p + np.array([0.48, 4, 1.0]), (w9, i15, w9)), np.array([i15,
+|   w8, i15])/2/2, np.minimum(1, 4)*np.array([w8, i15, i15]), max(0.3,  # more
+|           min(w9*2.6, 1.6)), np.clip(i15, 0.3, 1.5)) for i15 in L1]
+|    d = smooth_union(d, union(*parts14), 1.08)  # it's here
+>    return d
+at 0 1 2 1 4 1 6 1 11 1 14 3 18 1 22 1 29 2 32 1 46 1 48 6
+values 20
+0x1.71b14a17c5778p-2
+0x1.a0cbe3b8bf8eep+0
+0x1.5587b55ae94acp-1
+0x1.b9b06c04f2004p+1
+0x1.6f9c7ae010ba8p+0
+0x1.7df411ae21af8p-2
+0x1.13231e66b8bcbp+1
+0x1.a81108b114f2ep+0
+0x1.4c123863a954ap+0
+0x1.f3e08f8d505e2p+0
+0x1.a88ce9fca3866p+1
+0x1.95a4d8aa8c832p+1
+0x1.7c6db82fd6bccp+0
+0x1.6a6feab27058fp+1
+0x1.9a15e63315f4p+1
+0x1.74bc9feb5c514p+0
+0x1.bad41ff130fbcp+0
+0x1.8e495b489c0bap+0
+0x1.5dc381d7194bep+0
+0x1.5e2ffa1d66b6cp+0
+end
+
+case random_6
+overlap 0x0p+0
+|V1 = np.floor(np.array([3.0, 0.33, 1.0]))
+|L2 = [1.92, 1, 1 + 2, 0, max(0, 3.0, 1.0)]  # it's here
+|def f3(a, b, c=1.):
+|    t4 = b
+|    if (not (t4 != b)): t4 = (b * c)
+|    elif (t4 >= t4): t4 -= a
+|    else: t4 *= 0.5; t4 += 1
+|    return np.array([a, 1, t4])
+|def f5(a, b=.63, c=0):
+|    'text'
+|    t6 = 2.0 - a  # it's here
+|    if 0.25 < 1:
+|        return min((3 for k7 in range(3)))
+|    return c
+|def g8(q, r):
+|  x = q[:,0]; y = q[:,1]; z = q[:,2]
+|  return np.stack([np.clip(x, -3, 3) ** 3, np.sum(x[:, None] * np.array([r,
+|   1.8, r]), axis=1), box(q, 0.57, 1.59, 0.58)], axis=1)
+|def g9(p, r=4):
+|  (x, y), z = (p[:,0], p[:,1]), p[:,2]
+|  w = np.cos(y / (abs(x) + 1))
+|  return np.sum((y - p[:, 0])[:, None] * V1, axis=1)
+|def sdf(p):
+|  u10 = box(p, 1.24, 1.52, 0.57, 0.05)
+|  v11 = g8(turn(p, 'z', 20 * 2), 1)
+|  d = g9(np.abs(v11 + V1), -0)
+|  for i12 in range(1, 4):
+|      a13 = 72*i12 + 4*1.8
+|      d = smooth_union(d, cylinder(p, 1.37, 0.51, chamfer=0.1), 1.42)  # a note: (
+|  path14 = []; radii15 = []
+|  for i16 in range(3):
+|      path14.append((0.57, 1.69, 5e-1))
+|      radii15.append(1.60)
+|  d = intersect(d, sweep(move(p, [0.22, 0, 2.8]), path14, radii15) - 1)
+|  return d + 3.
+at 0 1 3 2 7 1 15 1 17 2 20 1 22 2 28 1 30 1 33 1 35 1 39 1 42 1 44 1 51 1 55 1 57 1
+values 20
+0x1.281298a3444acp+2
+0x1.ebe33f3c32af8p+1
+0x1.4f7a5ec65d196p+2
+0x1.03ffeca67458ep+2
+0x1.40188dac555c6p+2
+0x1.070dbaeb42a13p+2
+0x1.e4510ee55aaa4p+1
+0x1.3e4b412a94da4p+2
+0x1.d220cd725c238p+2
+0x1.33eee424d3d72p+2
+0x1.d12054b3046f3p+1
+0x1.8d02887ebb3c5p+1
+0x1.c8c4f04d78b62p+2
+0x1.3bc19e19a1fdap+2
+0x1.0c4dec3f16e3fp+2
+0x1.e48dd82f6e1a2p+2
+0x1.8445b4cf24952p+2
+0x1.f67a73f082b2ap+0
+0x1.b0ebc786506dp+2
+0x1.8805038cee362p+2
+end
+
+case random_7
+overlap 0x1p-7
+|A1 = 2 + 0.84 #
+|L2 = [float(A1), A1, 0.66]
+|def f3(a, b=1.0):
+|  t4 = max(a, 0, b)
+|  if (b < A1 <= 2.): t4 = min(2.21 for k5 in range(3))
+|  elif ((A1 < b) or (t4 > 0.43)): t4 -= t4
+|  else: t4 *= 0.5; t4 += 1
+|  return np.linalg.norm((b, a, 5)) // 2
+|def sdf(p):
+|    u6 = np.where((p[:, 2] < 1) & (1.7 < A1), p[:, 1], p[:, 1]) - (abs(0) + 0.5) ** 0.5
+|    d = cone(move(p, (A1, A1, A1)) - np.array([A1, A1, 1]), (np.sin(A1),
+|  A1 if A1 == A1 else A1, 1.5 if A1 != 1.5 else 1), [1 - A1, A1 % 1.5,  # more
+|      min((A1 for k7 in range(2)))], 0.4 + 0.3*np.sin(A1) ** 2,  # more
+|       0.4 + 0.3*np.sin(A1) ** 2)
+|    path9 = []; radii10 = []
+|    for i11 in range(3):
+|        path9.append((1., A1, 2.))
+|        radii10.append(0.64)
+|    d = cut(d, sweep(move(p, (A1, 1, A1)), path9, radii10)) #
+|    path12 = []; radii13 = []
+|    for i14 in range(4):
+|        path12.append(path9[0])
+|        radii13.append(0.84)
+|    d = intersect(d, sweep(np.stack([d if 2.8 != A1 else p[:, 2], d, np.where(d < d,  # more
+|        d, u6)], axis=1), path12, radii13) - 1)
+|    for i15 in range(4, 0, -2):
+|        a16 = 72 * i15 + A1 * A1 #
+|        d = union(d, cone(p, path12[1], [a16*a16, f3(0.61, b=A1), a16 + 1.1],  # more
+|        0.4 + 0.3*np.sin(A1) ** 2, abs(a16) % 1.3 + 0.25))  # a note: (
+|    return d + .47
+at 0 1 2 1 9 1 12 3 16 1 32 1 35 1 42 1 46 1 51 3 59 2 64 1 67 1 69 1 71 1
+values 20
+0x1.349c4eac23319p+2
+0x1.7fa27f43dc67bp+2
+0x1.37f69d537433dp+2
+0x1.4a6b30121c737p+2
+0x1.5706ca0030bf5p+2
+0x1.2437b2e46a1f3p+2
+0x1.dcb21d9ab0fccp+1
+0x1.8901f94033104p+1
+0x1.e3b46037a3a36p+1
+0x1.dcae34390de45p+2
+0x1.db3e6da1dfab8p+1
+0x1.2be68f8521866p+1
+0x1.e5bb759c33d5cp+0
+0x1.7a30815ceced3p+2
+0x1.4bde67787b7c4p-1
+0x1.8172f8fa35a4fp+2
+0x1.a42d2988f64b4p+1
+0x1.91ab53b2df13bp+2
+0x1.748c8de29cedap+1
+0x1.b812e44e49cb5p+2
+end
+
+case random_8
+overlap 0x0p+0
+|# made by random_programs.py
+|L1 = [-(4 if 0.53 == 1.6 else 2.0) for k2 in range(3)]
+|A3 = 2.8
+|V4 = (np.array([3, A3, .85]) + (5, A3, A3))  # a note: (
+|def f5(a, b=2.):
+|    t6 = np.sum(L1[-2:])
+|    if a < A3 <= a:
+|        return np.array([b, t6, b]) - (1, A3, a)
+|    return np.cross(V4[::-1], np.array([A3, A3, A3]))
+|def f7(a):
+|    """Known values only"""
+|    t8 = A3
+|    return ((.19 * t8) // 3)
+|def g9(q, r=3., s=2.79):
+|    (x, y), z = (q[:,0], q[:,1]), q[:,2]
+|    w = np.min(np.stack([(y >= x)*(q[:, -1] > y)*q[:, 2], q[:, 0], np.where((z <= r) | (A3 > A3),
+|           0.21, y)], axis=-1), axis=1)
+|    return np.stack([np.where((z >= q[:,-1]), x, y), np.minimum(y, z), (-y)], axis=1)
+|def g10(p, r=0, s=4):
+|    x = p[:,0]; y = p[:,1]; z = p[:,2]
+|    w = np.ceil(y + 1 * (y > p[:, 1]))  # a note: (
+|    return cone(g9(p, 2), (3.0, s, s), np.array([0.8, 0.2, 0]), 1.69, 1.19)
+|def sdf(p):
+|    x, y, z = p[:,0], p[:,1], p[:,2]
+|    w11 = np.sum(L1[-2:])
+|    w12 = 5 / (abs(0.1 / (abs(A3) + 0.5)) + 2)
+|    d = cylinder(move(np.stack([np.clip(x, -3, 3) ** 3, np.where((y <= y) | (p[:,
+|         0] <= A3), A3, y), y], axis=1), w11 * V4), abs(w11) % 1.3 + 0.25,  # more
+|      1.22) #
+|    for a13, b14 in zip([0.5, 1, 2], L1):
+|        d = union(cylinder(turn(p, 'y', 30)/(2, 1, 1.5), 1.36, 1.67, chamfer=0.1), d)  # a note: (
+|    for i15 in range(3):
+|        d = intersect(d, box(p, 0.99, 0.4 + 0.3 * np.sin(w11) ** 2, 1.18, 0.05) - 1)
+|    for i16 in range(4, 0, -2):
+|      a17 = 0.7 * i16 + A3
+|      if w12 < 2.93 <= A3:
+|        d = smooth_union(d, sphere(p, 1.5), 1.64)
+|      else:
+|          d = intersect(d, cylinder(np.stack([p[:, 2], d, p[:, 2]], axis=1), 0.9, 0.37, round=0.1) - 1)
+>    return d
+at 1 2 11 1 14 1 18 2 21 4 27 1 30 1 32 1 34 1 36 1 41 1 43 1 47 1 53 2
+values 20
+0x1.e95c50a3d70ap-3
+0x1.283970723aafcp+0
+-0x1.3f374962fc963p-1
+0x1.b5972b8ab0b2p-5
+-0x1.c5bf5901c01fcp-2
+-0x1.ab851eb851eb8p-1
+0x1.66f780a3d70ap-3
+0x1.0ad66a8899fdbp+1
+0x1.9e019963ebdfcp-1
+0x1.60f7820631836p-1
+0x1.8b1830de71b08p+0
+0x1.20f25d523ac44p+0
+0x1.249edf9a92dap-5
+0x1.6e0d5f88839aep-1
+0x1.18ace881e93d3p+1
+0x1.2fc870f522862p+0
+0x1.ec7569e1dfab4p-2
+0x1.00e676fa59229p+1
+0x1.aecf470b136p-1
+0x1.26ce724633ee6p-1
+end
+
+case random_9
+overlap 0x0p+0
+|B1 = 0
+|B2 = 2.49 #
+|def g3(q, r, s=4):
+|    w = extrude(move(q, (B2, 2.0, r)), [(-1, 1), (0.3, 1.4), (0.1, 0.2),
+|       (1.2, 0), (1.2, -1), (-1, -1)], np.clip(s, 0.3, 1.5))
+|    return box(q, max(0.3, min(1.0, 1.6)), 1.6, 1.64, chamfer=0.1, round=0.05)
+|def g4(q, r=3):
+|    (x, y), z = (q[:,0], q[:,1]), q[:,2]
+|    w = np.where(~((x >= r) | (x < B2)), np.sum([0.24 for k5 in (1, 2.5)]), np.mean(q, axis=1))
+|    return g3(q, 2.8, 3)
+|def sdf(p):
+|    x, y, z = p[:,0], p[:,1], p[:,2]
+|    u6 = np.min([(p[:,1] + z) for k7 in range(1, 6, 2)], axis=0)  # a note: (
+|    w8 = 4 - 4  # a note: (
+|    d = cylinder(move(p - np.array([B2, B2, 1]), (B2, B1, B2)), 0.77, 1.49, chamfer=0.1)
+|    if (not (B1 == 4)):
+|        d = cut(d, box(p, 1.24, 0.4 + 0.3 * np.sin(B2) ** 2, 0.83))  # a note: (
+|    elif 4 < w8:
+|        d = d*0.28
+|    else:
+|      d = np.minimum(d, sphere(turn(p, 'y', 20 * 0.8), np.clip(B1, 0.3, 1.5)))
+|    for i9 in range(3):
+|        a10 = 0.7*i9 + (w8 - B2)  # it's here
+|        if B2 < w8 <= 0.66:
+|            d = union(cone(p, (2.15 ** 2, i9, B1), (B2 * B1, i9, -B1 ** 2), abs(a10) % 1.3 + 0.25,
+|           np.clip(a10, 0.3, 1.5)), d) #
+|        else:
+|          d = union(d, ellipsoid(mirror(p, 'z'), 1.1, 0.71, 0.57))  # it's here
+|    d = d + 0.1 * -np.clip(np.linalg.norm(p, axis=1), 0, 1)
+|    path12 = []; radii13 = []
+|    for i14 in range(4):
+|        path12.append(np.array([w8, 5, 5]))
+|        radii13.append(max(0.3, min(w8, 1.6)))
+|    d = np.minimum(d, sweep(move(p, [B1, B2, B2]), path12, radii13))  # it's here
+>    return d
+at 0 2 7 1 9 1 11 1 14 1 21 1 28 1 30 1 32 1 36 1 38 1 48 1 56 1 58 1 60 1 64 4
+values 20
+0x1.26f046ac6fce4p+0
+0x1.14d6dec88c454p-1
+0x1.ce9220dfd202cp+0
+0x1.1b9a7947ae148p+0
+-0x1.efe24957f3a97p-2
+0x1.38973e3f73377p-1
+0x1.2e5bbf710cad5p-1
+0x1.73aa49a7b85aep-5
+0x1.bb212244c1c99p+0
+0x1.ba6c6ceea02aep-2
+0x1.75c6c62b53c92p+1
+0x1.f2d6aba062052p+0
+0x1.3693bb619005p+0
+0x1.f9092441b9c5p+0
+0x1.23480d3450396p+1
+0x1.c4568be338d3p+0
+-0x1.458ed3c284684p-5
+0x1.bcc104f268dfbp+1
+0x1.97bd20b5194b6p+1
+0x1.52f18da068b49p+1
+end
+
+case random_10
+overlap 0x1p-7
+|# made by random_programs.py
+|A1 = abs(5) + 2.4 * 0.13  # a note: (
+|def g2(q, r, s=.75):
+|  x = q[:,0]; y = q[:,1]; z = q[:,2]
+|  return extrude(np.stack([np.sum(q ** 2, axis=1), np.where((y > s) | (q[:,
+|    2] <= s), y, x), np.maximum(s, x)], axis=1), [(0.3, 1.4),  # more
+|       (0.1, 0.2), (1.2, 0), (1.2, -1), (-1, -1)], 1.77)
+|def g3(q, r):
+|  return g2(move(q, [A1, 0.83, A1]), r)
+|def sdf(p):
+|  x, y, z = p[:,0], p[:,1], p[:,2]
+|  v4 = mirror(p, 'z')  # a note: (
+|  d = sweep(move(p, [A1, A1, A1]), [(1.6, 2.7, 4), np.array([5, A1,
+|         3.0]) - [1.2, A1, A1]], [np.clip(A1, 0.3, 1.5), max(0.3,
+|        min(1.3 if 5 > A1 else A1, 1.6))]) #
+|  for i5 in range(3):
+|      d = np.minimum(d, extrude(p, [(1.3 * np.cos(2 * np.pi * k6 / 7), (1 + 0.2 * (k6 % 2)) * np.sin(2 * np.pi * k6 / 7)) for k6 in range(7)],
+|       1.45))
+|  d = d + 0.1 * np.where((z > v4[:, 0]) & (3.0 != A1) & (0 > A1) | (p[:,
+|     0] < y), np.arcsin(np.clip(y, -0.9, 0.9)), box(turn(p, 'x',
+|         A1), max(0.3, min(2.3, 1.6)), 0.91, 0.49))
+>  return d
+at 7 1 10 1 18 1 21 1 23 2 26 2 29 1 31 1 37 1 39 3 45 1 51 1 55 1 59 1 61 2
+values 20
+0x1.c5a9979dc30e6p+0
+0x1.9ce389270c9adp-8
+-0x1.440de91b0de38p-1
+0x1.610ba63975168p-1
+0x1.060f71f10effp+0
+0x1.91de2694e59a1p-3
+0x1.297761d31e726p+1
+0x1.3d84688eb048p+1
+0x1.454297520498ep+1
+0x1.1b3f60dfb39ecp+1
+0x1.5bf05909b30a4p+0
+0x1.8bf31f43194bep-1
+0x1.fbcf62bf225e1p+0
+0x1.759d94ac5497bp+0
+0x1.07b8d3ba9aab9p-1
+0x1.9f516400c26d5p+0
+0x1.d2768bf75105p+1
+0x1.0ebe1a315ec5p+1
+0x1.c22155d1bbf7fp+0
+0x1.4b293fd2b51afp-1
+end
+
+case random_11
+overlap 0x0p+0
+|# made by random_programs.py
+|V1 = np.array([np.sum([2 for k2 in [0.5, 1, 2]]), float(1), np.sin(0.94)]) #
+|def f3(a, b, c):
+|    t4 = np.dot((a, b, 0.4), (3, 0, b))  # a note: (
+|    return a - (c + b)
+|C5 = f3(0.15 - 1.2, b=np.cos(0), c=0.2 // -2)  # a note: (
+|def g6(p, r=23e-1, s=4):
+|    x, y, z = p[:,0], p[:,1], p[:,2]
+|    w = sweep(move(p, [C5, s, 2.9]), [np.array([r, 1.41, r]), V1, V1],  # more
+|     [abs(C5) % 1.3 + 0.25, 0.3, abs(s) % 1.3 + 0.25])
+|    return np.stack([np.where((w < s) | (4 == s), 0.54, y), abs(x) ** 1.5,
+|            np.linalg.norm(np.cross(p, (r, 0, s)), axis=1)], axis=1)
+|def sdf(p):
+|  d = cone(g6(g6(p, 2.58, 0), r=C5 if C5 != C5 else 1.0), [2.4 ** 2,
+|            C5 + 4, 0], V1, max(0.3, min(C5 - C5, 1.6)), 1.76)
+|  d = d + 0.1*np.minimum((abs(d/(abs(1.39) + 0.5)) + 1) ** (-0.5), np.where((d <= d)*(p[:,  # more
+|      1] > p[:, 1]) | (d <= d), np.cos(d), d + d))
+|  # next
+|  if True:
+|    d = union(extrude(p, [(max(0.3, min(C5, 1.6)) * np.cos(2 * np.pi * k8 / 6),
+|          (1 + 0.2 * (k8 % 2)) * np.sin(2 * np.pi * k8 / 6)) for k8 in range(6)],  # more
+|           0.27), d)  # it's here
+|  elif True:
+|      d = d*0.40
+|  else:
+|      d = cut(d, sweep(p, [np.array([1, 1.4, 1.7]), (C5, C5, C5), [C5, 0,
+|   C5]], [np.clip(C5, 0.3, 1.5), abs(C5) % 1.3 + 0.25, max(0.3,  # more
+|     min(C5, 1.6))])) #
+>  return d
+at 0 1 5 1 9 1 19 1 27 1 32 2 36 3 41 2 45 1 49 1 54 1 61 1 63 1 67 3
+values 20
+0x1.ddbad4abfd76fp-1
+0x1.0f84e7999999ap+1
+0x1.c71f98p+0
+0x0p+0
+0x1.71f444237d605p+1
+0x1.434f45dcb35f8p+0
+0x1.a298a7ff08ef1p+1
+0x1.d329db66c3e92p+1
+0x1.4491d266c7cafp+1
+0x1.45cac9bc44b09p+1
+0x1.39796fccedb1cp+1
+0x1.a978a41ee1714p+1
+0x1.33261ba013b2fp+0
+0x1.34816c98a8301p+0
+0x1.27546f08816e9p+0
+0x1.01baa114f9f7bp+1
+0x1.8f6109a86b29ap+1
+0x1.4adbaf05691d1p+1
+0x1.825fb49421142p+1
+0x1.1a2d2ce4ac86fp+0
+end
+
+case random_12
+overlap 0x0p+0
+|# made by random_programs.py
+|A1 = np.sum([1.1 for k2 in range(3)])
+|B3 = A1
+|V4 = B3*np.array([A1, 0.93, B3])[::-1]  # it's here
+|def f5(a, b, c=1.):
+|    t6 = 3.0  # a note: (
+|    if (B3 > b): t6 = c
+|    elif (not (A1 > 3.)): t6 -= b
+|    else: t6 *= 0.5; t6 += 1
+|    return c
+|C7 = abs(2.4)
+|def sdf(p):
+|    x, y, z = p[:,0], p[:,1], p[:,2]
+|    v8 = move(np.stack([p[:, 2] - z, np.where((y > 2.25) & (y >= C7), 0,
+|           y), x], axis=1), (A1, A1, 1.0))  # it's here
+|    w9 = np.exp(-abs(B3)) * np.linalg.norm([B3, B3, 1.0])
+|    d = cone(p, (A1, np.radians(w9), -0), [np.sin(C7), B3 // 0.7, float(0.14)],
+|   np.clip(B3, 0.3, 1.5), 1.49)  # it's here
+|    parts10 = [extrude(turn(v8 - V4, [0, -1, 1], 30), [(0.73 * np.cos(2 * np.pi * k13 / 7),  # more
+|       (1 + 0.2 * (k13 % 2)) * np.sin(2 * np.pi * k13 / 7)) for k13 in range(7)],
+|     1.46) for i11 in range(3)]
+|    d = cut(d, parts10[-1])
+|    # next
+|    path14 = []; radii15 = []
+|    for i16 in range(4):
+|        path14.append([19e-1, .64, A1])
+|        radii15.append((abs(A1) % 1.3 + 0.25))
+|    d = union(sweep(move(p, path14[-1]), path14, radii15), d)
+|    path17 = []; radii18 = []
+|    for i19 in range(3):
+|        path17.append((.23, A1, A1))
+|        radii18.append((abs(A1) % 1.3 + 0.25))
+|    d = union(d, sweep(move(v8, (24e-1, A1, B3)), path17, radii18))
+|    for i20, (a21, b22) in enumerate([((C7/(abs(w9) + 1)), np.dot([0.2, A1, C7], path14[1])), (C7, np.hypot(2., 4))]):
+|        d = intersect(d, extrude(p, [(1.17 * np.cos(2 * np.pi * k23 / 6),  # more
+|       (1 + 0.2 * (k23 % 2)) * np.sin(2 * np.pi * k23 / 6)) for k23 in range(6)],
+|            1.43) - 1)  # a note: (
+|    return d
+at 6 1 8 1 10 1 13 1 15 1 21 3 25 2 35 2 39 1 47 1 49 1 51 1 55 1 60 1 62 1 64 1
+values 20
+0x1.8ae6012da2768p+0
+0x1.d1c28c2ffefc6p+0
+0x1.8c8034d5134bap+0
+0x1.891e1c1c54282p+0
+0x1.6cfa9bb40801ep+0
+0x1.594107e8f7748p+1
+0x1.18b3067a1daf9p+1
+0x1.5422925596b22p+1
+0x1.f1d9631b80496p-1
+0x1.caf6c8c86deecp+0
+0x1.6a9aa92e1da48p+0
+0x1.e7c6c6f09dbeep+1
+0x1.0e45583ad4979p+1
+0x1.ce410b1266196p+0
+0x1.2e2d74d89e192p+0
+0x1.19b2ef97bcb3fp+1
+0x1.31cf540947c0ap+1
+0x1.012cbf53ea4b3p+2
+0x1.275faff851ca5p+1
+0x1.4162de149252p+0
+end
+
+case random_13
+overlap 0x0p+0
+|B1 = (2.6 - 5) % -0.6
+|B2 = (B1 + B1)
+|def g3(p, r):
+|    x, y, z = p[:,0], p[:,1], p[:,2]
+|    return np.stack([np.where((~(p[:,1] >= B1)), r, z), (p[:,1]/(abs(r) + 0.5)),
+|           (y if (0.92 <= r) else x)], axis=1)
+|def g4(p, r=16e-1, s=.20):
+|    return np.stack([(p[:, 0] <= p[:, -1])*p[:, 0], p[:, 1], p[:, 0] + 1*(p[:,  # more
+|    2] <= p[:, -1])], axis=1)
+|def sdf(p):
+|    w5 = 1.6 % -0.6 + -B1
+|    d = cone(g3(p, r=np.sqrt(abs(w5))), 0.6 * np.array([B1, B2, B1]),  # more
+|        (2 - B2, 0.37 * 2, B1), abs(w5) % 1.3 + 0.25, max(0.3,
+|            min(0, 1.6)))
+|    for a6, b7 in zip(range(3), [0.5, 1, 2]):
+|        d = intersect(d, extrude(np.abs(g4(p, w5, B2)), [(-1, -1), (1.2, -1),  # more
+|         (1.2, 0), (0.1, 0.2), (0.3, 1.4), (-1, 1)], abs(B1) % 1.3 + 0.25) - 1)
+|            # deep
+>    return d
+at 3 1 5 1 21 1 23 1 29 2 32 1 34 2 45 4 53 1 62 2 66 1 68 1 72 1 74 1
+values 20
+-0x1p-2
+0x1.15eb4ep+1
+0x1.49607ac5dd87ep+0
+0x1.b9716bdd0f0fep+0
+0x1.7ed73baa75afap+1
+0x1.cbf1828bb1f76p+0
+0x1.45263ap+0
+0x1.a8266992754b6p+0
+0x1.91df05df329p+0
+0x1.25b33ep+0
+0x1.e0249a933c34dp+0
+0x1.a1c030bc3af6dp+1
+0x1.e416fb7b99b1p+0
+0x1.af1559dbd4aecp+0
+0x1.fd8020a1fd14dp-1
+0x1.501794df0e16dp+1
+0x1.0b4a48428128bp+1
+0x1.959f9a4a8d35bp+1
+0x1.53bb5e9749b92p+1
+0x1.df36c91e38294p-3
+end
+
+case random_14
+overlap 0x0p+0
+|# made by random_programs.py
+|B1 = np.exp(-abs(1.9 if 1 <= 0.1 else 0))
+|Size_2 = np.array([1, B1, B1])[0] - B1
+|def sdf(p):
+|    x, y, z = p[:,0], p[:,1], p[:,2]
+|    d = sphere(p, 0.4 + 0.3 * np.sin(Size_2) ** 2)
+|    parts4 = [cylinder(np.stack([y + i5, np.max([y for k6 in [0.5, 1, 2]],  # more
+|          axis=0), p[:, 2] + 0.5 * (d > Size_2)], axis=1), 0.96,
+|    1.77, round=0.1) for i5 in (1, 2.5)] #
+|    d = smooth_union(d, union(*parts4), fade(p, (Size_2, B1, B1), 1.7, 0.5)) #
+|    parts7 = [ellipsoid(move(p, (0, B1, 2.0)), max(0.3, min(-1.1, 1.6)), 0.4,
+|      1.35) for i8 in [0.5, 1, 2]]  # a note: (
+|    d = smooth_union(d, union(*parts7), 0.73)
+|    for i9 in range(1, 4):
+|        d = union(d, sphere(p, 0.4 + 0.3*np.sin(B1) ** 2))
+|    path10 = []; radii11 = []
+|    for i12 in range(4):
+|        path10.append((B1, B1, B1))
+|        radii11.append(1.76)
+|    d = cut(d, sweep(turn(p, 'x', -50), path10, radii11))
+>    return np.maximum(d, -p[:,2] - 1)
+at 2 2 7 1 10 1 13 1 19 1 27 2 30 2 37 1 41 1 45 2 48 5 56 1
+values 20
+0x1.51be25cc7aa4cp+0
+-0x1.8122c0eb9d3p-5
+0x1.b6d6dfb852028p-2
+-0x1.02692d78c3dd5p-2
+0x1.7df368p+0
+0x1.c9eb68dc3dfcp-6
+0x1.a601f140992cdp+0
+0x1.44490330db1b6p-4
+0x1.30b11e44dbc8ap+0
+0x1.391029926acb6p+0
+0x1.308357168d92p+0
+0x1.57979482c6356p-1
+0x1.c8b37b82d005bp-1
+0x1.c408c51c1a41cp+0
+0x1.5012bcf086949p-1
+0x1.22cbcp-5
+0x1.233cc03505ca4p-2
+0x1.25679dc31d1e5p-1
+0x1.d02bef13ec9c4p+0
+0x1.aa2901a75f257p+0
+end
+
+case random_15
+overlap 0x0p+0
+|L1 = [5*0.87, np.floor(1.55), min(2.2, 1.3)]  # a note: (
+|Size_2 = np.abs(0.95 % -0.6)
+|B3 = Size_2 + 2.7 - (2.83 - 4) #
+|def g4(p, r=1):
+|    x = p[:,0]; y = p[:,1]; z = p[:,2]
+|    w = np.min(np.stack([np.where(~(x >= B3), Size_2, x), x - y, ~(p[:,
+|  0] <= 1) * p[:, 1]], axis=1), axis=1)  # a note: (
+|    return (np.where(((p[:,0] >= 5) | (z < B3)), 3, p[:,2]) - np.radians(r))
+|def g5(p, r=24e-1, s=.12):
+|    x = p[:,0]; y = p[:,1]; z = p[:,2]
+|    return z
+|def sdf(p):
+|    x, y, z = p[:,0], p[:,1], p[:,2]
+|    u6 = (np.min(np.stack([z, p[:,2], p[:,-1]], axis=1), axis=1) - (y * Size_2))  # a note: (
+|    d = cone(p + np.array([B3, Size_2, B3]), [np.array([Size_2, B3, 0.79])[1],
+|            B3, 0.41 + 2.45], Size_2 * np.array([1.87, Size_2,  # more
+|        Size_2]) + np.array([Size_2, Size_2, 0]), 1.22, 0.66)  # it's here
+|    d += 0.1*(x // (-1.5))
+|    return d + 0.75
+at 14 1 23 3 27 1 30 2 33 1 35 1 40 1 43 1 45 1 47 1 50 5 56 1 58 1
+values 20
+0x1.1ed0e3a2fcc98p+2
+0x1.5ce67a2f775d4p+2
+0x1.fc65b08563ddbp+1
+0x1.28080edb81eb9p+1
+0x1.e2bac3946c93fp-1
+0x1.edd8740d7f897p+0
+0x1.7084ae149ab86p+2
+0x1.04673636d85adp+2
+0x1.7218e9ff87089p+0
+0x1.5daa7ecf3c8eap+1
+0x1.289e599f7a07ap+2
+0x1.97d7bc4942ec9p+1
+0x1.5d49faffc44a9p-1
+0x1.c4c54311f6094p+1
+0x1.12aae418cd8c7p+2
+0x1.08cd1a918ea3bp+2
+0x1.17077d26c62e6p+2
+0x1.14d8e768385c3p+2
+0x1.22266e82a1efp+1
+0x1.63642af28925ep+2
+end
+
+case random_16
+overlap 0x0p+0
+|B1 = 0.71 * 0 if 1.5 < 1 else 0.54
+|def f2(a, b=0):
+|    t3 = a  # a note: (
+|    if (a < a <= t3): t3 = (3 * 3)
+|    elif ((b != 1.24) or (a != B1)): t3 -= t3
+|    else: t3 *= 0.5; t3 += 1
+|    return B1 + (5 + t3)
+|def f4(a):
+|    t5 = np.ceil(a)
+|    return np.sum([k6 - 2.6 for k6 in (1, 2.5)])
+|C7 = B1  # it's here
+|def sdf(p):
+|    x, y, z = p[:,0], p[:,1], p[:,2]
+|    d = ellipsoid(mirror(p, 'z'), 0.61, 1.57, 1.01)  # it's here
+|    for i8, (a9, b10) in enumerate([(C7, (B1 * 0)), ((B1 + 0), C7)]):
+|      d = cut(d, sphere(p, max(0.3, min((2 - B1), 1.6))))  # it's here
+|    return d
+at 2 1 6 2 9 1 11 4 16 1 20 2 23 1 25 1 29 1 38 1 42 1 44 2 48 1 55 1
+values 20
+0x1.58effd0909d79p+0
+0x1.b1592c4c52e4bp+0
+0x1.2a28e551173e3p+1
+0x1.892077ae147aep-1
+0x1.a69b9eb851eb8p-1
+0x1.fa38ce5010808p-3
+0x1.0c20e365c62c4p+1
+0x1.0d176a9bd9e85p-1
+0x1.605e1bbc28f5cp+0
+0x1.95ac84833c73p+0
+0x1.1a05cb381d612p+0
+0x1.c938367f6c496p-1
+0x1.06024ab59343dp+1
+0x1.59404c66774cap+1
+0x1.d4b0d53228bbfp+0
+0x1.7044f933e21ebp+1
+0x1.3054ece27d9c9p+0
+0x1.c109b13ed89c5p-1
+0x1.b7a0d226f1b31p+0
+0x1.92b950d7b814dp+1
+end
+
+case random_17
+overlap 0x0p+0
+|Size_1 = np.floor(1.91 * 1.3)
+|def g2(q, r=2.62):
+|    (x, y), z = (q[:,0], q[:,1]), q[:,2]
+|    w = np.linalg.norm(q[:, [0, 2]], axis=-1)
+|    return sphere(q, 1.22)
+|def sdf(p):
+|  x, y, z = p[:,0], p[:,1], p[:,2]
+|  u3 = np.sin(y*1.3)  # a note: (
+|  w4 = (2.4 - Size_1) * Size_1 #
+|  d = cylinder(p, 1.04, abs(w4) % 1.3 + 0.25, chamfer=0.1)  # a note: (
+|  for i6 in range(1, 4):
+|      a7 = 72 * i6 + np.minimum(1.0, Size_1)  # a note: (
+|      if 3 < Size_1 <= 2.1:
+|          d = union(cone(p, (-2.6, Size_1 + a7, 1), [-a7, 1.1*w4, i6], 1.27,  # more
+|          max(0.3, min(np.sqrt(abs(w4)), 1.6))), d)
+|      else:
+|          d = smooth_union(d, box(p, max(0.3, min(Size_1, 1.6)), 1.35, 0.4 + 0.3*np.sin(a7) ** 2,  # more
+|       round=0.1), 0.87)
+|  if Size_1 != w4 and (not Size_1 != w4):
+|    d = union(d, cone(move(move(p, (Size_1, Size_1, 5)), np.cross(np.array([w4,
+|      Size_1, 1]), np.array([Size_1, w4, Size_1]))), np.array([Size_1,
+|         Size_1, Size_1]) * [Size_1, 1, 2] / 2, -np.array([Size_1,
+|          Size_1, Size_1]), 1.22, 1.41))
+|  elif 4 > w4 and 3 == 5:
+|      d = d * 0.81  # it's here
+|  else:
+|      d = cut(d, cylinder(p, 0.26, abs(Size_1) % 1.3 + 0.25))
+|  if Size_1 == w4:
+|      d = cut(d, sweep(turn(turn(p, 'x', w4), (1, 2, 0.5), -50), [(w4, 5,  # more
+|    2.9), (w4, 2, 5), [w4, w4, w4], (w4, w4, w4)], [0.4 + 0.3*np.sin(Size_1) ** 2,  # more
+|  0.36, abs(Size_1) % 1.3 + 0.25, 0.99]))  # a note: (
+|  elif (w4 <= Size_1):
+|      d = d * 0.62
+|  else:
+|      d = cut(d, cone(turn(p, 'y', 90), np.array([2, 4, Size_1]), (Size_1,  # more
+|      Size_1, w4), 1.22, max(0.3, min(3.0, 1.6))))  # it's here
+|  return np.maximum(d, -p[:,2] - 1)
+at 1 2 4 1 8 1 12 2 23 7 31 2 35 1 38 1 44 2 47 1
+values 20
+0x1.1c5e0ec75a221p-2
+0x1.8c3f24000cab3p-1
+0x1.60f7165264e88p-2
+0x1.4612c9f576cc8p-5
+0x1.d27df3e8a122ep-3
+0x1.7df368p+0
+0x1.4da5e1945a09bp-1
+0x1.15720051ade13p-1
+0x1.0684ea293d94ep+0
+0x1.2939ccp+0
+0x1.2d4ba4d0bdd3fp+0
+-0x1.dda2447ebb869p-5
+0x1.86bdb315f23b6p+0
+0x1.0b826c8405f52p+0
+0x1.421c020b00a17p-3
+0x1.7bd8db7d9a681p-2
+0x1.334464p+0
+0x1.9da3f8e0a7376p-1
+0x1.0fbf36b1c2cfdp-3
+0x1.78fb382497f61p+0
+end
+
+case random_18
+overlap 0x1.0c6f7a0b5ed8dp-20
+|L1 = [5 + 1, 0 - 1, np.linalg.norm((0.5, 0.5, 4)), 2.95]
+|B2 = .6
+|A3 = (-(B2 % 2)**2)  # it's here
+|def f4(a, b, c=2.98):
+|  t5 = np.array([0.4, a, 2])[0]
+|  return 3 + B2
+|def f6(a, b):
+|  t7 = a #
+|  if (a == 2): t7 = np.dot((b, a, a), (B2, B2, a))
+|  elif (A3 == a): t7 -= t7
+|  else: t7 *= 0.5; t7 += 1
+|  return b / (abs(t7) + 2) // 2
+|C8 = -B2 - (A3 if 5 < 3 else B2)  # it's here
+|def sdf(p):
+|    x, y, z = p[:,0], p[:,1], p[:,2]
+|    v9 = p
+|    d = sphere(v9, abs(C8) % 1.3 + 0.25) #
+|    d -= 0.1*np.where((~(x <= 4)), x, y)
+|    return d
+at 1 1 3 3 8 1 10 1 18 1 20 1 26 3 30 1 32 1 37 2 46 1 49 1 52 1 57 2
+values 20
+0x1.267b1cf64b81p-2
+-0x1.0b2c343333333p+0
+0x1.f60b88ccccccep-2
+0x1.f146d1999999ap-1
+-0x1.6f288c83652ccp-5
+-0x1.c1672dcccccccp-1
+-0x1.5b6f1ff3686bcp-1
+0x1.491417567dc58p+0
+0x1.083a7b04b2551p+0
+0x1.a196d88e1c79cp+0
+-0x1.505d2789d99b2p-1
+0x1.af728ea9694b4p-1
+0x1.8afd986e44393p-4
+0x1.700ea088f32adp+0
+0x1.681210bbc5a86p+0
+0x1.0081145e475dbp+1
+0x1.e61895468df4ap-4
+0x1.b1a8f795b8e77p+0
+0x1.ac4f8d91b85c6p-1
+0x1.fea4999f9d0ep+0
+end
+
+case random_19
+overlap 0x0p+0
+|L1 = [np.sin(0.6) % 2 for k2 in range(4)]
+|A3 = (0 + 1.6) / (abs((abs(1) + 0.5) ** (-1)) + 0.5)  # it's here
+|V4 = np.array([2.67, 0.3, A3])[::-1]  # a note: (
+|def g5(q, r=2., s=.24):
+|  w = np.minimum(np.clip(q[:, -1], -1, q[:, 1]), np.where((q[:, -1] < 0.8) | (s == 4),  # more
+|   q[:, 1], q[:, 0]))
+|  return q[:, -1]
+|def g6(p, r):
+|    (x, y), z = (p[:,0], p[:,1]), p[:,2]
+|    w = np.where(x > y, y, z)*(p[:, -1] if r <= 2 else p[:, 1])  # it's here
+|    return np.stack([np.where(w < x, A3, p[:, 1]), np.where(~(p[:, 2] > 0), A3, x), x], axis=1)
+|def sdf(p):
+|  x, y, z = p[:,0], p[:,1], p[:,2]
+|  w7 = A3 - A3 #
+|  w8 = (3.0 if A3 == A3 else w7) - (A3 if A3 != A3 else 1)
+|  d = box(move(p, (1.4, A3, 2.0))/(2, 1, 1.5), np.clip(w7, 0.3, 1.5),  # more
+|    np.clip(A3, 0.3, 1.5), abs(w7) % 1.3 + 0.25)
+|  d = d + 0.1 * sweep(p, [np.array([A3, 0.6, 3.0]), 0 * np.array([A3,  # more
+|  1.0, 3.0]), np.floor(V4), (0, A3, w7)], [0.73, 0.53, 0.4 + 0.3 * np.sin(A3) ** 2,  # more
+|          1.07]) #
+|  return d + 10e-1
+at 4 1 13 3 18 2 24 1 35 1 38 3 42 2 47 3 52 2 56 1 58 1
+values 20
+0x1.f46032f4c853dp+1
+0x1.0afd33e7d7c86p+2
+0x1.ac516e0d2df7bp+1
+0x1.86ac0cb72822ap+1
+0x1.2bdb83005299ap+1
+0x1.387ac682f770ap+1
+0x1.949b417ec8beap+0
+0x1.8b7ee8e525696p+1
+0x1.24268975f6a68p+2
+0x1.59e43c07ad63bp+1
+0x1.fc51bcd3c9b6ap+0
+0x1.71f510e7bfb1cp+2
+0x1.9781325532462p+1
+0x1.f74791f896412p+1
+0x1.89258297b2381p+1
+0x1.ba39a809d446p+1
+0x1.9ae51773ca84ep+0
+0x1.249533ef8c012p+2
+0x1.f124e9def7adp+1
+0x1.2a8770fcd4ffp+2
+end
+
+case random_20
+overlap 0x0p+0
+|L1 = [(3 + .73), (.3 + 3), (1.14*5), np.arctan2(0.5, 1 + 1.07)]
+|def f2(a):
+|    'text'
+|    t3 = a
+|    if True:
+|        return 0.15 - a
+|    return t3
+|def f4(a):
+|  t5 = np.sum([k6 for k6 in L1])
+|  return np.array([a, 2.0, 0.9]) + np.array([a, a, 5]) - (1, a, 0.26)
+|C7 = max((np.clip(k8, -1, 2.27) for k8 in range(1, 4)))
+|def g9(q, r=0.93, s=3.):
+|  (x, y), z = (q[:,0], q[:,1]), q[:,2]
+|  return np.min([C7 / (q[:, -1] ** 2 + 1) for k10 in L1], axis=0)
+|def sdf(p):
+|    x, y, z = p[:,0], p[:,1], p[:,2]
+|    u11 = np.sign((y + C7))
+|    v12 = mirror(p, 'y')
+|    d = g9(turn(np.stack([y, np.max(np.stack([v12[:,0], z, p[:,0]], axis=-1),  # more
+|  axis=1), x], axis=1), 'y', (C7 * C7)), max(L1))  # a note: (
+|    for i13 in range(1, 4):
+|      a14 = 72 * i13 + (abs(C7) + 0.5) ** (-2)
+|      d = smooth_cut(d, cylinder(move(move(v12, [1, a14, a14]), np.abs(np.array([2.5,  # more
+|           C7, 0.95]))), np.clip(a14, 0.3, 1.5), np.clip(a14,  # more
+|         0.3, 1.5), round=0.1), 0.6)  # a note: (
+|    for a15, b16 in zip(range(1, 6, 2), L1):
+|      d = cut(d, cylinder(v12, abs(a15) % 1.3 + 0.25, 0.79, round=0.1))
+|    # next
+|    return d
+at 4 1 9 2 12 1 15 1 20 1 22 1 26 2 29 5 35 1 39 1 41 1 43 1 48 2
+values 20
+0x1.1b723b940bbd3p+1
+0x1.228f5c28f5c29p+1
+0x1.21ed52764ac7dp+1
+0x1.1efda08a6a385p+1
+0x1.228f5c28f5c29p+1
+0x1.a5a2c49b15a25p+0
+0x1.b9b722dc78b1ap-1
+0x1.026d8914f4ccbp+1
+0x1.c00edd0c69381p-2
+0x1.4f6384413f7f2p-2
+0x1.d32b11447e8efp+0
+0x1.bf59f5f21e571p-2
+0x1.55f8bda5d16f4p-1
+0x1.2ae52704c6d3bp-1
+0x1.61e78a4bd6842p+0
+0x1.58324e87e6e12p-1
+0x1.29273fe57f703p-2
+0x1.1c3cb9c4b8e2ep-1
+0x1.87e7e34e92367p-2
+0x1.7264b4a024db7p+0
+end
+
+case random_21
+overlap 0x0p+0
+|L1 = [1.6 % 2 + 0.83 / (abs(4) + 2) for k2 in range(5)]
+|L3 = [max((k4 for k5 in range(1, 4))) for k4 in range(4)]
+|def f6(a, b=.63, c=5):
+|  t7 = c if c > b else b #
+|  if ((c < 1) or (a > t7)): t7 = (0.10/(abs(b) + 0.5))
+|  elif (2. < 4 <= c): t7 -= t7
+|  else: t7 *= 0.5; t7 += 1
+|  return t7
+|def f8(a):
+|  t9 = a - a  # a note: (
+|  if ((a < 0) and (a != t9)):
+|      return np.array([1.0, 0, t9])*np.array([a, t9, t9])
+|  return np.array([int(a), np.sin(a), 3.0 + 1.5])
+|def g10(p, r=0.67, s=9e-1):
+|  x = p[:,0]; y = p[:,1]; z = p[:,2]
+|  return cone(move(p, (r, 1, r)), np.array([r, 0.78, 0.1])[::-1], np.array([2,
+|          r, r]), 0.83, np.clip(r, 0.3, 1.5))
+|def g11(p, r):
+|    x, y, z = p[:,0], p[:,1], p[:,2]
+|    return ellipsoid(turn(p, 'z', 90), 1.16, np.clip(r, 0.3, 1.5), 0.96)
+|def sdf(p):
+|    x, y, z = p[:,0], p[:,1], p[:,2]
+|    w12 = 2 - 0.5
+|    w13 = max(L1)  # a note: (
+|    d = box(move(mirror(p, 'x'), (1, w12, 4)), max(0.3, min(np.cos(w13),
+|            1.6)), 1.16, 0.55, round=0.1) #
+|    if True:
+|        d = union(sphere(p, 0.46), d) #
+|    elif w13 == w12:
+|      d = d * 0.38
+|    else:
+|        d = intersect(d, box(np.stack([p[:, 2] - w13, np.where((p[:, 2] > x) | (d <= x),  # more
+|         z, x), np.clip(d, -1, 2.5)], axis=1), max(0.3, min(w13,
+|      1.6)), abs(w13) % 1.3 + 0.25, 0.8, 0.05) - 1)
+|    return d
+at 0 1 3 2 10 3 14 3 20 1 28 3 33 1 36 1 39 2 42 1 44 1 47 1
+values 20
+0x1.7861ee79a60d7p+0
+-0x1.b7720b851eb88p-5
+0x1.4dcbb2a3d70a4p+0
+0x1.ed74347ae1478p-5
+0x1.6591851eb851ep-3
+0x1.1662bee3b5b76p+0
+0x1.159845118d645p+0
+0x1.c9167e8f5c28fp-2
+-0x1.81786ef0a3d71p-2
+0x1.46a305305d9b1p+1
+0x1.48dd6ce20f591p-2
+0x1.b74e0015f7dcdp+1
+0x1.095d65fc45d7fp+1
+0x1.82019c2284de6p+1
+0x1.b99f481aa5b54p+1
+0x1.82b0e93bd5c3p+0
+0x1.4b7adb59a5ca7p+1
+0x1.c4b6e82abb925p+1
+0x1.131466ec662p+1
+0x1.905e9081043aep+1
+end
+
+case random_22
+overlap 0x0p+0
+|V1 = np.floor(np.array([1.1, 0.58, 3]))
+|L2 = [(k3 if (k3 % 2 == 0) else (5 - 3)) for k3 in range(4)]  # a note: (
+|def g4(p, r=1):
+|    return np.stack([np.sum(p[:, 0][:, None] * np.array([0.2, 4, r]), axis=1),  # more
+|      np.abs(p[:, 1]), p[:, 2] + p[:, -1]], axis=1)
+|def g5(q, r=17e-1, s=.58):
+|  x, y, z = q[:,0], q[:,1], q[:,2]
+|  return np.stack([np.cos(y), np.where(q[:, 1] >= q[:, 2], x, z), q[:,
+|            -1]], axis=1)
+|def sdf(p):
+|  v6 = p + V1
+|  d = sphere(v6, 0.77)  # a note: (
+|  parts7 = [box(move(p, (i8, i8, i8)), max(0.3, min(np.sum([i8 for k9 in range(3)]),
+|       1.6)), np.clip(i8, 0.3, 1.5), np.clip(i8, 0.3, 1.5), chamfer=0.1) for i8 in L2]
+|  d = cut(d, np.min(parts7, axis=0))
+|          # deep
+|  for a10, b11 in zip(range(3, 0, -1), L2):
+|      d = union(d, extrude(np.abs(move(v6, (0.7, a10, a10))), [(1.79 * np.cos(2 * np.pi * k12 / 5),
+|          (1 + 0.2 * (k12 % 2)) * np.sin(2 * np.pi * k12 / 5)) for k12 in range(5)],
+| 1.0))
+|  for i13 in range(1, 4):
+|      d = smooth_cut(d, cylinder(np.stack([(d + 0.5*(d > 18e-1)), (v6[:,  # more
+|         0] + 0.6), v6[:,0]], axis=1), 1.78, 0.47, chamfer=0.1),  # more
+|   1.26)
+|  return d
+at 3 1 8 1 11 1 13 1 16 1 23 1 26 2 29 1 36 1 39 1 42 2 50 1 55 1 58 1 63 1 65 1 67 1 69 1
+values 20
+0x1.f7532384b598p-1
+0x1.82436e28a2377p+0
+0x1.e118cda7cd519p-1
+0x1.abc74a32e6639p-1
+0x1.f38fbcb49a2bbp-1
+0x1.6bc4b5e40f9dbp+1
+0x1.6a7b3bbf46bcep-2
+0x1.5a58471505719p-3
+0x1.84f288af5d833p-1
+0x1.c17182894bff5p-1
+0x1.55a21ee3b09f1p-1
+0x1.7e0a5ad2d2098p+1
+0x1.195a4eb5055ccp+1
+0x1.07a538c6b4e44p+0
+0x1.2c981e526685p+0
+0x1.9907068d29772p+1
+0x1.2752b43dd4eedp+2
+0x1.7587372e29271p+1
+0x1.db78fb31cd6f8p+1
+0x1.7397b18dab73p-1
+end
+
+case random_23
+overlap 0x0p+0
+|# made by random_programs.py
+|L1 = [(4 // 3), (3. + 1), np.linalg.norm((2., 4, 1.39))]
+|B2 = (1.*np.sum([2 for k3 in range(1, 6, 2)]))
+|def f4(a, b, c=2.):
+|    """Known values only"""
+|    t5 = len(L1) #
+|    return np.array([np.dot((b, B2, a), (1.8, a, 0.6)), c, 0.98])
+|C6 = np.sum(L1[::2])
+|def sdf(p):
+|    u7 = np.dot(turn(p, 'z', 30), (0, B2, 1.7))  # a note: (
+|    u8 = np.where((p[:, 0] <= B2) & (u7 > 2) | (C6 != B2), 1.0, np.arctan2(u7, p[:, 2]))  # a note: (
+|    d = ellipsoid(p - f4(B2, C6, C6), 1.21, np.clip(B2, 0.3, 1.5), 0.34)
+|    path9 = []; radii10 = []
+|    for i11 in range(3):
+|        path9.append(f4(3., C6))
+|        radii10.append(0.70)
+|    d = smooth_cut(d, sweep(p, path9, radii10), 0.52) #
+|    for i12, (a13, b14) in enumerate([(.14, np.sum([B2 for k15 in radii10])), ((B2 - B2), B2), (min(B2 for k16 in range(2)), (B2 + B2))]):
+|        d = np.minimum(d, ellipsoid(p, np.clip(C6, 0.3, 1.5), 0.24, 0.56))  # a note: (
+|    parts17 = [cylinder(p + np.array([i18, B2, 1.76]), np.clip(B2, 0.3, 1.5),
+|  max(0.3, min(B2 + C6, 1.6)), round=0.1) for i18 in L1]
+|    d = union(np.min(parts17, axis=0), d)  # it's here
+|    return d
+at 0 1 6 1 8 1 11 1 13 1 17 1 19 1 23 1 26 2 38 1 40 1 47 1 49 1 52 1 55 1 64 2 69 1 71 1
+values 20
+0x1.9d8418f193ce7p+0
+0x1.34ef0e8fd498bp+1
+0x1.076d9031a884p+0
+-0x1.bc16d9520d0eep-3
+0x1.15cba936cc7a8p+1
+-0x1.b99da7f908337p-3
+-0x1.eb851eb851eb8p-3
+0x1.f84888ddb6817p+0
+0x1.0f6a4d3755b8ep+1
+0x1.229574d4ad653p+1
+0x1.0253404b7474dp+1
+0x1.1558ad3ee8a21p+1
+0x1.98eb01bbd81c1p+1
+0x1.b7e537bdee5d9p-1
+0x1.0f4f08a4cd264p+1
+0x1.913f8f86210a1p+1
+0x1.da7201a04cd06p-5
+0x1.cba714c63d9b2p+0
+0x1.624a4321f0f31p-1
+0x1.5d1302cf88d8fp+1
+end
+
+case random_24
+overlap 0x0p+0
+|Size_1 = min(k2 for k2 in range(3))
+|V3 = np.abs(np.array([1.74, Size_1, 5]) + np.array([Size_1, Size_1, Size_1]))
+|V4 = 5 * np.array([Size_1, Size_1, Size_1]) + [Size_1, Size_1, Size_1]
+|def f5(a, b=3):
+|    t6 = 4 #
+|    for i7 in range(3):
+|        t6 += a + 1
+|    return np.cross(np.array([1, 5, 0.72]), np.array([b, 0.2, t6])) * [t6, b, 2.0]
+|def g8(p, r=1):
+|    (x, y), z = (p[:,0], p[:,1]), p[:,2]
+|    return z ** 2 - np.where(y >= r, x, p[:, 1])
+|def sdf(p):
+|    w9 = 1.0 * Size_1
+|    d = box(move(p, [Size_1, w9, Size_1]), 0.37, 0.4 + 0.3 * np.sin(w9) ** 2,  # more
+| 0.4 + 0.3 * np.sin(Size_1) ** 2, chamfer=0.1)
+|    parts10 = [ellipsoid(move(p, (1, i11, 5)) / (2, 1, 1.5), 0.77, np.clip(w9,  # more
+|            0.3, 1.5), 0.4 + 0.3 * np.sin(i11) ** 2) for i11 in [0.5,
+|          1, 2]]
+|    d = smooth_union(d, np.min(parts10, axis=0), 0.67)  # a note: (
+|    if True:
+|        d = cut(d, sphere(np.stack([((d <= Size_1) & (p[:, 0] > Size_1)) * p[:,
+|            2], np.radians(d), np.linalg.norm(p[:, [0, 2]], axis=-1)],  # more
+|        axis=1), 1.42))
+|    elif Size_1 >= 2.1 and 4 <= w9:
+|      d = d * 0.82
+|    else:
+|        d = smooth_cut(d, box(turn(p, 'x', 20*0), abs(w9) % 1.3 + 0.25, 1.17,
+|        abs(w9) % 1.3 + 0.25), 1.61) #
+|    return d
+at 0 1 2 1 7 1 9 2 13 1 15 1 22 1 25 2 28 1 31 2 38 1 40 3 44 1 47 2
+values 20
+0x1.a966301bdc82ap+0
+0x1.2d22f81237ab6p+1
+0x1.3735b90b5a812p+1
+0x1.93ec64ccccccdp+0
+0x1.6a16d3f13effbp+0
+0x1.5c0959eb17277p+1
+0x1.69a9f7999999ap-1
+0x1.9a26b31c88d65p+1
+0x1.598c3f4d27346p+1
+0x1.291f6f591d8e5p+1
+0x1.4bb5dcde66f03p-1
+0x1.750d8496a6cf3p+1
+0x1.5935ef9fc17d6p+0
+0x1.3a63a0f7fbf6dp+1
+0x1.2b4cb0f992bf3p+1
+0x1.3a65dd1e25848p+1
+0x1.d72cc3410126ep+1
+0x1.2d3f98de6507ep+1
+0x1.a82c222521f2ep+1
+0x1.104db33b05e22p+1
+end
+
+case random_25
+overlap 0x1p-7
+|B1 = np.abs(min(2.81, 1.))
+|L2 = [k3 for k3 in range(4)] #
+|def g4(q, r=0.76):
+|    x, y, z = q[:,0], q[:,1], q[:,2]
+|    w = np.cos(box(q, 1.44, 1.71, 1.27))
+|    return sphere(q, 1.01)
+|def sdf(p):
+|  u5 = (p[:, -1] < B1) * np.sum(p ** 2, axis=1)  # a note: (
+|  w6 = 1.6
+|  d = sphere(p, 0.36)  # it's here
+|  d = d + 0.1 * np.max([sweep(mirror(p, 'z'), [(B1, B1, w6), (B1, B1,
+|       B1), [2, k7, 1.94]], [abs(B1) % 1.3 + 0.25, np.clip(w6,
+|         0.3, 1.5), 1.51]) for k7 in L2], axis=0)  # it's here
+|  path8 = []; radii9 = []
+|  for i10 in range(4):
+|      path8.append([1, 2., B1])
+|      radii9.append(0.99)
+|  d = np.minimum(d, sweep(move(p, [B1, B1, B1]), path8, radii9))  # it's here
+|  for i11 in range(3):
+|      d = union(d, g4(move(p, path8[0]) * 1.2))  # a note: (
+|          # deep
+|  return 0.8*d
+at 4 4 10 2 17 1 22 1 27 1 32 2 44 1 47 1 51 1 54 5 61 1
+values 20
+0x1.40616c2a4021p+0
+0x1.b07c0dafc76e8p+0
+0x1.03466517a6e73p+1
+0x1.d21ebd885c4c7p+0
+0x1.64f49ffb28ac8p-3
+0x1.bb72ee03684edp-3
+0x1.d42e82cad923fp-3
+0x1.5a10eb05874efp+1
+0x1.351f4bde2376cp+1
+0x1.f4805121b7a3dp-1
+0x1.4a92dda40f03dp+1
+0x1.0002b4a12c985p+1
+0x1.2ef461176f245p+1
+0x1.9d8b2022cb347p+0
+0x1.716f353033a8dp+0
+0x1.7d447ad7f7874p+1
+0x1.dc2593b088792p+0
+0x1.835625fbdf178p+0
+0x1.4716f9eeb1defp+1
+-0x1.b7e6ba03e5cp-7
+end
+
+case random_26
+overlap 0x1.0c6f7a0b5ed8dp-20
+|# made by random_programs.py
+|V1 = 2.31 * np.array([2.0, 4, 0.81])
+|Size_2 = 4  # it's here
+|def g3(q, r, s=2):
+|    x, y, z = q[:,0], q[:,1], q[:,2]
+|    return q[:, -1]
+|def sdf(p):
+|  x, y, z = p[:,0], p[:,1], p[:,2]
+|  d = ellipsoid(p - (np.array([Size_2, Size_2, Size_2]) + [Size_2, Size_2,  # more
+|       5]), 0.3, 0.86, max(0.3, min(np.sum([1.0 for k4 in range(3)]),
+|            1.6)))
+|  for i5, (a6, b7) in enumerate([((.55 + 0), .93), (np.sum([0 for k8 in range(3, 0, -1)]), (2 % 2)), (np.cos(Size_2), np.radians(Size_2))]):
+|      d = np.minimum(d, sphere(p, max(0.3, min(b7, 1.6))))  # it's here
+|  return d
+at 0 2 3 1 6 1 15 1 24 1 26 1 28 1 30 1 32 3 41 1 43 2 47 2 50 2 57 1
+values 20
+0x1.001002f487552p+0
+0x1.9d7aff1efccabp-1
+-0x1.0c1af7c28f5c3p-1
+0x1.f2083c3927ab2p+0
+-0x1.8312f851eb86p-6
+0x1.72b31e16037ebp-1
+0x1.b1595cbd04408p+0
+-0x1.30d48264d7108p-3
+0x1.9a68e0736cf78p+0
+0x1.4f7184cb392afp-1
+0x1.45d8a65ff5823p+1
+0x1.75913d4329a9cp+0
+0x1.e497828512f58p+0
+0x1.4fb2634764fe2p+0
+0x1.add6e253ad87ap+0
+0x1.54359abe74debp+1
+0x1.716d3e2a6115p+0
+0x1.365a475a2a104p+0
+0x1.2a7cd24f2f4f7p+1
+0x1.304ac81ac7b34p+0
+end
+
+case random_27
+overlap 0x0p+0
+|L1 = [(-(1 - .17)**2) for k2 in range(3)]
+|def f3(a, b=9e-1, c=2):
+|    t4 = 3  # a note: (
+|    return 2
+|def f5(a):
+|  t6 = a
+|  if (not (a != a)): t6 = L1[0]
+|  elif ((a == a) and (t6 == t6)): t6 -= 3
+|  else: t6 *= 0.5; t6 += 1
+|  return 2*t6 + 0/(abs(a) + 2)
+|C7 = abs(np.min(L1)) #
+|def sdf(p):
+|    x, y, z = p[:,0], p[:,1], p[:,2]
+|    v8 = move(turn(p, 'y', C7), [C7, 0, C7])
+|    u9 = np.where((z < 2) & ((x >= v8[:, 0]) & (0 == C7)), np.maximum(z, v8[:, 1]), z*z)
+|    d = box(v8, max(0.3, min(C7, 1.6)), np.clip(C7, 0.3, 1.5), 1.34)
+|    for i10, (a11, b12) in enumerate([(C7, np.floor(C7)), (max(L1), (C7 if (C7 >= 1) else C7)), (np.exp(-abs(C7)), (4 - C7))]):
+|        d = np.minimum(d, ellipsoid(move(p, (3.0, 0.9, b12)), abs(a11) % 1.3 + 0.25,
+|  abs(a11) % 1.3 + 0.25, 1.52))
+|    for i13 in range(3):
+|        d = smooth_cut(d, ellipsoid(v8, 1.5, 0.95, max(0.3, min(C7, 1.6))), 0.32)
+|    if not C7 < 0.89:
+|        d = union(cone(move(move(p, [1, C7, C7]), (0.64, 2, C7)), np.array([C7,
+|       C7, C7]) - np.array([C7, C7, C7]), [C7 if C7 < C7 else C7,
+|           0/(abs(C7) + 1), len(L1)], np.clip(C7, 0.3, 1.5), 0.62),  # more
+|  d)
+|    elif 5 < 0.26 <= 1.9:
+|        d = d*0.41  # a note: (
+|    else:
+|      d = intersect(d, extrude(v8, [(-1, -1), (1.2, -1), (1.2, 0), (0.1,
+|   0.2), (0.3, 1.4)], 0.99) - 1)
+|    for i14 in range(3):
+|        a15 = 40 * i14 + C7 #
+|        d = np.minimum(d, sweep(v8, [[C7, a15, a15], [a15, a15, 4], (a15,  # more
+|      C7, C7)], [1.65, 0.48, 0.4 + 0.3 * np.sin(C7) ** 2]))
+|    return d
+at 0 2 3 1 6 1 8 1 10 1 14 1 16 1 21 1 25 1 29 1 31 2 39 1 41 1 43 2 48 2 51 1
+values 20
+0x1.27dc8d196cd5cp+0
+0x1.e03506e318a96p+0
+0x1.6623e8f75f44p-3
+0x1.3578daa67b68bp+1
+0x1.e19e6cca578bep-1
+0x1.8c775bacc65cbp-2
+0x1.76fff713f9d9p-1
+0x1.613f537e7abc1p-2
+0x1.fcece5a6b5c78p+0
+0x1.4019ebdafa474p-1
+0x1.7a6c3c6c690f8p-1
+0x1.9531bdaf36fc2p+0
+-0x1.e1ff96e7a63ccp-2
+0x1.860a4660763f2p+0
+0x1.37bc45967eac5p+1
+0x1.c087b017734ap+0
+0x1.38d0029e7723p+1
+0x1.1218ca207ce24p+1
+0x1.1aec858a8c7c4p+0
+0x1.e9c3219668ffcp-1
+end
+
+case random_28
+overlap 0x0p+0
+|L1 = [0 for k2 in range(5)]  # it's here
+|def f3(a, b):
+|    t4 = 3 if 0 >= 2.0 else b
+|    for i5 in range(4):
+|        t4 += a if i5 < 4 else t4
+|    return np.array([t4, b, a]) + [a, t4, 0.21]
+|C6 = (np.sum([k7 for k7 in L1]) - .18)
+|def sdf(p):
+|    x, y, z = p[:,0], p[:,1], p[:,2]
+|    d = sphere(move(np.stack([fade(turn(p, 'z', 90), (C6, C6, 0.92), np.clip(C6,  # more
+|            0.3, 1.5), 1.49), np.where(z > C6, 0.69, p[:, 1]),  # more
+|   p @ np.array([C6, C6, C6])], axis=1), (C6, C6, 0.67)), max(0.3,  # more
+|         min(min((2 for k8 in range(1, 4))), 1.6)))
+|    for i9 in range(3):
+|        a10 = 0.7 * i9 + (3 - C6)
+|        d = union(d, ellipsoid(p, max(0.3, min((C6 - C6), 1.6)), np.clip(a10, 0.3, 1.5), 0.34))  # a note: (
+|    for a11, b12 in zip(range(3, 0, -1), L1):
+|        d = union(d, extrude(turn(p, (1, 2, 0.5), 90), [(np.clip(a11, 0.3,
+|      1.5)*np.cos(2*np.pi*k13/7), (1 + 0.2*(k13 % 2))*np.sin(2*np.pi*k13/7)) for k13 in range(7)],
+|          abs(a11) % 1.3 + 0.25))
+|    parts14 = [cylinder(move(turn(p, 'x', 20 * 0), (i15, 2, C6)), abs(C6) % 1.3 + 0.25,  # more
+|  h=0.4 + 0.3 * np.sin(C6) ** 2, round=0.1) for i15 in range(3)]
+|    d = intersect(d, parts14[-1] - 1)
+|    return np.maximum(d, -p[:,2] - 1)
+at 3 1 11 1 14 1 18 1 23 3 27 2 32 1 40 4 46 1 52 1 54 1 57 2 73 1
+values 20
+0x1.71c4ec0b09fa2p+0
+0x1.fc69268044ac4p-1
+0x1.f3fe5ed4fcba2p+0
+0x1.b836e540dc214p+0
+0x1.a55165a7d31bep+1
+0x1.a2b7d588adp+0
+0x1.40b3169a95cdp-4
+0x1.99979713d11dp+1
+0x1.51bef6e8b6e32p+0
+0x1.250677d3f0fdcp-2
+0x1.6368ba842f6p-3
+0x1.dc82a4f78c27ap+1
+0x1.526abb1a544bp+2
+0x1.af784d3691282p+1
+0x1.d680e63f953ccp+1
+0x1.841aebe374552p-1
+0x1.88344f2253d64p+1
+0x1.68ee7393b10dp+1
+0x1.22b172f1a30afp+2
+0x1.4b73c83c89c64p+1
+end
+
+case random_29
+overlap 0x1p-7
+|B1 = np.array([5, 2, 1]) @ np.array([0.54, 5, 1.4])
+|L2 = [k3 for k3 in range(5)]
+|def sdf(p):
+|    x, y, z = p[:,0], p[:,1], p[:,2]
+|    d = sphere(move(mirror(p, 'x'), np.array([B1, B1, B1]) * [1.2, B1, 3]), 1.58)
+|    if B1 >= 0 or (B1 <= B1 and 1.0 <= 0.47):
+|        d = cut(d, extrude(p, [((abs(B1) % 1.3 + 0.25)*np.cos(2*np.pi*k4/7),
+|       (1 + 0.2*(k4 % 2))*np.sin(2*np.pi*k4/7)) for k4 in range(7)],  # more
+|     0.61))  # it's here
+|    elif 5 != 0.5:
+|        d = d * 1.41 #
+|    else:
+|      d = smooth_union(d, sphere(p, 0.4 + 0.3 * np.sin(B1) ** 2), fade(p,  # more
+|      np.array([0, 2.1, B1]), 1.14, 0.5))
+|    for i5 in range(4, 0, -2):
+|        a6 = 0.7*i5 + B1 % 2  # it's here
+|        if (B1 <= 0.89):
+|            d = np.minimum(d, sphere(mirror(np.stack([x - d, np.dot(p, (1, B1,  # more
+|            B1)), d], axis=1), 'z'), 1.18))
+|    # next
+|    for a7, b8 in zip(L2, L2):
+|      d = intersect(d, box(move(move(p, [B1, 0, 0]), B1 * np.array([b8,
+|        a7, 1.5])), 0.6, np.clip(b8, 0.3, 1.5), abs(a7) % 1.3 + 0.25,
+|         chamfer=0.1) - 1)  # a note: (
+|    return d
+at 0 2 4 1 13 1 23 4 28 1 30 2 34 1 36 2 44 2 50 1 53 2 57 1
+values 20
+0x1.97b7cbe3f9e9bp+7
+0x1.948a41e536bc4p+7
+0x1.9834b14648e86p+7
+0x1.961cfe5676a2bp+7
+0x1.98354f65cb8f6p+7
+0x1.937cf1d7d9cf9p+7
+0x1.9101e54323148p+7
+0x1.92deef1ee2a4cp+7
+0x1.94cdec0c858afp+7
+0x1.8fd113fd508p+7
+0x1.99541c69e7405p+7
+0x1.91d72c2a31969p+7
+0x1.935f9f7769577p+7
+0x1.92af282a8f9cdp+7
+0x1.997a507a6b60cp+7
+0x1.93591d9b0c7ap+7
+0x1.94f03e45fcb32p+7
+0x1.9929ca6aa8f33p+7
+0x1.98a0842a362fap+7
+0x1.9899a89bcee38p+7
+end
+
+case random_30
+overlap 0x0p+0
+|L1 = [3.0*3.0, 5 if 1.0 < 2.8 else 0.22, 0.9, np.radians(1.28)]  # it's here
+|V2 = np.array([0.9, 0.83, 3]) + (3, 3, 3.0) + np.array([3, 4, 0.85])
+|def g3(q, r=1.):
+|    x, y, z = q[:,0], q[:,1], q[:,2]
+|    w = np.sin(y) - (q[:, 1] if 2.73 > r else y) #
+|    return np.where(~((z >= r) & (x <= r)), z if r < r else q[:, 1], 1.7 / (q[:, 1] ** 2 + 1))
+|def g4(q, r):
+|  return np.stack([q[:, -1] * q[:, 1], np.mean([q[:, 2] for k5 in [0.5,  # more
+|      1, 2]], axis=0), np.where((q[:, 1] < r) | (q[:, -1] > r),
+|            r, q[:, 0])], axis=1)
+|def sdf(p):
+|    x, y, z = p[:,0], p[:,1], p[:,2]
+|    v6 = move(p, (0, .26, .58))
+|    v7 = p
+|    d = box(move(v7 + np.array([1.4, 3.0, 1.87]), np.array([5, 1, 2])),  # more
+|   1.38, 0.73, 1.07, round=0.1)  # it's here
+|    for a8, b9 in zip(L1, L1):
+|        d = cut(d, ellipsoid(v7, max(0.3, min(b9 + 3, 1.6)), 1.46, 1.75))  # a note: (
+|    for a10, b11 in zip(range(3, 0, -1), L1):
+|      d = intersect(d, ellipsoid(turn(p, (1, 2, 0.5), 90) / (2, 1, 1.5),
+|      np.clip(b11, 0.3, 1.5), 1.5, np.clip(b11, 0.3, 1.5)) - 1)
+>    return d
+at 1 1 5 1 9 2 17 1 19 2 26 1 33 1 35 2 41 1 45 2 53 1 56 1 61 3 69 1
+values 20
+0x1.3ce178d30b47fp+2
+0x1.bb6fb6f84fe33p+0
+0x1.d63648c943af9p+1
+0x1.92ac44c47b7f2p+1
+0x1.6a1f3bf2ed3c7p+1
+0x1.afe7023ade5a5p+1
+0x1.772326d05fd5p+2
+0x1.3cc67650616a6p+2
+0x1.6ea33bc5af729p+1
+0x1.41394b8f82997p+2
+0x1.b2000b2fff80fp+2
+0x1.75090104e5133p+2
+0x1.7150d029945a1p+1
+0x1.7fd6059ada9b5p+2
+0x1.4a0e3ec77806ep+1
+0x1.eafcf5e88347ep+1
+0x1.0ed0db8dcee78p+2
+0x1.87ccfdb47b3eep+1
+0x1.8c343ae347684p+1
+0x1.7e5c7473e2a94p+1
+end
+
+case random_31
+overlap 0x0p+0
+|B1 = (4 + 1) ** 2  # a note: (
+|Size_2 = ((B1 if (1. <= 1.) else .69))**2  # it's here
+|L3 = [np.sign(float(0.7)) for k4 in range(5)]
+|def sdf(p):
+|    u5 = np.where((p[:, -1] < p[:, 2]) * (p[:, 2] < p[:, 2]) * ((p[:, -1] <= B1) & (p[:,  # more
+| 1] >= B1)), ((p[:, 2] < p[:, 0]) | (p[:, 0] >= Size_2)) * p[:,
+|        -1], np.max([p[:, 0] for k6 in (1, 2.5)], axis=0))
+|    d = cone(turn(p, 'y', 30) + B1 * np.array([B1, 3, B1]), (Size_2 - Size_2,
+|          np.array([0.7, 3.0, 4])[0], 2 * B1), [L3[-3], abs(Size_2),  # more
+|  L3[0]], 1.52, 1.02)  # a note: (
+|    for a7, b8 in zip([0.5, 1, 2], range(3, 0, -1)):
+|        d = intersect(d, extrude(move(mirror(p, 'y'), (1.3, 5, a7)), [(-1,  # more
+|          -1), (1.2, -1), (1.2, 0)], 0.73) - 1)
+|    return d
+at 1 2 6 1 9 1 16 2 25 1 28 2 32 1 34 1 38 1 42 1 46 1 48 3 53 1 55 1 57 1
+values 20
+0x1.a86243d896f5ep+9
+0x1.a88b3aa1f6204p+9
+0x1.a907d67f9cfeep+9
+0x1.a90bc2577c63bp+9
+0x1.a93d0b8484266p+9
+0x1.a98ea95f93406p+9
+0x1.aa58f63dba8d5p+9
+0x1.a984030a394e9p+9
+0x1.aa86581bd3f51p+9
+0x1.aa042d94c0ec5p+9
+0x1.aa304ef1ff471p+9
+0x1.a8454bd40e21p+9
+0x1.a7c9cfbb41db2p+9
+0x1.a895dca99b399p+9
+0x1.a831671bbe992p+9
+0x1.a98225314b2dep+9
+0x1.aa2d7bd561da6p+9
+0x1.a950f4431aafdp+9
+0x1.aa3dc6e623d02p+9
+0x1.a9204c592b64fp+9
+end
+
+case random_32
+overlap 0x0p+0
+|# made by random_programs.py
+|V1 = np.cos(np.array([3.0, 2, 1])) #
+|L2 = [-1.8 ** 2 + 2.0 for k3 in range(4)]
+|def f4(a):
+|  """Known values only"""
+|  t5 = float(a)  # a note: (
+|  if (not (.32 == t5)): t5 = (2. % 1.5)
+|  elif ((a != 28e-1) and (a <= t5)): t5 -= a
+|  else: t5 *= 0.5; t5 += 1
+|  return -a + 2.0 ** 2
+|C6 = ((4 + 1.) if ((0 < .37) or (4 > 21e-1)) else (1 + 0.15))
+|def g7(p, r=.35):
+|    (x, y), z = (p[:,0], p[:,1]), p[:,2]
+|    return np.stack([(((y >= C6)*(p[:,1] < C6))*p[:,1]), (p[:,2] + 0.5*(~(p[:,  # more
+|         1] < 3))), (p @ np.array([C6, 4, r]))], axis=1)
+|def sdf(p):
+|    v8 = np.stack([p[:, 1] + 4, p[:, 0] - p[:, -1], p[:, -1]], axis=1)
+|    d = sweep(turn(v8, (1, 2, 0.5), -50), [(5, 3, 0.86), np.array([C6,
+|     C6, 5]) - np.array([2.1, 0.93, C6])], [max(0.3, min(f4(a=C6),  # more
+| 1.6)), 1.54])
+|    parts9 = [sweep(g7(move(v8, (C6, C6, i10))), [(C6, C6, 1.0), (C6, C6, 0.4)],
+|     [0.4 + 0.3 * np.sin(C6) ** 2, 0.56]) for i10 in L2]
+|    d = cut(d, union(*parts9))
+|    return d + 3.
+at 4 1 10 4 18 5 26 3 34 1 36 1 52 2 58 2 62 1
+values 20
+0x1.5741a68b0e30ep+2
+0x1.4e2a9e54be476p+2
+0x1.2bd7ac730f0a5p+2
+0x1.333b22c5e3c9ap+2
+0x1.40c65ea14b996p+2
+0x1.7337509167fp+2
+0x1.521148b4f2858p+2
+0x1.b45051063c0e7p+2
+0x1.a2e3098559a4dp+2
+0x1.44c00624dc40ap+2
+0x1.6cc6b7ff04c36p+2
+0x1.a6570a65417ebp+2
+0x1.57a05dc708e0cp+2
+0x1.43505e1db4158p+2
+0x1.c6edac758e3dbp+2
+0x1.28816fdbbfee6p+2
+0x1.2543bd5be6e53p+2
+0x1.0a4ca2f26248ap+3
+0x1.d7de95eae6dap+2
+0x1.b87cf4d2a1af8p+2
+end
+
+case random_33
+overlap 0x0p+0
+|L1 = [np.hypot(3, 3), np.sum([4 for k2 in range(3, 0, -1)]), 0.9 - 3]
+|A3 = max(0.79 + 1.6, 0.25*0.6, 1 + 0.3) #
+|L6 = [-(A3 + A3) for k7 in range(4)]
+|def f8(a, b):
+|    t9 = (b if (1.2 != 4) else b)
+|    if (not (.33 < b)): t9 = (13e-1 if (t9 == A3) else .40)
+|    elif True: t9 -= b
+|    else: t9 *= 0.5; t9 += 1
+|    return b * np.cross(np.array([b, 1.1, 4]), np.array([b, 2, A3]))
+|C10 = 2.0 #
+|def g11(q, r, s=29e-1):
+|    return np.linalg.norm(q[:,:2], axis=1)
+|def g12(p, r=1):
+|    return cylinder(turn(p, 'z', 30), max(0.3, min(A3, 1.6)), 0.4 + 0.3*np.sin(C10) ** 2)
+|def sdf(p):
+|  x, y, z = p[:,0], p[:,1], p[:,2]
+|  d = cylinder(p, np.clip(C10, 0.3, 1.5), h=max(0.3, min(max(4 for k13 in range(3)),
+|   1.6)), chamfer=0.1)
+|  d -= 0.1*(z * p[:,1])
+>  return d
+at 0 1 8 2 11 2 15 1 23 1 28 1 31 4 42 1 47 1 52 3 58 2 66 1
+values 20
+0x1.c83cf0dade62bp-2
+-0x1.c5d0a6540c7e8p-3
+0x1.f4a5966666666p-1
+-0x1.999999999999ap-1
+0x1.207a7399eacbp-7
+0x1.b3b623333333p-4
+0x1.bc46ef1bd345ep-1
+-0x1.2f2b46d8a1495p-3
+0x1.a2a22e0da2d55p+0
+0x1.ea4164e66ff73p-5
+0x1.de0439c448fe7p+0
+0x1.2e3eb6e7c843ap-1
+0x1.050d0d90dab98p+1
+0x1.4daade9b15f1bp+1
+0x1.67f86adaa5d1fp+0
+0x1.2d5941a84fe4ap-1
+0x1.f3647c1c300ap-3
+0x1.cd18c1ef61f37p+0
+0x1.3a45d5a7aa544p+0
+0x1.9e2029094769ep+0
+end
+
+case random_34
+overlap 0x1.0c6f7a0b5ed8dp-20
+|Size_1 = np.mod(1.0 + 3.0, 1.7)
+|A3 = -int(5)
+|def f4(a, b=4):
+|    t5 = 2.0 - 4
+|    for i6 in range(4):
+|      t5 += Size_1 ** 2
+|    return np.cos(np.array([b, Size_1, a])) - np.array([b, a, b])
+|def g9(q, r=1, s=1.6):
+|  return ellipsoid(turn(q, 'z', 90), 1.01, 1.52, max(0.3, min(Size_1, 1.6)))
+|def sdf(p):
+|    v10 = turn(turn(p, 'x', -50), 'x', (0 + A3))
+|    d = extrude(turn(p, [0, -1, 1], 90), [(np.clip(A3, 0.3, 1.5)*np.cos(2*np.pi*k11/7),
+|          (1 + 0.2*(k11 % 2))*np.sin(2*np.pi*k11/7)) for k11 in range(7)],
+| abs(A3) % 1.3 + 0.25)  # a note: (
+|    for a12, b13 in zip([0.5, 1, 2], (1, 2.5)):
+|        d = smooth_cut(d, box(move(p, (a12, A3, 1)), (0.4 + 0.3*np.sin(a12)**2),  # more
+|  (abs(b13) % 1.3 + 0.25), 0.85, round=0.1), 0.54) #
+|    if (Size_1 > Size_1 or 5 < 1.64) and (2 >= Size_1 and A3 < A3):
+|      d = intersect(d, cylinder(p, max(0.3, min(max((k14 for k14 in range(3))),  # more
+|     1.6)), max(0.3, min(A3 * A3, 1.6))) - 1)  # a note: (
+|    elif not A3 >= A3:
+|      d = d * 1.21
+|    else:
+|        d = cut(d, cone(move(v10, (A3, A3, 0.56)), [A3, Size_1, A3], [0, Size_1, 1.08], 1.49, 1.13))
+|    
+|    if True and Size_1 != 1.4:
+|        d = cut(d, extrude(v10, [(-1, -1), (1.2, -1), (1.2, 0)], 0.34))  # it's here
+|    elif (A3 >= A3):
+|        d = d*1.08  # it's here
+|    else:
+|        d = np.minimum(d, sphere(p, 1.45))
+|    parts15 = [cylinder(v10, 0.77, h=max(0.3, min(2 - A3, 1.6))) for i16 in (1, 2.5)]  # it's here
+|    d = intersect(d, np.min(parts15, axis=0) - 1)
+|    return d + 1
+at 4 1 6 6 22 1 28 1 31 1 35 2 39 1 42 1 44 5 51 1
+values 20
+0x1.07d07008d2cfcp+1
+0x1.a53660fd78212p+1
+0x1.925990065e9adp+1
+0x1.b018c555f6b75p+0
+0x1.306abdfae62ecp+1
+0x1.18fa7718f1d68p+0
+0x1.72dfafe8ce12ep+0
+0x1.0c30f55fc964dp+2
+0x1.2b1d076ef939p+0
+0x1.91194aed694d6p+1
+0x1.0861157512b74p+1
+0x1.f70eba70799fcp+1
+0x1.f8f257f6eeee5p+0
+0x1.f2a6f4e472e3p+1
+0x1.52e514b2fdba4p+1
+0x1.2c0c12517f426p+1
+0x1.c64d08919b543p+1
+0x1.05b0361ec35ccp+2
+0x1.e395e3c069aacp+0
+0x1.e0e5b629b43a9p+1
+end
+
+case random_35
+overlap 0x1.0c6f7a0b5ed8dp-20
+|# made by random_programs.py
+|L1 = [np.sum([k2 for k2 in (1, 2.5)]), 1.7, np.sum([0.8 for k3 in range(3)])]  # it's here
+|V4 = np.array([np.array([0, 5, 0])[1], 1 - 1, -0.12]) #
+|def g5(q, r=1, s=1):
+|    return sphere(np.stack([q[:, 2]/(abs(q[:, 1]) + 1), np.min(np.stack([q[:,  # more
+|  2], q[:, -1], q[:, 0]], axis=1), axis=1), (abs(q[:, 0]) + 1) ** 0.75],
+|       axis=1), abs(s) % 1.3 + 0.25)
+|def sdf(p):
+|    w6 = L1[1]
+|    v7 = p
+|    d = sphere(p, 0.4 + 0.3 * np.sin(w6) ** 2)
+|    if 3 == max(L1):
+|        d = smooth_union(d, extrude(move(v7, V4), [(-1, -1), (1.2, -1), (1.2, 0)], 1.37), 0.47)  # a note: (
+|    elif 3 <= w6:
+|      d = d * 0.21  # a note: (
+|    else:
+|        d = cut(d, box(turn(v7, [0, -1, 1], 20 * w6), np.clip(w6, 0.3, 1.5),  # more
+|         0.4 + 0.3 * np.sin(w6) ** 2, 0.44))  # a note: (
+|    if not w6 < w6 or w6 < w6 <= w6:
+|        d = smooth_union(d, sphere(move(move(v7, (w6, w6, w6)), (w6, w6, w6)),  # more
+|         0.43), fade(p, np.array([1, w6, w6]), 1.1, 0.5))
+|    elif 2.5 < w6:
+|        d = d * 1.42
+|    else:
+|        d = intersect(d, cone(mirror(p, 'x'), V4, V4, abs(w6) % 1.3 + 0.25, 0.5) - 1)  # a note: (
+|    for i8 in range(3):
+|      if 0.51 <= w6 and w6 == w6:
+|        d = smooth_union(d, extrude(p, [(1.36*np.cos(2*np.pi*k9/7), (1 + 0.2*(k9 % 2))*np.sin(2*np.pi*k9/7)) for k9 in range(7)],
+|    0.7), fade(v7, (w6, w6, w6), 0.73, 0.5))  # a note: (
+|    for i10 in range(4, 0, -2):
+|        if (w6 == w6):
+|            d = intersect(d, extrude(move(p, (0.73, w6, w6)) - w6 * np.array([w6,
+|     2, 1.0]), [(-1, -1), (1.2, -1), (1.2, 0), (0.1, 0.2)], max(0.3,
+|     min(np.cos(1.1), 1.6))) - 1)  # a note: (
+>    return np.maximum(d, -p[:,2] - 1)
+at 2 1 13 1 15 1 19 1 21 1 24 1 26 2 31 1 33 1 39 2 49 1 51 2 54 2 58 1 61 1 65 1
+values 20
+0x1.cdefbbaef084ap+2
+0x1.8fad4e8cf38dap+2
+0x1.5fd941be59975p+2
+0x1.3be51559baa1ep+2
+0x1.858104289b20bp+2
+0x1.ebbb61b10250cp+1
+0x1.7a76f844d95bp+2
+0x1.b58e5b10a5a1cp+2
+0x1.85add17142156p+2
+0x1.c1b4a934725acp+2
+0x1.41f9821332c05p+2
+0x1.4387f75651002p+1
+0x1.7217f58c0293bp+2
+0x1.9f29e360a7abap+1
+0x1.47dfd73810f22p+1
+0x1.b24853a9ac3b2p+2
+0x1.711d4fd3b643ap+2
+0x1.cdcf347afb372p+2
+0x1.37f625f9bf052p+1
+0x1.289b13a550789p+3
+end
+
+case random_36
+overlap 0x0p+0
+|# made by random_programs.py
+|V1 = np.array([1, 4, 1.5])[::-1] - (0.13, 0.89, 2)
+|A2 = 1e-1
+|def f3(a, b):
+|  t4 = A2
+|  return V1
+|def f5(a):
+|    t6 = 3.0 #
+|    if (.22 == A2): t6 = np.sqrt(abs(t6))
+|    elif (a >= a): t6 -= 5
+|    else: t6 *= 0.5; t6 += 1
+|    return np.cross(np.array([A2, 5, t6]) * np.array([4, t6, t6]), np.array([t6, a, a]))
+|C7 = max((np.sqrt(abs(A2)) for k8 in range(1, 4)))
+|def g9(p, r):
+|  return sweep(p, [0*V1, (5, C7, 3), f3(a=C7, b=A2)], [max(0.3, min(1.9,  # more
+|   1.6)), np.clip(C7, 0.3, 1.5), 0.47])
+|def g10(q, r=5):
+|  (x, y), z = (q[:,0], q[:,1]), q[:,2]
+|  return g9(q, 1.0)
+|def sdf(p):
+|    x, y, z = p[:,0], p[:,1], p[:,2]
+|    u11 = np.min(np.stack([y / (abs(p[:, 1]) + 1), np.where((y < p[:, 1]) | (x >= y),  # more
+|  z, p[:, 1]), x + y], axis=-1), axis=1)
+|    v12 = move(p, [C7, A2, .59])  # a note: (
+|    d = g10(np.stack([(y if (1 != 0.55) else z), (A2*v12[:,1]), v12[:,2]], axis=1), (-4))
+|    if A2 == A2 + 1.0:
+|      d = smooth_union(d, box(turn(v12, 'x', -50), np.clip(A2, 0.3, 1.5),  # more
+|   0.28, 0.4 + 0.3 * np.sin(C7) ** 2), fade(v12, [2.9, A2, A2],
+|       1.4, 0.5))
+|    elif 2 >= C7 or A2 >= 1.3:
+|        d = d * 0.86
+|    else:
+|        d = union(d, extrude(p, [(-1, 1), (0.3, 1.4), (0.1, 0.2), (1.2, 0),
+|            (1.2, -1), (-1, -1)], 0.4 + 0.3*np.sin(C7) ** 2))
+|    for i13, (a14, b15) in enumerate([(C7, np.exp(-abs(C7))), ((C7 * A2), (C7 - A2))]):
+|        d = smooth_union(d, cylinder(v12, 0.25, h=np.clip(A2, 0.3, 1.5), chamfer=0.1),  # more
+|         fade(v12, [0.56, 0.5, 4], 0.31, 0.5)) #
+|    return 0.8*d
+at 0 2 4 2 7 1 9 2 13 1 15 2 24 1 27 1 30 2 35 1 38 2 42 1 47 2
+values 20
+0x1.907f2ecbe3358p-4
+-0x1.3c31155ea26f9p-1
+0x1.7b66258be8a2ap-3
+-0x1.63bfab7463868p-1
+-0x1.eef4f78a6365ap-1
+0x1.0e7a8bbd5a734p-1
+-0x1.1da9e54ed89c9p-1
+0x1.050613472b66bp+0
+-0x1.23ed2a1fe114fp-4
+-0x1.619ad2976f238p-1
+-0x1.022ebbeeb9f79p-1
+0x1.c6181b3420bf8p-1
+-0x1.f156b3d9e868fp-6
+0x1.b86ad4dd0f277p-2
+0x1.584ac7cea7528p-2
+0x1.d1161b4f3f50cp-1
+-0x1.23c38d89725acp-1
+0x1.3110d3bd26246p+0
+0x1.9dd75344d1ac5p+0
+-0x1.8c03d9981d4e1p-1
+end
+
+case random_37
+overlap 0x0p+0
+|A1 = 2 if 3 >= 1.9 else 3 - 1.1
+|def sdf(p):
+|    x, y, z = p[:,0], p[:,1], p[:,2]
+|    d = cylinder(p, np.clip(A1, 0.3, 1.5), np.clip(A1, 0.3, 1.5))
+|    for i2, (a3, b4) in enumerate([(A1, (.91 - 1.14)), (A1, np.sum([A1 for k5 in range(1, 6, 2)])), ((A1 + A1), (A1)**2)]):
+|        d = smooth_cut(d, extrude(p, [(-1, 1), (0.3, 1.4), (0.1, 0.2), (1.2,  # more
+|        0), (1.2, -1), (-1, -1)], 0.4 + 0.3 * np.sin(b4) ** 2),
+|            0.25)
+|    for i6, (a7, b8) in enumerate([(A1, (-0.58)), ((1. if (A1 != A1) else A1), min(k9 for k9 in range(2)))]):
+|        d = union(d, box(p, 0.39, 0.4 + 0.3 * np.sin(a7) ** 2, max(0.3, min(i6, 1.6))))  # a note: (
+|    return 0.8*d
+at 2 2 5 1 16 1 18 1 20 2 25 1 30 1 32 1 34 1 36 1 39 1 55 1 58 1 60 1 64 1 69 1 73 1 75 1
+values 20
+0x1.c9be166de5afap-1
+-0x1.32d9a66666667p-4
+0x1.79576p-1
+-0x1.3f7ced916872cp-3
+-0x1.14902ff28067fp-6
+0x1.1e6fdcc0a19cdp+0
+0x1.16fc567e33b27p-3
+0x1.4453e6c22db9ap+0
+0x1.794325ada0f4ap-1
+0x1.c214b3fa6db67p-5
+0x1.2ad7bba424d17p-1
+0x1.d2d0fdeceb704p+0
+0x1.5289ca8756e0dp-2
+0x1.fff7122cee5dfp+0
+0x1.40473faad2371p+0
+0x1.f5ac7c0d2bb77p-1
+0x1.56b85d93b7f0dp-6
+0x1.e1390a020159ap-6
+0x1.8228e3f5be58cp+0
+0x1.a8ebc039503b4p-4
+end
+
+case random_38
+overlap 0x0p+0
+|B1 = ((.47 - 2.45) - (10e-1 - 2.6))
+|def f2(a):
+|    t3 = 2.0 + B1  # a note: (
+|    for i4 in range(3):
+|        t3 += i4 - i4
+|    return (B1 if B1 > B1 else a) * (0.8 / (abs(t3) + 1))
+|def f5(a, b):
+|    t6 = B1 - 1.0
+|    for i7 in range(3):
+|        t6 = 0.5 * t6 + np.dot((B1, a, a), (a, a, t6))
+|    return 0.23
+|def g8(p, r=3e-1):
+|    x = p[:,0]; y = p[:,1]; z = p[:,2]
+|    return cone(p, [r, r, B1], (B1, 1, 1.37), 0.4 + 0.3 * np.sin(B1) ** 2, max(0.3, min(r, 1.6)))
+|def g9(q, r=5, s=3):
+|    w = q[:, 1]  # it's here
+|    return cylinder(q, 1.3, h=abs(B1) % 1.3 + 0.25)
+|def sdf(p):
+|    d = sphere(turn(turn(p, 'y', -50), 'y', -50), 0.27)  # a note: (
+|    parts10 = [cone(p, (np.array([B1, i11, 0.1]) * np.array([i11, 5, .50])),  # more
+|     (i11, np.dot([B1, i11, .2], (5, i11, 3)), i11), 1.49, 1.37) for i11 in range(3,  # more
+|         0, -1)]
+|    d = smooth_union(d, union(*parts10), fade(p, np.array([B1, B1, B1]), 1.56, 0.5)) #
+|    d -= 0.1*(d + 0.6)
+|    for i12 in range(1, 4):
+|        a13 = 72 * i12 + (B1 + 0) #
+|        d = smooth_cut(d, extrude(move(p, [a13, a13, B1]), [(1.74 * np.cos(2 * np.pi * k14 / 7),  # more
+|           (1 + 0.2 * (k14 % 2)) * np.sin(2 * np.pi * k14 / 7)) for k14 in range(7)],  # more
+|       1.54), 1.05)
+|    
+|    for i15 in range(4, 0, -2):
+|        a16 = 72*i15 + (B1 if (B1 < B1) else 2.97)
+|        if 4 >= a16 or a16 == a16:
+|            d = smooth_union(d, cone(p, f2(B1) * np.array([2.2, 1.48, 3.0]), [np.array([a16,  # more
+|           a16, a16]) @ np.array([0.12, B1, B1]), np.hypot(a16,  # more
+|      a16), B1], 1.05, np.clip(B1, 0.3, 1.5)), fade(p, np.array([a16,
+|        B1, B1]), 1.49, 0.5))
+|    return d
+at 5 1 7 1 10 4 18 3 23 2 26 2 29 1 31 1 34 1 36 1 42 1 44 2
+values 20
+0x1.27ecfed13facbp-2
+0x1.a5c0bc78c5bc1p-2
+-0x1.fb190ac188f66p-2
+-0x1.c57b1123950e3p-2
+0x1.87f5994095249p-3
+0x1.d0c8512687b11p+0
+-0x1.95d8cf841fc64p-2
+-0x1.2d28f08a8218ap-1
+-0x1.e7450a69cd934p-3
+0x1.273328ec5b45dp-1
+-0x1.a9d00f319458ap-2
+0x1.a34fea6c2f586p-1
+0x1.0aa89a31b8a07p+0
+-0x1.6106dcb04bf2ap-1
+0x1.c3e8a4cfcc037p-1
+-0x1.562a8c6c4ed9p-2
+0x1.c5710c712186fp+0
+0x1.49362856bcb27p+1
+0x1.50e8d2ed3d31p+0
+-0x1.2a77f999d0d6ep-1
+end
+
+case random_39
+overlap 0x0p+0
+|A1 = 5*0.2/(abs(1) + 2)
+|Size_2 = np.dot((A1, 1, A1), [A1, 1, 1.3])
+|def f3(a):
+|    t4 = a - A1  # a note: (
+|    return np.array([5 // 2, -a ** 2, np.sum([Size_2 for k5 in range(3)])])
+|C6 = -max(Size_2, 4, A1)
+|def sdf(p):
+|    x, y, z = p[:,0], p[:,1], p[:,2]
+|    v7 = turn(p, (1, 2, 0.5), 90)
+|    w8 = np.hypot(Size_2, 2.5/(abs(0.56) + 2))  # a note: (
+|    d = cylinder(np.stack([y / (abs(x) + 1), np.ceil(v7[:, 0]), z / (abs(z) + 1)],
+|    axis=1), 0.4 + 0.3 * np.sin(A1) ** 2, h=np.clip(w8, 0.3, 1.5))
+|    for i10, (a11, b12) in enumerate([((C6 - 18e-1), A1), ((Size_2 + w8), 1.)]):
+|      d = smooth_union(d, sweep(np.stack([np.where((y >= 2.0) & (p[:, 2] < d),  # more
+|       0.5, d), np.linalg.norm(np.cross(v7, [A1, Size_2, 3]),  # more
+|  axis=1), p[:, -1]], axis=1) - np.array([A1, w8, Size_2])*np.array([Size_2,
+|      A1, b12]), [[A1, A1, A1], (3.0, w8, 1.9)], [abs(C6) % 1.3 + 0.25,  # more
+|       0.53]), 0.5)
+>    return d
+at 6 2 13 1 17 1 26 2 29 1 32 3 38 3 46 2 50 2 54 1 59 1 61 1
+values 20
+0x1.8160b87f4aa79p+1
+-0x1.3a939c2652bf3p-2
+0x1.48b0649fda7f1p+1
+0x1.ca79897cf8f94p-2
+0x1.5b77e35d00347p+1
+0x1.99ab6fe5b88fep+0
+0x1.c59b707e04d0cp+0
+0x1.5aef905ff9917p-2
+0x1.4ab51c3ef730bp+1
+0x1.6aa5f1b673b99p-1
+0x1.4121bcae80695p-1
+-0x1.d08040e01c22p-5
+0x1.aa974d13d5f26p+0
+0x1.395f149bc2f47p-1
+0x1.00d908318ef2cp+2
+0x1.2423d0fed742dp-1
+0x1.d0dd52bb2da29p-1
+0x1.06abd6c060764p+0
+0x1.ac3929f088e14p+0
+0x1.c31638be4123p+0
+end
+
+case random_40
+overlap 0x1p-7
+|L1 = [((1. if (.36 <= 0) else 10e-1) + (2 - 4)) for k2 in range(5)]  # it's here
+|L3 = [np.sum([k5 for k5 in range(3)]) if 2 < 2.2 <= 5 else 3 + 0 for k4 in range(4)] #
+|def f6(a, b=.53, c=4):
+|    'text'
+|    t7 = L1[2]  # it's here
+|    return np.linalg.norm((t7, a, 0)) * 2
+|def f8(a, b):
+|    t9 = b * b  # it's here
+|    return a + t9 - 0.3
+|C10 = (1 if 5 < 1.8 else 2.9) + 5/(abs(1.7) + 2)
+|def sdf(p):
+|    x, y, z = p[:,0], p[:,1], p[:,2]
+|    v11 = move(p * 1.2, (C10, C10, C10))
+|    v12 = np.stack([cylinder(p, 1.27, h=1.65), np.radians(x), (p[:,-1] + v11[:,0])], axis=1) #
+|    d = cylinder(move(v11, [C10, 2, C10]), 1.49, abs(C10) % 1.3 + 0.25, chamfer=0.1)  # a note: (
+|    d = d + 0.1 * y  # it's here
+|    parts13 = [ellipsoid(v11, 0.69, 0.82, 0.41) for i14 in L3]  # it's here
+|    d = union(np.min(parts13, axis=0), d)
+|    for i15, (a16, b17) in enumerate([(18e-1, (C10 - C10)), ((-5), np.arctan2(C10, 1 + 5))]):
+|        d = union(sphere(p + np.array([3, a16, a16]), 0.83), d)
+|    d = d + 0.1 * np.log(abs(y + C10 - (x + 1 * ((v11[:, 0] >= y) | (2.5 == 0.6)))) + 1)  # it's here
+|            # deep
+|    return np.maximum(d, -p[:,2] - 1)
+at 0 1 3 1 6 2 10 1 15 1 18 1 21 1 27 2 33 2 44 1 48 1 53 1 56 1 61 1 63 1 65 2
+values 20
+0x1.ab6d070113618p+1
+0x1.bc6b87e6a4e2ap+1
+0x1.ff692ea2d4bdep+1
+0x1.36329bcc90205p+2
+0x1.867d94f5664d3p+1
+0x1.792ee826afd3p+1
+0x1.c02530eb732dfp+1
+0x1.f74f0a35fda6bp+0
+0x1.3a443b8328b12p+1
+0x1.ed9df67cd436cp+1
+0x1.10518d247361bp+2
+0x1.0b7b0f5a7ef5cp+2
+0x1.04c4218453d8ap+1
+0x1.5624b7b4a799p+1
+0x1.6fa257262b842p+1
+0x1.1534351a76e15p+2
+0x1.05649a4f5adcfp+2
+0x1.4eeb159088c02p+2
+0x1.6e84ep-1
+0x1.b4cf1ae23bf1p+1
+end
+
+case random_41
+overlap 0x0p+0
+|# made by random_programs.py
+|L1 = [1.6 + 2.35, int(1.7), 0.83, 3.0]  # a note: (
+|def f2(a):
+|    t3 = a
+|    if True: t3 = np.sum([k4 for k4 in (1, 2.5)])
+|    elif (a <= a): t3 -= a
+|    else: t3 *= 0.5; t3 += 1
+|    return np.dot([a, t3, a], [1.78, a, 4])
+|def f5(a, b, c=0):
+|    t6 = float(0.97)  # a note: (
+|    for i7 in range(3):
+|        t6 += a
+|    return np.array([t6, 1.0, 0.5])
+|C8 = min((0.62 for k9 in range(2)))
+|def g10(p, r=.56):
+|    (x, y), z = (p[:,0], p[:,1]), p[:,2]
+|    return np.stack([np.sign(y), (-y), ((p[:,0] <= z)*p[:,1])], axis=1)
+|def sdf(p):
+|    x, y, z = p[:,0], p[:,1], p[:,2]
+|    d = sphere(p, 1.13)
+|    for i11 in range(3):
+|        d = cut(d, box(g10(p * 1.2), 0.34, np.clip(C8, 0.3, 1.5), 0.4 + 0.3 * np.sin(C8) ** 2,  # more
+|           chamfer=0.1))  # a note: (
+|    for i12 in range(4, 0, -2):
+|        if 0 < C8 or C8 >= 1:
+|            d = cut(d, sphere(p, abs(C8) % 1.3 + 0.25))
+|        else:
+|            d = intersect(d, sweep(p, [(3, C8, C8), C8 * np.array([0.43, C8, C8]),  # more
+|    (C8, C8, C8), np.array([C8, C8, 0.16])], [1.75, abs(C8) % 1.3 + 0.25,  # more
+|     abs(C8) % 1.3 + 0.25, abs(C8) % 1.3 + 0.25]) - 1)
+|    for i13 in range(4, 0, -2):
+|        d = np.minimum(d, sphere(p, 1.07))  # it's here
+>    return d
+at 4 3 8 1 12 1 15 2 19 1 25 2 31 1 33 1 35 1 37 1 40 1 42 1 45 2 55 2
+values 20
+0x1.448d27d70a3d8p-1
+0x1.4a8eedeb851ecp+0
+0x1.bed50905f478p+0
+0x1.2ff1e9081c778p-3
+0x1.ab7680ad8f2f8p-2
+-0x1.4f1ab0f5c28f8p-3
+-0x1.f90e22fd70a3ep-1
+-0x1.11eb851eb851fp+0
+0x1.f55df3fcbf12cp+0
+0x1.7e262989d10d6p+0
+0x1.fce86e7e758a4p+0
+0x1.2c3f0cc65be8ap+1
+0x1.a79d3a034acf6p-1
+0x1.d3668c8e11e32p+0
+0x1.eb7097faf9a96p+0
+0x1.6ef458ce929c9p+1
+0x1.0397aa63d00ccp-1
+0x1.351994e0d6b9dp+1
+0x1.7688fe5c6c0dap+1
+0x1.9c36f52b49b9ap+0
+end
+
+case random_42
+overlap 0x0p+0
+|A1 = 3
+|def f2(a, b):
+|  t3 = A1 + 0.73  # it's here
+|  for i4 in range(2):
+|      t3 = 0.5 * t3 + (np.sum([k5 for k5 in [0.5, 1, 2]]) - b % -2)  # a note: (
+|  return np.abs(max((t3 for k6 in range(2))))
+|C8 = (A1 if 3 <= A1 else 1.19) if A1 == A1 or A1 != A1 else 5
+|def g9(q, r=3):
+|    w = cylinder(q, 1.16, 1.75) + (C8 + C8)
+|    return w
+|def sdf(p):
+|  x, y, z = p[:,0], p[:,1], p[:,2]
+|  u10 = x
+|  u11 = extrude(p, [(-1, -1), (1.2, -1), (1.2, 0), (0.1, 0.2)], 0.27) - np.sum([A1 for k12 in range(1,
+|  6, 2)])
+|  d = extrude(turn(move(p, (C8, 0.15, C8)), 'y', -50), [(0.59 * np.cos(2 * np.pi * k13 / 5),  # more
+|         (1 + 0.2 * (k13 % 2)) * np.sin(2 * np.pi * k13 / 5)) for k13 in range(5)],
+|  abs(C8) % 1.3 + 0.25)
+|  for i14 in range(4, 0, -2):
+|      a15 = 72 * i14 + A1  # it's here
+|      d = intersect(d, g9(turn(p, 'y', 30), a15 - 4) - 1)
+|  parts17 = [extrude(p, [(0.1, 0.2), (1.2, 0), (1.2, -1), (-1, -1)], 1.19) for i18 in (1,  # more
+|          2.5)]
+|  d = np.minimum(d, np.min(parts17, axis=0))
+|  return d
+at 0 1 4 1 8 1 10 1 14 1 16 1 19 1 21 3 30 2 38 1 40 1 44 1 52 2 57 3
+values 20
+0x1.6819ecp-1
+0x1.871c84p-1
+0x1.12209p-2
+0x0p+0
+0x1.b9f7cp-3
+0x0p+0
+0x0p+0
+0x1.43bc185905048p+0
+0x1.51bf44c7e77acp+1
+0x1.02310cp+0
+0x1.1b28869da0d2dp+1
+0x1.8fe68bff5b5a1p+0
+0x1.200e4df93ef65p+1
+0x1.220010ebcd002p+1
+0x1.75e31348ecd4dp+0
+0x1.d07de8c564bffp+0
+0x1.b0b3b4eeabdbp+0
+0x1.73d3569a513e2p+0
+0x1.9fec77b810209p+0
+0x1.685d858eec38bp+1
+end
+
+case random_43
+overlap 0x0p+0
+|Size_1 = 2.0 if not 2.0 <= 2.93 else 2.6 #
+|L2 = [Size_1 if Size_1 != Size_1 else 4, Size_1, 2, 2.0 + Size_1] #
+|def f3(a):
+|    t4 = 6e-1
+|    if (a < 1.0 <= Size_1): t4 = (t4 * Size_1)
+|    elif ((2 == 3.) and (a != 2.1)): t4 -= a
+|    else: t4 *= 0.5; t4 += 1
+|    return np.clip(np.sum(L2[::2]), -1, 0)
+|def f5(a, b, c=2.68):
+|    t6 = np.dot((a, 4, a), (3.0, b, 2.9))
+|    for i7 in range(2):
+|      t6 += f3(a)
+|    return b % 3
+|def g8(p, r, s=.82):
+|    (x, y), z = (p[:,0], p[:,1]), p[:,2]
+|    return np.dot(p + np.array([2.0, Size_1, r]), [0, Size_1, r])
+|def g9(q, r):
+|    return extrude(mirror(q, 'z'), [(-1, -1), (1.2, -1), (1.2, 0), (0.1,
+|   0.2)], max(0.3, min(0.28, 1.6)))
+|def sdf(p):
+|  x, y, z = p[:,0], p[:,1], p[:,2]
+|  v10 = p
+|  w11 = f3(3) - np.linalg.norm((3, Size_1, 0))
+|  d = sphere(mirror(p, 'z') - 2*np.array([Size_1, Size_1, 1.0]), max(0.3,  # more
+|           min(Size_1 if w11 > 1 else w11, 1.6)))
+|  path12 = []; radii13 = []
+|  for i14 in range(5):
+|      path12.append([w11, 22e-1, .47])
+|      radii13.append(1.23)
+|  d = intersect(d, sweep(turn(v10, (1, 2, 0.5), 30), path12, radii13) - 1)  # it's here
+|  return d
+at 0 1 2 2 9 1 21 2 25 1 33 2 36 3 40 1 43 1 49 3 54 1 56 1 60 1
+values 20
+0x1.1a33a0e6e9194p+3
+0x1.39c3a4377909p+3
+0x1.dc01be4740c53p+2
+0x1.c3aa3e8c0ee9ep+2
+0x1.0e593c27b4fcfp+3
+0x1.00267df520bb3p+3
+0x1.1612e3abae6bp+2
+0x1.ad3ebea080156p+2
+0x1.66b633cf6af2bp+2
+0x1.1c8a8878c9582p+3
+0x1.c61bd1b948825p+2
+0x1.164dd2f06f501p+3
+0x1.30eb17c029c94p+2
+0x1.2ba06ee8d1a46p+3
+0x1.c75de4b056ep+2
+0x1.706c36879b414p+2
+0x1.04eb952b7bdf1p+3
+0x1.17144052c62dep+3
+0x1.63c0cbdd64affp+2
+0x1.35cfd3c0419b2p+3
+end
+
+case random_44
+overlap 0x1.0c6f7a0b5ed8dp-20
+|L1 = [2.45, np.sum([k2 for k2 in range(1, 6, 2)]), 0 + 0.5, 5 - 1.86]  # it's here
+|V3 = np.array([np.linalg.norm((2.7, 2, 1.8)), L1[0], 5]) #
+|def f4(a, b=5, c=2.):
+|  t5 = c * b
+|  return 2.7/(abs(a) + 1)
+|def g6(p, r, s=3):
+|  x = p[:,0]; y = p[:,1]; z = p[:,2]
+|  return np.stack([np.clip(p[:, -1], -1, 1), np.hypot(z, r), y + y], axis=1)
+|def g7(q, r):
+|    return np.cos(q[:, 1])
+|def sdf(p):
+|    x, y, z = p[:,0], p[:,1], p[:,2]
+|    u8 = np.dot(p, (1, 3, 3)) + 1.1 * 0.78
+|    d = cylinder(turn(np.abs(p), (1, 2, 0.5), 20 * np.sum(L1[-2:])), 1.32, h=0.63, round=0.1) #
+|    for i9, (a10, b11) in enumerate([(len(L1), max(L1)), (V3[-1], np.clip(3, -1, .60)), ((4 - 3.), 2.4)]):
+|        d = smooth_cut(d, g7(mirror(move(p, (12e-1, a10, b11)), 'y'), r=min(2 for k12 in range(2))),
+|    0.75)  # it's here
+|    for i13, (a14, b15) in enumerate([((3e-1)**2, 1.76), ((0 - 2.3), (1.2/(abs(.40) + 2))), ((4 * .84), (2.7 + 1.90))]):
+|        d = intersect(d, extrude(mirror(p, 'x'), [(max(0.3, min(np.linalg.norm((a14,  # more
+|   2.2, 0.3)), 1.6)) * np.cos(2 * np.pi * k16 / 5), (1 + 0.2 * (k16 % 2)) * np.sin(2 * np.pi * k16 / 5)) for k16 in range(5)],
+|           1.31) - 1)
+|    for i17, (a18, b19) in enumerate([(L1[-1], (0 - 0)), (1., np.floor(.67))]):
+|        d = union(d, cylinder(g6(move(p, [b19, 2, 1.0]), 1.0 - b19), max(0.3,
+|  min(f4(b19, b=0.61, c=5), 1.6)), h=1.23, round=0.1))
+|    path20 = []; radii21 = []
+|    for i22 in range(4):
+|        path20.append([21e-1, 0, 0])
+|        radii21.append(1.17)
+|    d = np.minimum(d, sweep(p, path20, radii21))
+|    return 0.8*d
+at 1 1 4 2 10 1 14 1 18 1 20 1 27 1 32 1 38 1 40 2 45 1 53 2 56 1 59 1 71 3
+values 20
+0x1.07f5f314efbb7p+0
+0x1.86c458be9a7bap-1
+-0x1.5ba693b645a1dp-1
+0x1.febf9454c433dp-3
+0x1.9b331a9c84c87p-2
+0x1.52c0fffbbd5d8p-2
+0x1.e9f59b65713a7p-1
+0x1.b35f2e163c154p+0
+-0x1.6572a07775f8p-2
+0x1.5e6b79b7c09e7p+0
+-0x1.6169887e42217p-2
+0x1.e754d3af3187ap+0
+-0x1.a9279bc093ee7p-5
+0x1.f94ccb06dc8a7p-1
+0x1.a6fc94f5937cfp-1
+0x1.3e63b6b03e718p+0
+0x1.05b02353f7ceep+0
+0x1.e850cdecf4cd4p+0
+0x1.6a047d859a7e3p-1
+0x1.3e46e754274cfp-2
+end
+
+case random_45
+overlap 0x0p+0
+|# made by random_programs.py
+|L1 = [.44, 1, 17e-1, np.array([2.79, 1, 0.4])[0], (0.68 - 0)]
+|A2 = np.sum([k3 for k3 in L1])
+|V4 = np.array([A2, 3, 2])*np.array([1, A2, 1.6])
+|def f5(a, b):
+|  t6 = 3.0 if 3 != a else 0.1  # a note: (
+|  for i7 in range(4):
+|      t6 = 0.5 * t6 + A2 / (abs(0) + 2)  # a note: (
+|  return (A2 + t6) / (abs(np.hypot(b, 3)) + 0.5)
+|def sdf(p):
+|    x, y, z = p[:,0], p[:,1], p[:,2]
+|    v9 = p - V4 * V4
+|    v10 = p
+|    d = cylinder(p, np.clip(A2, 0.3, 1.5), np.clip(A2, 0.3, 1.5), round=0.1)  # a note: (
+|    for a11, b12 in zip((1, 2.5), range(1, 6, 2)):
+|        d = union(d, extrude(v9, [((abs(b12) % 1.3 + 0.25) * np.cos(2 * np.pi * k13 / 7),  # more
+|   (1 + 0.2 * (k13 % 2)) * np.sin(2 * np.pi * k13 / 7)) for k13 in range(7)],
+|     1.57))
+|    if 0.49 >= A2:
+|        d = cut(d, extrude(turn(v9 + np.array([A2, A2, A2]), 'y', 90), [(0.31 * np.cos(2 * np.pi * k14 / 5),
+|        (1 + 0.2 * (k14 % 2)) * np.sin(2 * np.pi * k14 / 5)) for k14 in range(5)],
+|       0.81)) #
+|    elif (not (A2 < A2)):
+|        d = d * 0.56
+|    else:
+|        d = smooth_cut(d, extrude(v9, [(-1, -1), (1.2, -1), (1.2, 0), (0.1,  # more
+|            0.2), (0.3, 1.4), (-1, 1)], 1.0), 0.48)
+|    for i15, (a16, b17) in enumerate([(A2, np.sum(L1[1:])), (4e-1, L1[1])]):
+|        d = smooth_cut(d, cone(np.stack([v9[:, 2], np.max(np.stack([v10[:,
+|       2], x, v10[:, 1]], axis=1), axis=1), d - z], axis=1), V4,  # more
+|          (np.clip(0.4, -1, 2), i15, 2.99), max(0.3, min(np.dot((b17,  # more
+|         A2, 4), [1.9, b17, a16]), 1.6)), 1.65), 1.39)
+|    return d
+at 0 1 3 1 7 1 9 1 11 3 25 1 29 1 31 4 36 2 41 1 48 1 58 1 60 2
+values 20
+0x1.560951685b6eep-3
+-0x1.8a1e18f5c28f6p-3
+0x1.87baa491cec4p-1
+0x1.26b2beb851eb9p-1
+-0x1.ae147ae147ae2p-2
+0x1.8de5dd70a3d7p-4
+0x1.f7ddc337b0d56p-1
+0x1.c60f0fdca66a5p-1
+0x1.43d7b16fcbf29p+0
+0x1.cf8cbdb205805p-1
+0x1.3b0e7dfc19995p-5
+0x1.38cb337459ca8p+0
+0x1.aec1f225c012cp-2
+0x1.4cb550403edb2p+0
+0x1.f571a74a40d33p-1
+0x1.53e4888d5f721p-1
+0x1.de6b208a6c038p-2
+0x1.c62a98f427dfcp-1
+0x1.631b34958d9fap-1
+0x1.8997b5c735037p-1
+end
+
+case random_46
+overlap 0x0p+0
+|Size_1 = 2.3 % 0.7 + 3.0  # it's here
+|def f2(a):
+|    t3 = 3
+|    if (.1 < Size_1): t3 = (a // (-0.6))
+|    elif (t3 > t3): t3 -= a
+|    else: t3 *= 0.5; t3 += 1
+|    return 1
+|def g4(q, r=.98):
+|    (x, y), z = (q[:,0], q[:,1]), q[:,2]
+|    w = np.sin(q[:, -1] + Size_1)
+|    return cone(q, (0.86, r, 2.0), r*np.array([r, r, Size_1]), 0.88, max(0.3, min(Size_1, 1.6)))
+|def sdf(p):
+|  x, y, z = p[:,0], p[:,1], p[:,2]
+|  v5 = move(turn(p, [0, -1, 1], -50), (1.0, Size_1, Size_1))
+|  d = box(p, max(0.3, min(np.maximum(Size_1, Size_1), 1.6)), 0.4 + 0.3 * np.sin(Size_1) ** 2,  # more
+|    0.4 + 0.3 * np.sin(Size_1) ** 2, chamfer=0.1)
+|  for i6, (a7, b8) in enumerate([((Size_1/(abs(Size_1) + 0.5)), f2(Size_1)), (np.array([2., Size_1, Size_1])[1], (Size_1 * Size_1)), (Size_1, Size_1)]):
+|      d = smooth_cut(d, cylinder(np.stack([fade(move(p, (a7, a7, Size_1)),
+|   [Size_1, a7, 0.76], abs(Size_1) % 1.3 + 0.25, 1.72), np.where((y < d) | (v5[:,
+|     -1] < d), x, z), np.max(np.stack([y, v5[:, 1], y], axis=-1),  # more
+|       axis=1)], axis=1), 0.4 + 0.3 * np.sin(a7) ** 2, np.clip(Size_1,  # more
+|      0.3, 1.5), round=0.1), 0.24)
+|  path9 = []; radii10 = []
+|  for i11 in range(5):
+|      path9.append(np.array([Size_1, 21e-1, Size_1]))
+|      radii10.append(1.02)
+|  d = np.minimum(d, sweep(p, path9, radii10))
+>  return np.maximum(d, -p[:,2] - 1)
+at 2 3 6 1 11 1 18 1 20 2 23 1 28 2 31 1 34 2 38 1 40 1 43 1 46 1 51 1 54 1
+values 20
+0x1.106e3760f8f53p+1
+0x1.2a41c5dfc68a8p-1
+0x1.90398f7178946p+0
+0x1.504198415fffbp+1
+-0x1.304c08bd28d27p-5
+0x1.1b747c5891504p-1
+0x1.51d24525dd168p+1
+0x1.d34997a33dc19p-1
+0x1.0269c79d1c278p+1
+0x1.c673d9c5e2518p-2
+0x1.48f0b144b0958p+0
+0x1.3d57d528375cep+1
+0x1.ade88eae1bf45p+0
+0x1.746c44f1960cap+0
+0x1.19f32b1dd785p+1
+0x1.cacfc4604d9bp+0
+0x1.7de7d269ae572p+0
+0x1.76c843d289976p+1
+0x1.75afd4bbb989cp+1
+0x1.ba21a00d98928p+0
+end
+
+case random_47
+overlap 0x1.0c6f7a0b5ed8dp-20
+|# made by random_programs.py
+|L1 = [(2 + 0), (.6 if (0 >= 3) else 1.56), 3.]
+|B2 = 0 * 2.2 / (abs(5) + 1)
+|B3 = (B2 - 2) % 2
+|def f4(a, b):
+|    t5 = len(L1)
+|    if True:
+|        return 3.
+|    return (int(b)/(abs(abs(a)) + 2))
+|def f6(a, b, c=.21):
+|    t7 = b  # it's here
+|    return B3
+|C8 = min(B2, B2)
+|def sdf(p):
+|  x, y, z = p[:,0], p[:,1], p[:,2]
+|  w11 = np.sum([B3 for k12 in (1, 2.5)])
+|  v13 = move(p, (C8, B3, 4))
+|  d = box(move(turn(p, 'z', -50), (B2, B3, w11)), 0.54, np.clip(w11,  # more
+|            0.3, 1.5), max(0.3, min(B2 / (abs(B2) + 0.5), 1.6))) #
+|  parts14 = [cylinder(p - np.array([4, 3, 2.0]), 0.92, 1.37) for i15 in range(3, 0, -1)]
+|  d = cut(d, parts14[-1])
+|  parts16 = [cylinder(move(mirror(v13, 'y'), np.array([3, 2.0, B3])), max(0.3,
+| min(3, 1.6)), 0.4 + 0.3 * np.sin(B2) ** 2, round=0.1) for i17 in L1]
+|  d = union(d, parts16[-1])  # a note: (
+|  return d + 0.95
+at 2 1 4 1 10 1 14 1 24 1 28 1 30 1 34 1 41 1 46 4 51 1 53 2 59 1 61 1 65 1 70 1
+values 20
+0x1.abde33f31549cp+1
+0x1.34b66458bb4bdp+1
+0x1.2cbdd3f5b39dp+0
+0x1.1c9af2ff52fd8p+1
+0x1.364bfaff6bc2dp+1
+0x1.7686cc06bef9cp+0
+0x1.9484545655e6ep+1
+0x1.928ee87bf1f5cp+1
+0x1.b9a700b658184p+1
+0x1.0c0a894a368ep+2
+0x1.0df69c57321d9p+2
+0x1.7fba27ad32bcep+1
+0x1.123dc9c6f9398p+1
+0x1.f7f47878c3236p+1
+0x1.87e51f511d58cp+1
+0x1.50609168a7c9ep+1
+0x1.013531bd6fdfdp+2
+0x1.d396543d07d78p+1
+0x1.4b2d0258280f1p+2
+0x1.e741ffd7fe0e2p+1
+end
+
+case random_48
+overlap 0x1.0c6f7a0b5ed8dp-20
+|# made by random_programs.py
+|V1 = np.array([2.0, 1, 1.15]) - np.cross(np.array([1, 1.0, 0.46]), np.array([2, 2.9, 3.0]))
+|def f2(a, b, c):
+|    t3 = c
+|    for i4 in range(4):
+|        t3 += c + 0
+|    return V1
+|def f5(a, b):
+|  t6 = min((a for k7 in range(1, 4))) #
+|  if t6 != t6:
+|      return 3
+|  return -(b + 2.08) ** 2
+|C8 = (3 - 4)*(4 if 3 > 1.5 else 4)
+|def g9(q, r=0):
+|  x, y, z = q[:,0], q[:,1], q[:,2]
+|  w = np.where(y > y, np.min([z for k10 in (1, 2.5)], axis=0), np.abs(y))  # it's here
+|  return np.stack([np.radians(y), q[:,2], (((y < y) & (r < C8))*x)], axis=1)
+|def g11(p, r=0):
+|    x = p[:,0]; y = p[:,1]; z = p[:,2]
+|    w = np.clip(np.where(~(x > r), r, x), -3, 3) ** 3 #
+|    return sphere(turn(p, 'y', 20*C8), 0.25)
+|def sdf(p):
+|    x, y, z = p[:,0], p[:,1], p[:,2]
+|    d = extrude(turn(p, 'x', -50), [(-1, -1), (1.2, -1), (1.2, 0), (0.1,  # more
+|       0.2), (0.3, 1.4), (-1, 1)], 0.4 + 0.3 * np.sin(C8) ** 2) #
+|    if C8 > C8 - C8:
+|        d = smooth_union(d, g11(move(p, [0.35, 5, C8]), C8 + C8), fade(p, [C8, 1.0, C8], 0.61, 0.5))  # a note: (
+|    elif 1.0 < C8:
+|      d = d*1.43  # it's here
+|    else:
+|        d = smooth_union(d, cylinder(turn(p, 'z', C8), 0.83, h=1.65), 1.04) #
+|    d = d + 0.1 * np.where(d <= ellipsoid(p, 1.38, 0.86, 1.42), 2 % 3,
+|         np.where(x >= 1.9, np.linalg.norm(p[:, :2], axis=1),
+|    np.where(~(p[:, 2] <= z), C8, y)))
+|    return d + 1.
+at 0 1 4 2 12 2 17 1 19 1 24 1 27 2 31 2 34 1 36 1 41 1 43 4 49 1
+values 20
+0x1.e79a73fa5a66cp+0
+0x1.0575bc08fc8a3p+1
+0x1.2d7faf33fcd96p+1
+0x1.9f90934feb42cp+0
+0x1.5c18f088eb9bdp+1
+0x1.48d5427c41d5ap-1
+0x1.4fa4a0b0716d8p-3
+0x1.8685edbabda5p+0
+0x1.6c7ac8eddfddp+1
+0x1.064e63da3767p-1
+0x1.8520d4dde281ep+1
+0x1.6ee7fd1563599p+0
+0x1.1fe0e0af097dap+1
+0x1.ca4ff6e11e4c3p+1
+0x1.3a76c8f1ca4b3p+1
+0x1.e3548f6754abfp+0
+0x1.6a3e5ec062da3p+1
+0x1.7c9ab7f4581dap+0
+0x1.9e90d747e7d04p+1
+0x1.4103a15677c0ep+0
+end
+
+case random_49
+overlap 0x0p+0
+|L1 = [3.0, np.exp(-abs(1)), np.sum([k2 for k2 in [0.5, 1, 2]]), 1.4 + 0]  # it's here
+|L3 = [2.28, 0.5, 0.29 / (abs(0.17) + 2)]
+|B4 = np.mod(4, 1.7) #
+|def f5(a):
+|  """Known values only"""
+|  t6 = B4 - 5
+|  if (0.39 < B4): t6 = B4
+|  elif (a < B4 <= a): t6 -= B4
+|  else: t6 *= 0.5; t6 += 1
+|  return len(L1)
+|def f7(a, b=2.1, c=4):
+|    t8 = f5(1.0)
+|    return (c if 2 < 2 else b) * -np.array([4, B4, B4])
+|def sdf(p):
+|    u9 = (p[:, 0] <= p[:, 1]) * ((p[:, 1] > p[:, -1]) & (p[:, -1] <= B4)) * (p[:,  # more
+|    0] / (abs(p[:, -1]) + 1))  # a note: (
+|    w10 = B4
+|    d = ellipsoid(turn(move(p, [w10, 2, w10]), (1, 2, 0.5), 1.0), 0.4 + 0.3 * np.sin(B4) ** 2,  # more
+|     0.3, 0.4 + 0.3 * np.sin(B4) ** 2)  # a note: (
+|    parts11 = [sweep(p, [[1.2, w10, 4], (i12, B4, i12), (1.35, i12, B4)], [0.9,  # more
+|     0.4 + 0.3*np.sin(i12) ** 2, abs(B4) % 1.3 + 0.25]) for i12 in range(3)] #
+|    d = intersect(d, np.min(parts11, axis=0) - 1)  # it's here
+|    d = d + 0.1 * np.where((u9 > w10) | ((d < u9) & (u9 > p[:, 0])) * (d > u9),
+|          np.where((u9 <= d) * ~(p[:, -1] <= B4), w10, np.where(u9 > d,  # more
+| d, p[:, 0])), --p[:, 1])
+|    if True and (not B4 >= 1):
+|        d = cut(d, sphere(move(p, np.array([B4, 0.12, w10])*[w10, 2.8, 2.0]), 1.21))
+|    elif 1.3 == 1.6 or B4 <= 2:
+|      d = d * 1.49  # a note: (
+|    else:
+|      d = intersect(d, ellipsoid(move(p, (0.2, 1.0, B4)), 0.69, 1.7, 1.19) - 1) #
+|    for i13, (a14, b15) in enumerate([(w10, w10), (w10, w10)]):
+|        d = cut(d, cylinder(p, max(0.3, min(np.exp(-abs(b15)), 1.6)), 0.4 + 0.3 * np.sin(b15) ** 2,
+|           round=0.1))
+|    return d
+at 0 3 4 1 8 1 12 2 17 1 19 1 21 2 24 4 34 1 37 1 43 1 50 2
+values 20
+0x1.a49dfe576567dp+1
+0x1.5db88f7b35031p+1
+0x1.094d720b9ba78p+2
+0x1.af852a0d4bd29p+1
+0x1.74e92da8288bep+1
+0x1.94fd83c4a59d1p+1
+0x1.b0a32b193629p+1
+0x1.c5b9f7cf2b63bp+0
+0x1.d7626993a339fp+0
+0x1.6458f296e1fddp+1
+0x1.2734a13d34ad1p+2
+0x1.ab79c6cbc0106p+0
+0x1.807311ce8ae58p+0
+0x1.5689b79579d7dp+1
+0x1.c705f24e82748p+1
+0x1.d72863800b273p-1
+0x1.09f1c8955de43p+1
+0x1.94a013ceeb65ep+1
+0x1.19833722ca995p+1
+0x1.2240f3663421cp+1
+end
+
+case random_50
+overlap 0x0p+0
+|L1 = [4 // -0.6 - np.linalg.norm((2.81, 3, 1)) for k2 in range(4)]
+|V3 = np.array([float(1), 0 + 1.6, 4]) #
+|V4 = V3 #
+|def f5(a):
+|    t6 = 1.1 * a  # a note: (
+|    for i7 in range(4):
+|        t6 += np.ceil(0.1)
+|    return (1 if a >= a else 5) - 0.7*a
+|def f9(a, b=3):
+|  t10 = a + a #
+|  if ((t10 < t10) or (a >= a)): t10 = b
+|  elif True: t10 -= a
+|  else: t10 *= 0.5; t10 += 1
+|  return -b + 0.8 % 0.7
+|def g11(p, r):
+|    w = p[:, 0] #
+|    return cylinder(p, (abs(r) % 1.3 + 0.25), h=(0.4 + 0.3*np.sin(r)**2))
+|def g12(p, r, s=0.12):
+|  (x, y), z = (p[:,0], p[:,1]), p[:,2]
+|  w = x  # it's here
+|  return cone(np.stack([z // 1, g11(p, r), np.hypot(x, s)], axis=1), V3,  # more
+|     [s, r, 0.81], np.clip(s, 0.3, 1.5), 0.56)
+|def sdf(p):
+|    x, y, z = p[:,0], p[:,1], p[:,2]
+|    v13 = p
+|    v14 = move(turn(p, 'x', 90), np.array([4, 2.4, 0]))  # a note: (
+|    d = sphere((np.stack([(-y), box(p, 0.90, 1.42, 1.64, 0.02, 0.08),  # more
+|       np.log(abs(x) + 1)], axis=1) + np.cross(V4, np.array([5,  # more
+|      .75, 0.60]))), 0.62)
+|    parts15 = [sphere(move(v13, [i16, 5, i16]) / (2, 1, 1.5), max(0.3, min(np.mean(L1),
+|            1.6))) for i16 in (1, 2.5)]  # it's here
+|    d = union(parts15[-1], d) #
+|    d -= 0.1*(v14[:,2] - 5)
+|    d = d + 0.1 * (move(mirror(v13, 'y'), V3) @ V4)
+|    return d
+at 0 1 5 2 13 1 16 1 19 1 23 1 28 1 40 1 44 7 52 2 55 2
+values 20
+0x1.671092d1f007cp+2
+0x1.e0dcaab14c6e4p+1
+0x1.febdb20f164d2p+0
+0x1.b764a4801d6b6p+1
+0x1.df17b14b554cep+1
+0x1.d490b9af72016p+1
+0x1.7edfdff8b5a2bp+2
+0x1.f59a7d53e8af8p+1
+0x1.cec9f18ccac4ep+0
+0x1.848ff5473485p+2
+0x1.7c425178b9851p+1
+0x1.e2a5f81078032p+1
+0x1.2dd462d59d6p+0
+0x1.b5c681796eb2ep+1
+0x1.0bce2bc07bfc4p+2
+0x1.b3c9e9debe39cp+1
+0x1.8c1183452cb48p+1
+0x1.523f6bdd17158p+2
+0x1.2f36f3d45b6d8p+1
+0x1.3fb1ee308737ap+1
+end
+
+case random_51
+overlap 0x0p+0
+|L1 = [np.array([5, 2.0, 1.66]) @ np.array([4, 5, 4]), 3, 0.52 if 5 >= 2.88 else 1.0, 5, 3]
+|V2 = np.cross(-np.array([1.5, 1.2, 2.75]), np.array([0.2, 0.27, 4]) * (3.0, 1.19, 1)) #
+|def f3(a, b, c):
+|    t4 = 0.2 + c
+|    return t4 - b / (abs(c) + 0.5)
+|def f5(a, b):
+|  t6 = np.sqrt(abs(0.39)) #
+|  return V2
+|C7 = ((2.05 if (0.8 >= 3) else .20) if (1.26 < 2 <= .80) else 2)
+|def g8(q, r=3, s=2.):
+|    x = q[:,0]; y = q[:,1]; z = q[:,2]
+|    w = np.mean([x % -2 for k9 in L1], axis=0)
+|    return cylinder(q + np.array([0.17, s, r]), np.clip(r, 0.3, 1.5), h=abs(r) % 1.3 + 0.25)
+|def sdf(p):
+|    x, y, z = p[:,0], p[:,1], p[:,2]
+|    w10 = np.sign(np.sum([2.0 for k11 in L1]))
+|    d = g8(turn(turn(p, 'y', -50), (1, 2, 0.5), w10 + w10), np.sum([k12 for k12 in [0.5,  # more
+|   1, 2]]), s=-w10)
+|    for i13, (a14, b15) in enumerate([(C7, (w10 + w10)), ((w10 * w10), (24e-1 // 1.5))]):
+|        d = intersect(d, box(move(move(p, (b15, 0.3, C7)), (1.6, 3, 5)), 1.23,
+|          max(0.3, min(V2 @ np.array([2.8, C7, b15]), 1.6)), 0.72,
+| chamfer=0.1) - 1)
+|    return d
+at 1 1 8 2 12 2 15 1 17 3 24 1 29 3 33 1 40 1 47 3 51 1 58 1
+values 20
+0x1.f473aa8a84504p+2
+0x1.dd62e85b11226p+2
+0x1.0f0f43acc6ceep+3
+0x1.07b96f497bf7ap+3
+0x1.181c1d72a554ap+3
+0x1.ed21fd2c39d48p+2
+0x1.ad85c8f360529p+2
+0x1.a061bead82052p+2
+0x1.bbabc696bc1d1p+2
+0x1.5ac6a8806dafp+2
+0x1.1901551701379p+2
+0x1.61d7fdcd1f725p+2
+0x1.ddb43ce8dce5cp+2
+0x1.2c16c4bf48eb3p+3
+0x1.4e08462c5e72cp+2
+0x1.04fc90915a287p+3
+0x1.e39b4bedc2096p+2
+0x1.f6e855befe184p+2
+0x1.533edec2bbea5p+2
+0x1.078e7c25b35d4p+3
+end
+
+case random_52
+overlap 0x0p+0
+|# made by random_programs.py
+|A1 = 5 + 2.0 * 3 #
+|def f2(a, b, c=.50):
+|  t3 = 4 + a  # it's here
+|  if (a <= 3):
+|      return np.array([c, a, 3.0])[::-1]
+|  return np.array([b, c, t3])
+|def f4(a, b=25e-1):
+|  t5 = A1 #
+|  if ((a < b) and (t5 >= b)): t5 = t5
+|  elif (not (t5 >= a)): t5 -= 0.71
+|  else: t5 *= 0.5; t5 += 1
+|  return (2.0 + A1)*-np.array([3, b, A1])
+|def g6(q, r=3, s=4):
+|  x, y, z = q[:,0], q[:,1], q[:,2]
+|  w = np.radians(z + 2.0)  # a note: (
+|  return np.log(abs(q[:, 2]) + 1) - A1
+|def sdf(p):
+|  d = extrude(p, [((abs(A1) % 1.3 + 0.25)*np.cos(2*np.pi*k7/6), (1 + 0.2*(k7 % 2))*np.sin(2*np.pi*k7/6)) for k7 in range(6)],
+|          np.clip(A1, 0.3, 1.5)) #
+|  d = d + 0.1 * cylinder(p, 0.48, h=0.65)
+|  parts8 = [cylinder(p, abs(i9) % 1.3 + 0.25, max(0.3, min(A1 - i9, 1.6)),
+|      round=0.1) for i9 in range(3)]
+|  d = union(np.min(parts8, axis=0), d)
+|  d += 0.1*np.floor(d)
+|  for i10, (a11, b12) in enumerate([((2.14/(abs(A1) + 1)), np.hypot(A1, A1)), (A1, (2.5 + A1)), ((1 // 0.7), 2)]):
+|      d = cut(d, ellipsoid(p, 1.72, 1.09, 1.64))  # a note: (
+|  return 0.8*d
+at 0 1 2 2 7 1 15 1 22 1 24 1 26 1 28 2 31 2 34 1 36 2 42 2 47 1 49 1 51 1
+values 20
+0x1.92577bcd5b672p-2
+0x1.2c8d1fb1d41f8p+0
+0x1.a533108c4fe5dp-1
+0x1.5e8ec8b779f9p+0
+0x1.2c73654f8b72cp-1
+0x1.dbb58c9912b2fp+0
+0x1.8b0398d4fdf3cp-3
+0x1.330a865abcc8ap+0
+0x1.39c700a8df14p-1
+0x1.1332c7b78e89ep+1
+0x1.92c97767c0a35p+0
+0x1.050f634c1a83ap-2
+0x1.9286036badaf8p-1
+0x1.11bce819d35b4p+1
+0x1.4b89eb400796ap+0
+0x1.20aec7fa01737p+1
+0x1.47c1ec57b74e4p-1
+0x1.e1a663baa20d5p+0
+0x1.81d6d47ae1479p-3
+0x1.7c61263ece1f7p+0
+end
+
+case random_53
+overlap 0x0p+0
+|# made by random_programs.py
+|A1 = (3./(abs(3) + 0.5)) #
+|def f2(a, b):
+|    """Known values only"""
+|    t3 = np.dot((2.6, A1, A1), [a, b, a])
+|    if 4 < 0.16 <= b:
+|        return abs(b)
+|    return (abs(a) + 0.5) ** (-2)
+|C4 = 0.97
+|def g5(p, r, s=4e-1):
+|    (x, y), z = (p[:,0], p[:,1]), p[:,2]
+|    return box(move(p, [0, r, C4]), 0.65, 0.25, np.clip(A1, 0.3, 1.5))
+|def g6(q, r, s=.33):
+|    x = q[:,0]; y = q[:,1]; z = q[:,2]
+|    return np.stack([np.mod(x, -1.3), y if s < 2 else z, x - 4], axis=1)
+|def sdf(p):
+|    d = cylinder(g6(p + np.array([0.3, A1, A1]), A1 / (abs(C4) + 1), C4 - 2.56), 1.72, h=0.86)
+|    for i7, (a8, b9) in enumerate([((C4 * A1), np.sum([A1 for k10 in range(3, 0, -1)])), (np.array([C4, A1, 2.1])[-1], 4)]):
+|      d = union(cylinder(p, 0.4 + 0.3*np.sin(C4) ** 2, max(0.3, min(0.72 - C4, 1.6))), d) #
+|    for i11 in range(3):
+|        d = cut(d, cone(turn(p, 'z', 90), ((3 - A1), abs(C4), np.sign(C4)),  # more
+|           [(np.array([A1, A1, A1]) @ np.array([.97, C4, C4])),  # more
+|      C4, (A1 * A1)], 1.69, max(0.3, min((-A1**2), 1.6)))) #
+|    for i12, (a13, b14) in enumerate([((A1 - 2.), (C4 // 1.5)), (np.sign(12e-1), (1.25 - 0.8)), (2., f2(0, 1))]):
+|        d = smooth_union(d, g5(p, r=np.cos(a13)), 1.64)  # it's here
+>    return d
+at 0 1 5 2 9 2 12 2 19 1 21 1 27 1 30 1 34 1 37 2 41 2 48 2 54 1 59 1
+values 20
+0x1.73f04faefcc51p-1
+0x1.9f8ff6ffb3248p-1
+0x1.13662538ad97cp+1
+0x1.53c67bebb4d45p+0
+-0x1.2f6906cffc2cep-2
+0x1.990cb9b724647p-1
+0x1.a1b70051eb853p+0
+-0x1.a52d19b10d89ep-2
+0x1.7f2368b0e579ap-1
+0x1.28dc0b1a9f7dep+1
+0x1.2f8e071820178p+0
+0x1.ee3c799bc1736p-1
+0x1.ccb1264a7e1d3p-1
+0x1.07975ea7afaeep+1
+0x1.812d019da5e4dp+0
+0x1.7df7e2d8347a8p+1
+0x1.279c284e1d4b8p+0
+0x1.887286c309f81p-1
+0x1.1d1ad5d13c869p+0
+0x1.d21ef81cae41fp+0
+end
+
+case random_54
+overlap 0x1p-7
+|# made by random_programs.py
+|V1 = np.array([1 - 5, np.abs(2.36), 1.6])  # it's here
+|B2 = 4 - 3.0 + np.sum([k3 for k3 in [0.5, 1, 2]])
+|def f4(a, b, c=2.0):
+|    t5 = max((4 for k6 in range(1, 4)))
+|    if (c != c): t5 = V1[0]
+|    elif ((4 < a) and (b == t5)): t5 -= B2
+|    else: t5 *= 0.5; t5 += 1
+|    return np.cos(1)
+|def g7(q, r=4):
+|  w = np.where(q[:, 2] > B2, q[:, -1], q[:, 0]) * -r #
+|  return np.stack([np.abs(q[:, 0]), box(q, 0.74, 0.5, 0.91, 0.02, 0.08),
+|   w*w], axis=1)
+|def sdf(p):
+|    x, y, z = p[:,0], p[:,1], p[:,2]
+|    w8 = (B2/(abs(np.sin(.54)) + 0.5))  # a note: (
+|    d = cylinder(g7(move(p, (0.96, w8, B2))), 0.67, 0.4 + 0.3 * np.sin(w8) ** 2)
+|    for i9 in range(1, 4):
+|      d = smooth_cut(d, sphere(turn(mirror(p, 'z'), 'y', -50), 0.96), 1.11)  # a note: (
+|    path10 = []; radii11 = []
+|    for i12 in range(4):
+|        path10.append((B2, 3, w8))
+|        radii11.append(0.25)
+|    d = intersect(d, sweep(p, path10, radii11) - 1) #
+|    parts13 = [extrude(p, [(1.2, 0), (1.2, -1), (-1, -1)], max(0.3, min(np.max(radii11),
+|     1.6))) for i14 in range(1, 6, 2)] #
+|    d = intersect(d, np.min(parts13, axis=0) - 1)  # a note: (
+|    return 0.8*d
+at 0 2 4 1 7 1 10 1 15 4 21 3 25 1 29 1 32 1 35 2 47 3
+values 20
+0x1.9093ec970faf6p+3
+0x1.730720847bdb9p+6
+0x1.95e9baa915ce2p+3
+0x1.70a1ac604fb84p+5
+0x1.8c6917bbc139bp+3
+0x1.8eff2239f6616p+3
+0x1.899d5e934e242p+3
+0x1.1369e74e8e6b7p+2
+0x1.86e691bf648b2p+3
+0x1.61bb110f6ef4cp+6
+0x1.dfe329c46c63dp+2
+0x1.10ec01762c067p+4
+0x1.385048cdf5f87p+4
+0x1.2e44e9811985p+4
+0x1.5858dfd32871p+2
+0x1.701c27a037509p+5
+0x1.8aa0aec12d138p+7
+0x1.5aefa3e590358p+2
+0x1.0bc19ef1f3e9bp+7
+0x1.4b306ef027d3bp+2
+end
+
+case random_55
+overlap 0x1.0c6f7a0b5ed8dp-20
+|# made by random_programs.py
+|L1 = [-np.minimum(0, 2) for k2 in range(4)]
+|B3 = np.radians(1.0) - 2.0  # a note: (
+|B4 = 1  # it's here
+|def sdf(p):
+|    w5 = min((3 for k6 in range(3)))
+|    w7 = max((k8 for k8 in range(1, 4)))
+|    d = sphere(np.stack([p[:,0], extrude(p, [(1.12*np.cos(2*np.pi*k9/5),
+|      (1 + 0.2*(k9 % 2))*np.sin(2*np.pi*k9/5)) for k9 in range(5)],  # more
+|         1.42), (p[:,0] if (w7 > B4) else p[:,2])], axis=1), 1.70)
+|    for i10, (a11, b12) in enumerate([((.92 + B4), max(3. for k13 in range(1, 4))), ((1. if (w5 == .43) else w7), w7)]):
+|        d = smooth_cut(d, box(move(move(p, (B4, B4, .11)), (w7, B4, B3)),
+| 1.53, max(0.3, min(np.sum([b12 for k14 in range(1, 6, 2)]), 1.6)),
+|            (0.4 + 0.3*np.sin(a11)**2), chamfer=0.1, round=0.05),
+|            1.49)
+|    path15 = []; radii16 = []
+|    for i17 in range(5):
+|        path15.append([w5, w5, B4])
+|        radii16.append((abs(w7) % 1.3 + 0.25))
+|    d = np.minimum(d, sweep(p, path15, radii16))  # it's here
+|    d = d + 0.1 * (((d <= d) & (w7 != w7)) * np.dot(p, [0.62, w7, w7]) / (abs(np.where((p[:,  # more
+|     -1] > d) & ((p[:, 1] <= w5) | (d < 0.2)), max((2 for k18 in range(2))),
+|  d % 1.5)) + 1))
+>    return np.maximum(d, -p[:,2] - 1)
+at 2 2 6 1 8 1 20 1 28 1 36 1 38 1 40 6 51 4 56 2
+values 20
+0x1.820c3355e3a3ep-1
+-0x1.4b2c343333333p+0
+0x1.53b34p+0
+-0x1p+0
+0x1.8844264602f1ep-1
+-0x1.e17bf2f47e416p-1
+0x1.c5e4839099a8p+1
+0x1.5c465cbd2436bp+0
+0x1.5a0c66ee50c38p-1
+0x1.325a9a42af964p+1
+0x1.7d0ffb29d709ep+1
+0x1.a97834077aea2p-1
+0x1.afe2b87505d64p-2
+0x1.8a61d09ac0a34p-2
+0x1.39178eb2bb38p-3
+0x1.6f32abb8a0c88p+0
+0x1.b9fda8p-2
+-0x1.335ep-2
+0x1.4aa0a4p+0
+0x1.22c188p-2
+end
+
+case random_56
+overlap 0x1.0c6f7a0b5ed8dp-20
+|L1 = [k2 for k2 in range(5)]
+|V3 = np.floor(np.array([2.0, 1.21, 3])) - [0.2, 0, 0] #
+|def f4(a, b=2):
+|    t5 = np.abs(0.1) #
+|    return V3
+|def g6(p, r, s=3):
+|    return box(move(p, (1.52, s, s)), abs(s) % 1.3 + 0.25, 1.78, max(0.3, min(r, 1.6)))
+|def sdf(p):
+|    x, y, z = p[:,0], p[:,1], p[:,2]
+|    w7 = 5 #
+|    v8 = move(p, (4, w7, 1))
+|    d = box(v8, np.clip(w7, 0.3, 1.5), np.clip(w7, 0.3, 1.5), 1.47) #
+|    for i9 in range(4, 0, -2):
+|        a10 = 40 * i9 + 1.51  # a note: (
+|        d = union(d, extrude(turn(v8, 'x', 20*(0.33 - a10)), [(-1, 1), (0.3,
+|           1.4), (0.1, 0.2), (1.2, 0), (1.2, -1), (-1, -1)], 0.77))
+|    path11 = []; radii12 = []
+|    for i13 in range(3):
+|      path11.append((w7, w7, .83))
+|      radii12.append(1.07)
+|    d = smooth_cut(d, sweep(v8, path11, radii12), 1.26) #
+|    for i14 in range(4, 0, -2):
+|        d = union(d, ellipsoid(move(p, (w7, 0, 4)) + np.array([w7, 2.7, w7]), 1.01, 1.66, 1.14))
+|    return d
+at 2 1 4 1 10 1 12 2 15 1 19 1 21 3 25 1 27 1 30 1 35 1 38 1 40 2 44 1 48 2
+values 20
+0x1.3d9fc2c17590ap-1
+0x1.b3a47e45a042p-5
+0x1.b36b4917ea0e8p-1
+-0x1.92cfccf9735c1p-3
+0x1.0b54dae66db58p+1
+0x1.0adae20497739p+0
+0x1.4b075b8d6ecdbp+0
+0x1.c57d8591748e3p+0
+0x1.e8aecd6261059p-1
+0x1.099ec20930b03p+0
+0x1.01ed350a7ee5fp+1
+0x1.86d2fca6090ap+1
+0x1.918e848cd21d2p+1
+0x1.535cde71da08fp+1
+0x1.509025a844dbdp+0
+0x1.0bee311822bc6p+1
+0x1.81b9fc5f1ac62p+1
+0x1.264c84e0769acp-3
+0x1.658a5a4767c6ap+1
+0x1.420aeb8101bedp-1
+end
+
+case random_57
+overlap 0x1p-7
+|# made by random_programs.py
+|L1 = [np.linalg.norm([0.62, 5, 1.0]) + 3 for k2 in range(4)]
+|def f3(a, b=24e-1, c=4):
+|    t4 = c if 0.46 >= b else 1.0
+|    if ((c <= a) or (14e-1 < a)):
+|        return c
+|    return np.sum([b for k5 in (1, 2.5)])
+|def f6(a):
+|  t7 = a / (abs(a) + 0.5)
+|  if t7 == t7:
+|      return 1.4 ** 2
+|  return (abs((t7 - a)) + 0.5)**(-1)
+|C8 = (1 * np.ceil(5))
+|def sdf(p):
+|    x, y, z = p[:,0], p[:,1], p[:,2]
+|    v9 = p  # it's here
+|    u10 = v9[:, 2]
+|    d = cone(p, (C8 - C8, C8, float(C8)), (np.dot([C8, C8, 0], [C8, C8,  # more
+|      C8]), f6(C8), np.sum([3 for k11 in L1])), max(0.3, min(np.sum([k12 for k12 in range(3)]),  # more
+| 1.6)), 1.19)
+|    path13 = []; radii14 = []
+|    for i15 in range(5):
+|        path13.append([C8, C8, 4])
+|        radii14.append(1.05)
+|    d = union(sweep(p, path13, radii14), d)  # a note: (
+|    parts16 = [sweep(v9, [path13[1], [C8, C8, i17], path13[0]], [0.92, 0.72,
+|           0.4 + 0.3*np.sin(i17) ** 2]) for i17 in range(3, 0,
+|       -1)]
+|    d = union(d, union(*parts16))  # a note: (
+|    return d + 1
+at 4 1 18 1 22 2 26 3 30 1 33 2 43 1 52 2 55 2 64 2 70 1 72 1 77 1
+values 20
+0x1.f3ec90d156892p+2
+0x1.8f2fb01a30a8cp+2
+0x1.1f1171625135ap+3
+0x1.db1594f2ab9d2p+2
+0x1.db4dab147b3bp+2
+0x1.eed6d96ccda9ap+2
+0x1.8897bfd1b519ap+2
+0x1.190e3ef35a3ep+2
+0x1.ffb86843081d6p+2
+0x1.3b8d65ea928aep+2
+0x1.9c287f8d155e8p+2
+0x1.31a4ae4d9dbd6p+2
+0x1.1a714db88e208p+3
+0x1.833eaf5ba78a1p+2
+0x1.afe8ff67e3ce7p+2
+0x1.7fa9ceb2a2e28p+2
+0x1.452de32d28f12p+3
+0x1.dddbb02127bp+2
+0x1.6641ac8a5483ep+1
+0x1.19358e44e0a4ep+3
+end
+
+case random_58
+overlap 0x1.0c6f7a0b5ed8dp-20
+|# made by random_programs.py
+|L1 = [np.floor(2.0) for k2 in range(5)]
+|A3 = int(1.4)
+|B4 = np.sqrt(abs(L1[-1]))
+|def sdf(p):
+|    u5 = p[:, 1]
+|    d = ellipsoid(p, 0.65, abs(B4) % 1.3 + 0.25, 0.76)
+|    for i6 in range(4, 0, -2):
+|        a7 = 72 * i6 + -2.3  # a note: (
+|        d = cut(d, cylinder(np.stack([d + 0.5*((d < p[:, 0]) & (d < d)), p[:,
+|          0] + B4, (u5 > u5)*p[:, 1]], axis=1), 0.4 + 0.3*np.sin(B4) ** 2,  # more
+|  h=abs(A3) % 1.3 + 0.25, chamfer=0.1)) #
+|    # next
+|    return d
+at 2 1 7 1 15 1 18 2 30 3 34 1 36 1 41 1 46 1 50 2 53 1 59 1 61 1 63 1 68 1 70 1
+values 20
+0x1.16d5dd8f30342p+1
+0x1.279f7f53e3db1p+1
+0x1.2bc696b851eb8p-3
+0x1.b15f9fc695eacp-4
+-0x1.74f4666c9bcp-2
+0x1.109b5170255a6p+1
+0x1.4c7581bb4204ep+1
+0x1.e7268017ee296p-1
+0x1.d3f5f2854ff41p+0
+0x1.9e3d9147e345ap+1
+0x1.144132e0a104ep+1
+0x1.6c050fdb66445p+1
+0x1.7cb2320817411p+0
+0x1.4aba1b2c55495p+1
+0x1.edc43a94d1accp+0
+0x1.761da325966a4p+1
+0x1.3af3c123432a6p+1
+0x1.b7369a313089fp+1
+0x1.9e0739ad48f67p+1
+0x1.4acd03523eb97p+1
+end
+
+case random_59
+overlap 0x0p+0
+|L1 = [k2 for k2 in range(4)]  # it's here
+|A3 = min((k4 for k4 in range(1, 4))) + -0.12 ** 2 #
+|V5 = np.array([0, A3, A3])
+|def f6(a, b, c=0):
+|    t7 = np.sum([b for k8 in L1])  # a note: (
+|    if t7 != a:
+|        return b
+|    return A3 - t7
+|def g9(q, r):
+|    (x, y), z = (q[:,0], q[:,1]), q[:,2]
+|    return box(turn(q, 'z', 20 * r), np.clip(A3, 0.3, 1.5), abs(A3) % 1.3 + 0.25,  # more
+|   max(0.3, min(5, 1.6)), chamfer=0.1, round=0.05)
+|def sdf(p):
+|  d = cylinder(turn(turn(p, 'z', A3), 'z', -50), 0.4 + 0.3 * np.sin(A3) ** 2, 1.18)
+|  for i10 in range(1, 4):
+|    d = intersect(d, extrude(np.stack([p[:, 1] + d, np.where((p[:, 0] < p[:,  # more
+|         -1]) * (p[:, 1] > d), d, d), d + 0.7], axis=1), [(0.1,
+| 0.2), (1.2, 0), (1.2, -1), (-1, -1)], 0.8) - 1)  # it's here
+|  parts11 = [sphere(turn(p, 'y', np.ceil(i12)), np.clip(A3, 0.3, 1.5)) for i12 in range(1,
+|     6, 2)]
+|  d = cut(d, union(*parts11))  # it's here
+|  for i13, (a14, b15) in enumerate([((A3 + 11e-1), (A3 + A3)), (np.array([0, A3, 4])[0], (0.41)**2), ((A3 - A3), 1.21)]):
+|    d = cut(d, box(p, np.clip(A3, 0.3, 1.5), 1.43, 0.22, 0.05))
+|  parts16 = [sphere(p, max(0.3, min(A3 / (abs(A3) + 1), 1.6))) for i17 in L1]
+|  d = np.minimum(d, parts16[-1])
+|  
+|  return d
+at 2 1 4 2 12 1 15 2 18 1 20 1 23 1 26 1 29 2 39 1 44 1 47 1 50 2 53 1 55 1 59 1
+values 20
+0x1.01291b2230c13p+1
+0x1.27c9aa3fb1f48p+0
+0x1.d012043fb1f4ap+0
+0x1.6e6ae1b1a6ef1p-1
+0x1.43f7c63d70a3ep-2
+-0x1.a6b7a1834cf1cp-2
+0x1.f3cdbd51eeb08p-3
+0x1.41fb1ede0877cp+1
+0x1.7f3a9e76102dbp+0
+0x1.102dbdcebc592p+1
+0x1.b2a619c3a2b98p+1
+0x1.04b57fa9f0b4ap+1
+0x1.4e067789fd1aep+0
+0x1.fe574f105aba6p+0
+0x1.8bb6aa2eaf178p+1
+0x1.730eccbee7934p+0
+0x1.61fde1bf69884p+1
+0x1.9d10c6e63404bp+0
+0x1.c7a3a7663fep+1
+0x1.724ef4461d112p+1
+end

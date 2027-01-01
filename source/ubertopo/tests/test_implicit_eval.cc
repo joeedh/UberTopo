@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cstring>
+#include <limits>
 #include <memory>
 
 #include "litestl/tests/test_harness.h"
@@ -74,7 +75,7 @@ void test_reference_values(const Loaded &m)
     log.check(off <= 1e-9, [&] { fprintf(stderr, "%s point %d: %g, not %g", m.file.name.c_str(), i, v[i], m.file.value[i]); });
   }
   printf("%s: largest difference %.1e of the model's size\n", m.file.name.c_str(), worst);
-  log.finish();
+  test_assert(log.finish());
 }
 
 /* ---- check 2 ---- */
@@ -144,6 +145,20 @@ Formula single(Random &r, Op op, Vector<double> &special)
     case Op::mul:
       f.add(op, x, r.coin() ? x : y);
       return f;
+    case Op::floor:
+      for (int i = -3; i <= 3; i++) {
+        special.append(i);
+      }
+      f.add(op, r.coin() ? x : f.add(Op::mul, x, f.constant(r.magnitude(0, 20))));
+      return f;
+    case Op::log:
+      special.append(1);
+      f.add(op, x);
+      return f;
+    case Op::pow:
+      special.append(1);
+      f.pow(r.coin() ? x : f.add(Op::abs, x), r.one_in(3) ? r.magnitude(-3, 2) : r.between(0.3, 4));
+      return f;
     case Op::sin:
     case Op::cos:
       for (int i = -4; i <= 4; i++) {
@@ -191,21 +206,24 @@ void test_single_operations()
       }
     }
     /* Only these may give up, and none of them often. */
-    const bool may_give_up = Op(op) == Op::div || Op(op) == Op::sqrt || Op(op) == Op::sin || Op(op) == Op::cos;
+    const bool may_give_up = Op(op) == Op::div || Op(op) == Op::sqrt || Op(op) == Op::sin || Op(op) == Op::cos ||
+                             Op(op) == Op::log || Op(op) == Op::pow;
     test_assert(bounded > all / 4 && (may_give_up || bounded == all));
   }
-  log.finish();
+  test_assert(log.finish());
 }
 
 /** Nothing may be decided by a node that could give not-a-number. */
 void test_not_a_number()
 {
   const Box box{{-1, 1, 1}, {1, 2, 2}};
-  for (const int kind : {0, 1, 2}) {
+  for (const int kind : {0, 1, 2, 3, 4}) {
     Formula f;
     const int32_t x = f.add(Op::x), y = f.add(Op::y);
     const int32_t bad = kind == 0   ? f.add(Op::sqrt, x)
                         : kind == 1 ? f.add(Op::div, y, x)
+                        : kind == 3 ? f.add(Op::log, x)
+                        : kind == 4 ? f.pow(x, 2)
                                     : f.add(Op::sin, f.add(Op::mul, y, f.constant(1e7)));
     const int32_t wave = f.add(Op::cos, bad);
     const int32_t least = f.add(Op::min, wave, f.constant(-5));  /* would be -5 if cos were in [-1, 1] */
@@ -220,7 +238,7 @@ void test_not_a_number()
     }
     Graph child;
     evaluator.shorten(child);
-    test_assert(child.nodes.size() == size_t(f.root + 1) - (kind == 1 ? 0 : kind == 0 ? 1 : 1));
+    test_assert(child.nodes.size() == size_t(f.root + 1) - (kind == 1 ? 0 : 1));
   }
 }
 
@@ -267,7 +285,7 @@ void test_model_intervals(const Loaded &m, Random &r)
       check_intervals(log, evaluator, m.model.graph(), box, points, m.file.name.c_str());
     }
   }
-  log.finish();
+  test_assert(log.finish());
 }
 
 /* ---- check 4 ---- */
@@ -347,7 +365,7 @@ void test_random_graphs(int64_t rounds, uint64_t seed)
   printf("random graphs: %.0f %% of the nodes are left\n", 100.0 * double(nodes_after) / double(nodes_before));
   test_assert(nodes_after < nodes_before * 6 / 10);
   bits.finish();
-  log.finish();
+  test_assert(log.finish());
 }
 
 /** The corners of a block, and the points beside them where the differences for slopes are taken. */
@@ -409,7 +427,7 @@ void test_model_bits(const Loaded &m, Random &r)
   printf("%s: %d blocks, %.0f %% of the nodes and parts are left\n", m.file.name.c_str(), blocks, 100 * share / blocks);
   test_assert(blocks >= std::min(int(cases(40)), 20));
   test_assert(share / blocks < 0.5);
-  log.finish();
+  test_assert(log.finish());
 }
 
 /** The box lies between two parts of a sweep or an outline, on its diagonal. The part that is farther from the middle by
@@ -472,7 +490,7 @@ void test_parts_on_both_sides()
     farther_wins += b - a > radius && std::fabs(v - (b - radius)) < 1e-9;
   }
   test_assert(farther_wins > int(cases(400)) / 4);
-  log.finish();
+  test_assert(log.finish());
 }
 
 /** An extrude whose y is exp() of a distance. A distance's interval comes from the middle of the box, so that of a flat
@@ -501,7 +519,7 @@ void test_interval_beyond_parent()
   points.add(0, 1, 1);
   points.add(-1, 0.999, 1);
   check_intervals(log, evaluator, child, part, points, "part of the box");
-  log.finish();
+  test_assert(log.finish());
 }
 
 /** An outline with a vertex 5e-5 cells above a block. The points for slopes at the top of the block are above it, where
@@ -531,7 +549,152 @@ void test_corner_in_margin()
   double v;
   evaluator.values(child, &points.x[0], &points.y[1], &points.z[0], 1, &v);
   test_assert(std::fabs(v + 1) < 1e-12); /* 1 inside of the edge at x = -1 */
-  log.finish();
+  test_assert(log.finish());
+}
+
+/* ---- floor, log and pow ---- */
+
+/** @p op of x. @p exponent is only for pow. */
+struct OfX {
+  Model model;
+  Evaluator evaluator;
+
+  explicit OfX(Op op, double exponent = 0) : evaluator(built(model, op, exponent)) {}
+
+  double value(double x)
+  {
+    const double other = 0;
+    double v;
+    evaluator.values(model.graph(), &x, &other, &other, 1, &v);
+    return v;
+  }
+  Interval interval(double lo, double hi)
+  {
+    return evaluator.bound(model.graph(), {{lo, 0, 0}, {hi, 0, 0}});
+  }
+
+private:
+  static const Model &built(Model &model, Op op, double exponent)
+  {
+    Formula f;
+    const int32_t x = f.add(Op::x);
+    op == Op::pow ? f.pow(x, exponent) : f.add(op, x);
+    test_assert(!model.build(f));
+    return model;
+  }
+};
+
+constexpr double kInfinity = std::numeric_limits<double>::infinity();
+constexpr double kLargest = std::numeric_limits<double>::max(), kSmallest = 5e-324;
+
+void test_floor()
+{
+  OfX floor(Op::floor);
+  const double known[][2] = {{0.0, 0.0},                 {-0.0, -0.0},
+                             {0.3, 0},                   {-0.3, -1},
+                             {2, 2},                     {-2, -2},
+                             {kSmallest, 0},             {-kSmallest, -1},
+                             {0x1p52 - 0.5, 0x1p52 - 1}, {-0x1p52 + 0.5, -0x1p52},
+                             {kLargest, kLargest},       {-kLargest, -kLargest},
+                             {kInfinity, kInfinity},     {-kInfinity, -kInfinity},
+                             {NAN, NAN}};
+  for (const auto &[x, expected] : known) {
+    test_assert(same(floor.value(x), expected));
+  }
+  const auto is = [&](double lo, double hi, double floor_lo, double floor_hi) {
+    const Interval v = floor.interval(lo, hi);
+    return v.lo == floor_lo && v.hi == floor_hi;
+  };
+  test_assert(is(0.2, 0.8, 0, 0) && is(-0.5, 2.7, -1, 2) && is(-0.0, 1, 0, 1) && is(-3, -2.5, -3, -3));
+  test_assert(!floor.interval(0, kInfinity).bounded());
+}
+
+void test_log()
+{
+  OfX log(Op::log);
+  test_assert(same(log.value(1), 0.0) && log.value(0) == -kInfinity && log.value(-0.0) == -kInfinity);
+  test_assert(std::isnan(log.value(-kSmallest)) && std::isnan(log.value(-1)) && std::isnan(log.value(NAN)));
+  test_assert(log.value(kInfinity) == kInfinity);
+  test_assert(std::fabs(log.value(2) - 0.6931471805599453) < 1e-15);
+  test_assert(std::fabs(log.value(kSmallest) + 744.4400719213812) < 1e-12);
+  test_assert(std::fabs(log.value(kLargest) - 709.782712893384) < 1e-12);
+
+  for (const double lo : {0.0, -0.0, -kSmallest, -1.0}) {
+    const Interval v = log.interval(lo, 1);
+    test_assert(v.lo == -kInfinity && v.hi == kInfinity);
+  }
+  test_assert(log.interval(kSmallest, kLargest).bounded());
+  const Interval v = log.interval(0.5, 2);
+  test_assert(v.lo < -0.6931471805599453 && v.lo > -0.69314718056 && v.hi > 0.6931471805599453 && v.hi < 0.69314718056);
+  test_assert(log.interval(1.001, 2).lo > 0 && log.interval(0.5, 0.999).hi < 0);
+}
+
+void test_pow()
+{
+  for (const double exponent : {kSmallest, 0.01, 0.5, 1.0, 2.0, 2.5, 1e3, kLargest}) {
+    OfX pow(Op::pow, exponent);
+    test_assert(same(pow.value(0), 0.0) && same(pow.value(-0.0), 0.0) && pow.value(1) == 1);
+    test_assert(std::isnan(pow.value(-kSmallest)) && std::isnan(pow.value(-2)) && std::isnan(pow.value(NAN)));
+    test_assert(pow.value(kInfinity) == kInfinity);
+    /* 0 is as good as any other place, but nothing is known below it */
+    const Interval v = pow.interval(0, 1);
+    test_assert(v.lo == 0 && v.hi >= 1 && v.hi < 1 + 1e-11);
+    test_assert(pow.interval(-0.0, 1).bounded() && pow.interval(0, 0).hi < 1e-299);
+    test_assert(!pow.interval(-kSmallest, 1).bounded() && !pow.interval(-2, -1).bounded());
+  }
+  OfX square(Op::pow, 2), root(Op::pow, 0.5);
+  test_assert(square.value(1e-200) == 0 && square.value(1e200) == kInfinity);
+  test_assert(square.interval(1e-200, 1e-190).bounded() && !square.interval(1, 1e200).bounded());
+  FailureLog log("pow");
+  Random r(17);
+  for (int i = 0; i < int(cases(4000)); i++) {
+    const double a = r.magnitude(-140, 150); /* the square is far above the least error */
+    for (OfX *pow : {&square, &root}) {
+      const double exact = pow == &square ? a * a : std::sqrt(a);
+      const Interval v = pow->interval(a, a);
+      log.count_case();
+      log.check(std::fabs(pow->value(a) - exact) <= 6e-13 * exact, [&] { fprintf(stderr, "value at %a", a); });
+      log.check(v.lo < exact && v.hi > exact && v.hi - v.lo < 1e-11 * exact,
+                [&] { fprintf(stderr, "interval at %a", a); });
+    }
+  }
+  test_assert(log.finish());
+}
+
+/** Zeros, infinities and the like give the same bits alone and between others. */
+void test_special_values()
+{
+  FailureLog log("special values");
+  Points points;
+  for (int i = 0; i < 3; i++) {
+    for (const double x : {0.0, kSmallest, 0.3, 1.0, 2.5, 0x1p52 - 0.5, kLargest, kInfinity, double(NAN)}) {
+      points.add(x, 0, 0);
+      points.add(-x, 0, 0);
+    }
+  }
+  for (const Op op : {Op::floor, Op::log, Op::pow}) {
+    OfX f(op, 2.5);
+    check_same_bits(log, f.evaluator, f.model.graph(), f.model.graph(), points, "special values", true);
+  }
+  test_assert(log.finish());
+}
+
+/** Blocks that touch the planes through the middle of a superellipsoid. */
+void test_superellipsoid()
+{
+  Formula f;
+  const auto term = [&](Op axis, double size) {
+    return f.pow(f.add(Op::abs, f.add(Op::div, f.add(axis), f.constant(size))), 2.5);
+  };
+  const int32_t x = term(Op::x, 1), y = term(Op::y, 2), z = term(Op::z, 3);
+  f.add(Op::sub, f.add(Op::add, f.add(Op::add, x, y), z), f.constant(1));
+  Model model;
+  test_assert(!model.build(f));
+  Evaluator evaluator(model);
+  test_assert(evaluator.bound(model.graph(), {{0, 0, 0}, {0.5, 0.5, 0.5}}).hi < 0);
+  test_assert(evaluator.bound(model.graph(), {{-0.5, -0.5, -0.5}, {0.5, 0.5, 0.5}}).hi < 0);
+  test_assert(evaluator.bound(model.graph(), {{0, 0, 3.1}, {0.5, 0.5, 3.5}}).lo > 0);
+  test_assert(evaluator.bound(model.graph(), {{0, 0, 2.9}, {0.5, 0.5, 3.1}}).has_zero());
 }
 
 /* ---- check 5 ---- */
@@ -620,6 +783,24 @@ void test_input_check()
   test_assert(refused([](Formula &f, int32_t x, int32_t y, int32_t) { f.add(Op::mod, x, y); }));
   test_assert(refused([](Formula &f, int32_t x, int32_t, int32_t) { f.add(Op::mod, x, f.constant(0)); }));
   test_assert(!refused([](Formula &f, int32_t x, int32_t, int32_t) { f.add(Op::mod, x, f.constant(2)); }));
+  /* functions with and without a number */
+  const auto pow = [&](litestl::util::span<const double> v) {
+    return refused([&](Formula &f, int32_t x, int32_t, int32_t) { f.add(Op::pow, x, -1, -1, v); });
+  };
+  for (const double exponent : {0.0, -0.0, -1.0, -kInfinity, kInfinity, double(NAN)}) {
+    test_assert(pow({&exponent, 1}));
+  }
+  for (const double exponent : {kSmallest, 1.0, 2.5, kLargest}) {
+    test_assert(!pow({&exponent, 1}));
+  }
+  const double two[2] = {2, 2};
+  test_assert(pow({}) && pow(two));
+  test_assert(refused([](Formula &f, int32_t, int32_t, int32_t) { f.pow(-1, 2); }));
+  for (const Op op : {Op::floor, Op::log}) {
+    test_assert(!refused([&](Formula &f, int32_t x, int32_t, int32_t) { f.add(op, x); }));
+    test_assert(refused([&](Formula &f, int32_t x, int32_t, int32_t) { f.add(op, x, -1, -1, {two, 1}); }));
+    test_assert(refused([&](Formula &f, int32_t x, int32_t y, int32_t) { f.add(op, x, y); }));
+  }
   /* marks */
   for (const double part : {-1.0, 0.5, 2147483648.0, double(NAN)}) {
     test_assert(refused([&](Formula &f, int32_t x, int32_t, int32_t) { f.add(Op::mark, x, -1, -1, {&part, 1}); }));
@@ -634,12 +815,32 @@ void test_input_check()
   test_assert(shape(Op::extrude, {1, 0, 0, 1, 0, 1, 0, 0, 1}));
   test_assert(shape(Op::extrude, {1, 0, 0, 1, 0, 0, 1, 0, 0})); /* the first vertex again at the end */
   Op op;
-  for (const char *name : {"log", "asin", "acos", "pow", "floor", "sign", ""}) {
+  for (const char *name : {"asin", "acos", "ceil", "sign", "Log", ""}) {
     test_assert(!op_from_name(name, op));
   }
   for (int i = 0; i < ubertopo::implicit::kOpCount; i++) {
     test_assert(op_from_name(op_name(Op(i)), op) && op == Op(i));
   }
+}
+
+/** The three in the text of a graph. */
+void test_text()
+{
+  const std::string text = "x\npow 0 2.5\nlog 1\nfloor 2\n";
+  detail::Words words(text);
+  Formula f;
+  for (int i = 0; i < 4; i++) {
+    test_assert(detail::read_node(words, f));
+  }
+  test_assert(words.word().empty());
+  test_assert(f.nodes[1].op == Op::pow && f.nodes[2].op == Op::log && f.nodes[3].op == Op::floor);
+  Model model;
+  test_assert(!model.build(f) && model.graph().nodes[1].value == 2.5);
+  Evaluator evaluator(model);
+  const double x = 3;
+  double v;
+  evaluator.values(model.graph(), &x, &x, &x, 1, &v);
+  test_assert(v == 2); /* 2.5 log(3) = 2.75 */
 }
 
 /* ---- rough times ---- */
@@ -703,8 +904,14 @@ int main(int argc, char **argv)
     start = seconds();
   };
   test_input_check();
+  test_text();
   test_not_a_number();
   test_single_operations();
+  test_floor();
+  test_log();
+  test_pow();
+  test_special_values();
+  test_superellipsoid();
   done("operations");
   test_random_graphs(cases(250), 21);
   test_parts_on_both_sides();

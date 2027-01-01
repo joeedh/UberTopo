@@ -18,7 +18,7 @@ struct GraphNode {
   int32_t shape = -1; /* index in the model's shapes */
   int32_t list = -1;  /* index in the graph's lists, for a sweep or an extrude */
   int32_t slot = -1;  /* where its values go while a batch is evaluated; nodes share slots */
-  double value = 0;   /* of a constant, or a part's number */
+  double value = 0;   /* of a constant, a part's number, or an exponent */
 };
 
 /** The cones of a sweep, or the edges of an extrude, that can matter in the graph's box. */

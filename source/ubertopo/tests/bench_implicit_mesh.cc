@@ -8,6 +8,7 @@
  *     --repeats 5        runs for each model, of which the median is printed (1)
  *     --body 1           0: only the mesh before the rounding. 1: also the way to the body. 2: also the full check (0)
  *     --data <folder>    of the models' text files
+ *     --programs <folder>  takes the formula from <model>.py there instead of the saved graph
  *     --out <folder>     writes <model>.mesh there
  *
  * A .mesh file has little-endian numbers without gaps:
@@ -26,6 +27,8 @@
 #include <vector>
 
 #include "support/implicit_model.h"
+#include "support/implicit_program.h"
+#include "ubertopo/implicit/lang/read.h"
 #include "ubertopo/implicit/mesh/clean.h"
 #include "ubertopo/implicit/mesh/small_places.h"
 #include "ubertopo/shape/implicit/implicit_body.h"
@@ -61,7 +64,7 @@ double peak_memory()
 
 struct Options {
   std::vector<std::string> models{std::begin(kModelNames), std::end(kModelNames)};
-  std::string data = UT_IMPLICIT_DATA_DIR, out;
+  std::string data = UT_IMPLICIT_DATA_DIR, programs, out;
   int divide = 1, threads = 4, repeats = 1, body = 0;
 };
 
@@ -78,8 +81,8 @@ bool read_options(int argc, char **argv, Options &options)
         rest.remove_prefix(std::min(end + 1, rest.size()));
       }
     }
-    else if (name == "--data" || name == "--out") {
-      (name == "--data" ? options.data : options.out) = value;
+    else if (name == "--data" || name == "--programs" || name == "--out") {
+      (name == "--data" ? options.data : name == "--programs" ? options.programs : options.out) = value;
     }
     else {
       int *to = name == "--divide"    ? &options.divide
@@ -93,6 +96,23 @@ bool read_options(int argc, char **argv, Options &options)
     }
   }
   return argc % 2 == 1;
+}
+
+/** Replaces the formula by that of the program's text. */
+bool read_program_formula(const std::string &folder, const std::string &name, Formula &formula)
+{
+  SavedProgram saved;
+  ModelText text;
+  ReadFault fault;
+  if (!read_program(folder, name, saved)) {
+    return false;
+  }
+  if (!read_model(saved.program.text, {.overlap = saved.program.overlap}, text, fault)) {
+    fprintf(stderr, "%s: line %d: %s\n", name.c_str(), fault.line, fault.text.c_str());
+    return false;
+  }
+  formula = text.formula;
+  return true;
 }
 
 template <typename T> bool write(FILE *file, const T *data, size_t count)
@@ -220,7 +240,10 @@ int main(int argc, char **argv)
   for (const std::string &name : options.models) {
     ModelFile file;
     Model model;
-    if (!read_model(options.data.c_str(), name.c_str(), file) || model.build(file.formula)) {
+    if (!read_model(options.data.c_str(), name.c_str(), file) ||
+        (!options.programs.empty() && !read_program_formula(options.programs, name, file.formula)) ||
+        model.build(file.formula))
+    {
       fprintf(stderr, "%s: can't be read from %s\n", name.c_str(), options.data.c_str());
       return 2;
     }
@@ -246,8 +269,8 @@ int main(int argc, char **argv)
       ok = false;
       continue;
     }
-    printf("%s: %zu vertices, %zu triangles, median %.3f s, best %.3f s, at most %.0f MB so far%s\n", name.c_str(),
-           mesh.vertices.size(), mesh.triangle_count(), times[times.size() / 2], times[0], peak_memory(),
+    printf("%s: %zu nodes, %zu vertices, %zu triangles, median %.3f s, best %.3f s, at most %.0f MB so far%s\n", name.c_str(),
+           file.formula.nodes.size(), mesh.vertices.size(), mesh.triangle_count(), times[times.size() / 2], times[0], peak_memory(),
            report.cut_off_at_box ? ", cut off at its box" : "");
     ok = (!options.body || measure_steps(model, mesh_options, mesh, options.repeats, options.body > 1)) && ok;
     if (!options.out.empty() && !write_mesh(options.out + "/" + name + ".mesh", mesh)) {

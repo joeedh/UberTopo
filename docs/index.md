@@ -10,6 +10,7 @@ Index of everything under `docs/`. Update this file whenever a doc is added, mov
 | [decisions.md](decisions.md) | Project decision log, DEC-001 onward, and open questions |
 | [procedural-decisions.md](procedural-decisions.md) | The owner's decisions on the procedural systems (PD-001 to PD-054), from 2026-12-20 |
 | [building.md](building.md) | Building and testing: CMake presets, test tiers, the local check, CI, when a phase is done |
+| [implicit-language.md](implicit-language.md) | The modeling language for implicit surfaces: a manual for whoever writes a model, usually a language model |
 | [plugins.md](plugins.md) | C++ plugins that use UberTopo (`dcc/`): an example of a command, where nodes of procedural graphs are explained, what is validated and what isn't, the build handler |
 | [debugging.md](debugging.md) | Running debugging guide: how to add an entry, and every entry title by topic file (UV entries are in debugging-uv.md) |
 | [debugging/shell-and-git.md](debugging/shell-and-git.md) | Debugging: Shell, scripts, git and the workstation |
@@ -52,7 +53,7 @@ Index of everything under `docs/`. Update this file whenever a doc is added, mov
 
 ### Implicit surfaces
 
-- [implicit-surfaces.md](design/implicit-surfaces.md) — **Draft v0.4**, not reviewed, the evaluator and the mesher are built: shapes written by LLMs as short programs that return a distance (a small subset of Python, tested in the experiment), bounds for skipping empty space, meshing to a `body` with sharp edges, what each build reports, `measure`; the first stage is a speed test, which passed (owner, 2026-12-30)
+- [implicit-surfaces.md](design/implicit-surfaces.md) — **Draft v0.4**, not reviewed, the reader, the evaluator and the mesher are built: shapes written by LLMs as short programs that return a distance (a small subset of Python, tested in the experiment), bounds for skipping empty space, meshing to a `body` with sharp edges, what each build reports, `measure`; the first stage is a speed test, which passed (owner, 2026-12-30)
 
 ### Procedural core
 
@@ -113,6 +114,8 @@ Plans must be pressure-tested by a fresh-context agent before implementation.
 - [2026-12-30-implicit-evaluator.md](plans/2026-12-30-implicit-evaluator.md) — Evaluator for implicit surfaces in C++ (**done**): values, intervals and shortened graphs for distance functions, checks, and the timing part of the speed test: at most 0.57 s on 4 threads where 10 s were allowed
 - [2026-12-30-implicit-mesher-comparison.md](plans/2026-12-30-implicit-mesher-comparison.md) — Comparison of two meshers for implicit surfaces (**done, confirmed by the owner**): manifold dual contouring is chosen over Manson and Schaefer: closer to the surface and fewer places spoiled by rounding, but crossings need a repair step
 - [2026-12-30-implicit-mesher.md](plans/2026-12-30-implicit-mesher.md) — Mesher for implicit surfaces in C++ (**done**): from a graph to a closed `body` by manifold dual contouring, exact repair of the rounded mesh by small local changes, pieces and hollows, names and materials, a warning for things that are too small, limits, tests
+- [2026-12-31-implicit-reader.md](plans/2026-12-31-implicit-reader.md) — Reader for implicit surfaces (**done**): from a program's text in a small subset of Python to the graph that the evaluator and the mesher take, with three new operations, names and materials, `curve`, `revolve` and `around`, error messages, limits, tests
+- [2026-12-31-implicit-reader-data/README.md](plans/2026-12-31-implicit-reader-data/README.md) — The scripts that make the reader's test data from real Python and the prototype, and where Python, the prototype and the plan differ
 - [2026-12-03-complex-region.md](plans/2026-12-03-complex-region.md) — SP3 of the complex Spatial (**v2, implemented**): `elementsInRegion`, so box select finds complex elements
 - [2026-12-03-complex-serialize.md](plans/2026-12-03-complex-serialize.md) — Saving complexes (**v2, S1 and S2 implemented**): `serialize`/`deserialize` with read limits and a memory budget
 - [2026-11-30-datapath-undo.md](plans/2026-11-30-datapath-undo.md) — Datapath writes into complexes (**v3, D0–D6 implemented, D7 deferred**): member undo modes, `set`, `drag`, undo groups, lost-history handling

@@ -1,5 +1,5 @@
 /* The values of a graph at a batch of points. A node's loop runs over the whole batch before the next node's, and has
- * no branches except in the functions of detmath. */
+ * no branches except in floor and the functions of detmath. */
 
 #include <algorithm>
 #include <cmath>
@@ -212,6 +212,9 @@ void Evaluator::batch(const Graph &graph, const double *x, const double *y, cons
       case Op::abs:
         one([](double a) { return std::fabs(a); });
         break;
+      case Op::floor:
+        one([](double a) { return std::floor(a); });
+        break;
       case Op::sqrt:
         one([](double a) { return std::sqrt(a); });
         break;
@@ -224,6 +227,14 @@ void Evaluator::batch(const Graph &graph, const double *x, const double *y, cons
       case Op::exp:
         one([](double a) { return detmath::exp(a); });
         break;
+      case Op::log:
+        one([](double a) { return detmath::log(a); });
+        break;
+      case Op::pow: {
+        const double exponent = node.value;
+        one([exponent](double a) { return power(a, exponent); });
+        break;
+      }
       case Op::mod:
         mod_loop(to, array(node, 0), nodes[node.arg[1]].value, n);
         break;

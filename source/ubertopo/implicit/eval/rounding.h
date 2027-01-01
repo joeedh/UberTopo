@@ -1,13 +1,20 @@
 #pragma once
 
 /** \file
- * What the values and the intervals of `mod` and `smooth_union` share. */
+ * What the values and the intervals of `pow`, `mod` and `smooth_union` share. */
 
 #include <cmath>
 
+#include "litestl/math/detmath.h"
 #include "ubertopo/implicit/eval/shapes.h"
 
 namespace ubertopo::implicit {
+
+/** a to the power of @p exponent, which is above 0. The logarithm of 0 is minus infinity, so 0 gives 0. */
+inline double power(double a, double exponent)
+{
+  return litestl::math::detmath::exp(exponent * litestl::math::detmath::log(a));
+}
 
 inline constexpr double kMostQuotient = 0x1p51;
 
