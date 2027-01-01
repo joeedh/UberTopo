@@ -125,6 +125,26 @@ private:
   }
 };
 
+/** The highest water from foot to foot in a gap, at places 0.25 m apart, in metres. */
+inline double highest_water(const WaterRoadBench &b, int gap)
+{
+  const Corridor &c = b.corridor();
+  const water::Shore shore(b.object<Terrain>(3), b.object<water::Water>(4));
+  const RoadPlaces places(c);
+  const road::Gap open = c.gaps()[gap];
+  double out = -HUGE_VAL;
+  for (double s = open.from; s <= open.to; s += 0.25 * 8192) {
+    const double left = c.borders[c.strips()].offset.eval(s);
+    for (double t = c.borders[0].offset.eval(s); t <= left; t += 0.25 * 8192) {
+      const Spot at = places.at(s, t);
+      if (const water::WaterPlace here = shore.at(at.x * 8192, at.y * 8192); here.source != 0) {
+        out = std::max(out, here.surface);
+      }
+    }
+  }
+  return out;
+}
+
 /** Whether no lane, slope or wall is over water: at places 0.5 m apart along the road and 0.2 m across it, but for the
  * gaps, and at both ends of each gap. */
 inline bool is_dry(const WaterRoadBench &b)

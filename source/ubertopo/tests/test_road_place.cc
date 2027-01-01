@@ -259,7 +259,7 @@ void test_crossings()
                         {{"brook", -60, 0, 8}},
                         {{"a", 30, -160, 8.05}, {"b", 30, 160, 7.95}}});
   good_crossings(river, "brook, river");
-  UT_CHECK(is_near(river.number_at("level", 1), 7.994, 0.01));
+  UT_CHECK(is_near(river.number_at("level", 1), 7.998, 0.0015));
 
   /* two rivers in bends */
   WaterRoadBench bends({over_rivers(std::nullopt), {{"brook", 75, 0, 98.4}, {"river", -20, -30, 98.4}}});
@@ -271,6 +271,26 @@ void test_crossings()
   WaterRoadBench none(dry);
   good_crossings(none, "");
   UT_CHECK(none.r.outputs[5].content_hash() == none.r.outputs[6].content_hash());
+}
+
+/* A river that falls by 4%, like the ground. The road has to go up for it, so its slopes get wider and reach water
+ * farther up the river, which is higher. */
+void test_falling_river()
+{
+  constexpr double kFall = 0.04;
+  Heights ground = with_valleys([](double x, double) { return std::fabs(x); });
+  for (int row = 0; row < ground.rows; row++) {
+    for (int column = 0; column < ground.columns; column++) {
+      ground.at(row, column) -= kFall * 5 * (row - 30);
+    }
+  }
+  const PathPoints river = {{"a", 0, -160, 8 + 160 * kFall}, {"b", 0, 160, 8 - 160 * kFall}};
+  WaterRoadBench b({straight(11.2, ground), {}, river, {6, 0.5}});
+  good_crossings(b, "river");
+  /* With the least slopes the foot is at y = 13.25 m, where the water is at 7.47 m. */
+  const double level = b.number_at("level", 0), highest = highest_water(b, 0);
+  UT_CHECK(level > 7.8 && level > highest - 0.002 && level < highest + 0.03);
+  UT_CHECK(is_near(b.number_at("height", 0), level + 6.15, 2e-3));
 }
 
 void test_crossings_at_the_edge()
@@ -753,6 +773,7 @@ int main(int argc, char **argv)
   test_gaps();
   test_crossing();
   test_crossings();
+  test_falling_river();
   test_crossings_at_the_edge();
   test_bend();
   test_normals();
