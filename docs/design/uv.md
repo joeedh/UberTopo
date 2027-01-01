@@ -117,7 +117,7 @@
 ## Keeping islands apart after an edit
 
 - **Purpose:** an edit that replaces faces, such as a chamfer, can leave a new edge between two islands without a seam. The next unwrap by seams would then lay out both islands as one. `uv::keep_islands()` (`uv/keep_islands.h`) marks such edges. It reads and writes no UVs.
-- **Use:** call `islands_of()` before the edit with the faces around it (`faces_around()` finds them). After the edit, call `keep_islands()` with the new faces, the old face that each one follows, and the vertices at the new edges. It doesn't know about chamfers, so generators can use it too.
+- **Use:** call `islands_of()` before the edit with the faces around it (`faces_around()` finds them). After the edit, call `keep_islands()` with the new faces, the old face that each one follows, and the vertices at the new edges. `ubertopo.complex.chamfer` does this for every layout. The function doesn't know about chamfers, so generators can use it too.
 - **The rule:** an edge becomes a seam if its two faces belong to different islands. A new face belongs to the island of the face it follows.
 - **The exception:** new faces that are cut off from that island would become an island of their own. They join the island beside them across their longest edge instead, and that edge stops being a seam.
 - **What counts as an island** is the same as in `build_chart_set()`, except for faces that can't be triangulated: `islands_of()` gives them an island, because finding them takes much longer.

@@ -69,7 +69,7 @@ Usually the query takes a tenth to a half of the time of a chamfer. It takes lon
 - The long sweep (`-DUT_WHOLE_SWEEPS=ON`) and the other `--long` tests.
 - Running with other compilers or sanitizers. With gcc, `ops/chamfer/` was compiled and its symbols were checked, and the two tests were only checked for errors.
 - A chamfer where no edge gets shorter, which gives the infinite scale. No random body had one.
-- The query on large meshes.
+- The query on large meshes. [Step 3](#times-on-large-meshes) did that.
 
 ### What steps 2 and 3 have to know
 
@@ -182,3 +182,64 @@ Built on 2026-12-31, in `dcc/complex_chamfer.h`.
   - 80 random chamfers in two layouts, compared by hash with the same calls in `chamfer_and_check()`, which `test_uv_keep_islands` uses. 36 of them needed new seams, and 22 cleared a mark
 - **11 deliberate mistakes,** one at a time, 9 of them found at once. Counting the cleared marks as `seams` was found only after the random corners could follow either side.
 - **One mistake isn't found:** leaving out the new vertices of only the first corner. The other corners' vertices usually reach the same edges. Leaving out all vertices is found.
+
+## Step 3: the query
+
+Built on 2026-12-31: `ubertopo.complex.chamferCorners` in `dcc/complex_chamfer_corners.h`, with the inputs and outputs of the plan.
+
+### What differs from the plan
+
+- **`vertexKeys`** refuses a vertex where no chamfered edge ends, as the command's `corners` does. An empty list means all corners.
+- **`scale` is a limit that can't be reached.** With exactly that the shortest edge would have no length left. The plan says that the edges are long enough for it. The descriptions now say "a little less".
+- **A refusal has exactly the command's status and text** under the query's name, also if `canRun` finds it.
+
+### Good to know
+
+- **The query can't be asked after the chamfer,** because the edges are gone.
+- **`rerunLast` in TypeScript returns no outputs,** so a tool doesn't see `fellBack` while it drags.
+- **The style** arrives in a script as a number, and the command takes that number back. In C++ the value can be passed on as it is.
+- [A short guide with an example](../../design/chamfer-commands.md) has these and the other rules for tools.
+
+### Times on large meshes
+
+A throwaway program ran the commands on a closed mesh of triangles in the shape of a ball, in Release with clang-cl. One edge was chamfered.
+
+| Faces | First use of a key | Query, 1 edge | Query, 12 edges | Chamfer, first | Dragging | Dragging with a UV layout |
+|---|---|---|---|---|---|---|
+| 972 | 1 ms | 0.3 ms | | 4 to 5 ms | 2 to 4 ms | 2 to 6 ms |
+| 10,092 | 5 ms | 0.3 ms | | 15 to 17 ms | 7 to 8 ms | 8 to 9 ms |
+| 101,568 | 70 to 100 ms | 0.2 to 0.5 ms | 2 to 7 ms | 180 to 220 ms | 47 to 65 ms | 66 to 87 ms |
+| 406,272 | 600 to 730 ms | 0.2 to 0.3 ms | 1 to 3 ms | 740 to 900 ms | 210 to 260 ms | 300 to 310 ms |
+
+- **The query doesn't grow with the mesh.**
+- **The first command that looks up a key does,** whichever it is. The editor then builds its index of all ids, once, and keeps it up to date afterwards. `find_id()` alone took the same time.
+- **After a chamfer and after an undo** the query is as fast as before.
+- **A layout costs about 20 ms** for each run with 100,000 faces. Step 4a had measured 7 to 18 ms for the function alone.
+- **Two runs of each,** while other programs used the computer, so the numbers are rough. With 972 and 10,092 faces some of the 12 edges were flat and refused, so these two have no value.
+
+### Tests
+
+- **`test_dcc_chamfer_corners`** (0.3 to 0.7 s in Release with clang-cl):
+  - 7 bodies: convex and concave edges at one vertex, a corner with several ways, an open box, two boxes that touch, a pyramid, a straight edge with two distances, and a vertex where `FLAT` doesn't fit
+  - each option that fits is given back to the command. That makes the same shape, and its segments are exactly the edges between the new vertices
+  - the option `choice` is what the command makes by itself
+  - each of these calls leaves the mesh, its version, the journal and the history as they were
+  - the scale, the edge that limits it, eight refusals compared with those of the command, `vertexKeys`, and all descriptions, also those of fields inside `options`
+  - the steps of the example: ask, choose the second way, chamfer, drag
+- **19 deliberate mistakes,** one at a time, were all found.
+
+### What wasn't checked
+
+- **`scale` left out** because no edge gets shorter. No body is known where that happens.
+- **The example in TypeScript.** Its steps are tested in C++.
+
+## Step 5: documents
+
+- New: [a guide for tools](../../design/chamfer-commands.md), with an example.
+- Changed: §15.4 of the [topology API](../../design/core-data-model/07-topology-api.md), [uv.md](../../design/uv.md), the table of tests in [building.md](../../building.md), the status lines of both plans, and the index.
+- **`07-topology-api.md` was over the limit of 35 KB long before this,** with 68 KB. It should be split, which is a task of its own.
+
+## What wasn't checked in steps 3 to 5
+
+- Running the new tests under sanitizers, with gcc or with MSVC. gcc 14 compiled both without errors, and without warnings in the new files.
+- The long tests of the full tier.

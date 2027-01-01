@@ -270,6 +270,7 @@ moved there verbatim in W20 (2026-12-08). Add new UV entries there.
 - A Spatial refill costs about 1.5 s after a curve is made
 - No node type of the procedural graphs is registered after an op is added
 - A test with many small documents ends without a word on Windows
+- rerunHead says that there is no command to run again, or loses inputs of the last run
 
 ## [Implicit surfaces](debugging/implicit.md)
 
