@@ -112,3 +112,4 @@ Everything under `docs/research/`. Update this file whenever a research document
 - [mpm-experiment.md](physical-simulation/mpm-experiment.md) — Testing a small MPM program against flows with known answers
 - [rocket-engines.md](physical-simulation/rocket-engines.md) — Commercial liquid rocket engines: what simulation does, and what we could support
 - [solvers-and-integration.md](physical-simulation/solvers-and-integration.md) — Solvers, and how simulation could fit into UberTopo
+- [implicit-scene-objects.md](implicit-scene-objects.md) — Implicit models in a document: how analysis, the scene object, undo and the search tree should work, with measurements
