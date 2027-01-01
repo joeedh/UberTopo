@@ -403,6 +403,7 @@ ut_test(test_uv_layout_edit.cc uv ubertopo_uv)
 ut_test(test_uv_csg.cc uv ubertopo_uv ubertopo_csg)
 ut_test(test_uv_chart_set.cc uv ubertopo_uv)
 ut_test(test_uv_chart_islands.cc uv ubertopo_uv)
+ut_test(test_uv_keep_islands.cc uv ubertopo_uv ubertopo_ops)
 ut_test(test_uv_metrics_tri.cc uv ubertopo_uv)
 ut_test(test_uv_metrics.cc uv ubertopo_uv)
 ut_test(test_uv_metrics_probe.cc uv ubertopo_uv)
@@ -620,6 +621,8 @@ set(ut_san_slow
   test_ops_chamfer_patch_values
   # 4 s in Release, 45 s with gcc under ASan and UBSan without optimization (2026-12-30)
   test_ops_chamfer_material
+  # 2.5 to 4 s in Release (2026-12-31); not yet measured under a sanitizer
+  test_uv_keep_islands
   # 10 to 20 s in each sanitizer job of a push
   test_implicit_eval
   # 0.3 s in Release, 2 s with gcc under each of ASan and TSan (2026-12-31)
