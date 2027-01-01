@@ -160,7 +160,8 @@ private:
 };
 
 /** The steps that make_implicit_body() goes through, and then all of it at once. */
-bool measure_steps(const Model &model, const MeshOptions &options, const ContourMesh &contour, int repeats, bool check)
+bool measure_steps(const Model &model, const MeshOptions &options, const ContourMesh &contour,
+                   const ContourMesh &safe, int repeats, bool check)
 {
   const double steps = options.meters_per_unit * 8192, cell = options.cell * steps;
   Steps out(repeats);
@@ -185,11 +186,12 @@ bool measure_steps(const Model &model, const MeshOptions &options, const Contour
   for (int a = 0; a < 3; a++) {
     grid.corner[a] = grid_origin(options.lo[a], options.cell) * steps;
   }
-  TriangleMesh rounded, mesh;
+  TriangleMesh rounded, rounded_safe, mesh, safe_mesh;
   Pieces found, pieces;
   out.add("rounding, pieces", nothing, [&] {
     round_to_grid(contour, grid, rounded);
-    find_pieces(contour, found);
+    round_to_grid(safe, grid, rounded_safe);
+    find_pieces(safe, found);
   });
   CleanReport cleaned;
   CleanFault left;
@@ -198,10 +200,11 @@ bool measure_steps(const Model &model, const MeshOptions &options, const Contour
       "repair, check of the pieces",
       [&] {
         mesh = rounded;
+        safe_mesh = rounded_safe;
         pieces = found;
         cleaned = {};
       },
-      [&] { ok = clean_mesh(mesh, cell, pieces, cleaned, left); });
+      [&] { ok = clean_mesh(mesh, safe_mesh, cell, pieces, cleaned, left); });
   if (!ok) {
     return false;
   }
@@ -254,13 +257,13 @@ int main(int argc, char **argv)
     mesh_options.meters_per_unit = meters_per_unit(name);
     mesh_options.threads = options.threads;
     mesh_options.most_triangles = 100'000'000;
-    ContourMesh mesh;
+    ContourMesh mesh, safe;
     MeshReport report;
     MeshFault fault;
     std::vector<double> times;
     for (int i = 0; i < options.repeats; i++) {
       const auto begin = std::chrono::steady_clock::now();
-      make_contour(model, mesh_options, mesh, report, fault);
+      make_contour(model, mesh_options, mesh, safe, report, fault);
       times.push_back(std::chrono::duration<double>(std::chrono::steady_clock::now() - begin).count());
     }
     std::sort(times.begin(), times.end());
@@ -272,7 +275,7 @@ int main(int argc, char **argv)
     printf("%s: %zu nodes, %zu vertices, %zu triangles, median %.3f s, best %.3f s, at most %.0f MB so far%s\n", name.c_str(),
            file.formula.nodes.size(), mesh.vertices.size(), mesh.triangle_count(), times[times.size() / 2], times[0], peak_memory(),
            report.cut_off_at_box ? ", cut off at its box" : "");
-    ok = (!options.body || measure_steps(model, mesh_options, mesh, options.repeats, options.body > 1)) && ok;
+    ok = (!options.body || measure_steps(model, mesh_options, mesh, safe, options.repeats, options.body > 1)) && ok;
     if (!options.out.empty() && !write_mesh(options.out + "/" + name + ".mesh", mesh)) {
       fprintf(stderr, "%s: can't be written to %s\n", name.c_str(), options.out.c_str());
       ok = false;

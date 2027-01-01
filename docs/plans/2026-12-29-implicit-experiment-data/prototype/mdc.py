@@ -86,11 +86,22 @@ def _unit(v):
     return v / np.maximum(np.linalg.norm(v, axis=1), 1e-300)[:, None]
 
 
-def _split(f, X, quad, h, work):
-    """Two triangles for each quad."""
+def _least_height(a, b, c, d):
+    """The smaller height of the triangles abc and acd, each above its longest side."""
+    def height(p, q, r):
+        longest = np.sqrt(np.max([((u - v) ** 2).sum(1) for u, v in ((p, q), (q, r), (r, p))], 0))
+        return np.linalg.norm(np.cross(q - p, r - p), axis=1) / np.maximum(longest, 1e-300)
+    return np.minimum(height(a, b, c), height(a, c, d))
+
+
+def _split(f, X, quad, h, work, equally_close=0):
+    """Two triangles for each quad. equally_close: see mesh()."""
     A, B, C, D = (X[quad[:, i]] for i in range(4))
     normal = lambda p, q, r: _unit(np.cross(q - p, r - p))
     folds = np.stack([(normal(A, B, C) * normal(A, C, D)).sum(1) < 0, (normal(B, C, D) * normal(B, D, A)).sum(1) < 0], 1)
+    if equally_close:  # a triangle without an area counts as folded, since only noise says where it faces
+        flat = lambda p, q, r, s: (np.cross(q - p, r - p) * np.cross(r - p, s - p)).sum(1) < 1e-9 * h ** 4
+        folds = np.stack([flat(A, B, C, D), flat(B, C, D, A)], 1)
     second = folds[:, 0].copy()  # take the diagonal BD
     open_ = np.flatnonzero(folds[:, 0] == folds[:, 1])
     if len(open_):
@@ -99,15 +110,23 @@ def _split(f, X, quad, h, work):
         length = [np.linalg.norm(p - r, axis=1) for p, r in ((a, c), (b, d))]
         lowest = q[:, [1, 3]].min(1) < q[:, [0, 2]].min(1)
         shorter = np.where(np.abs(length[0] - length[1]) < 1e-6 * h, lowest, length[1] < length[0])
-        second[open_] = np.where(np.abs(off[0] - off[1]) < 1e-6 * h, shorter, off[1] < off[0])
+        better = np.where(np.abs(off[0] - off[1]) < 1e-6 * h, shorter, off[1] < off[0])
+        if equally_close:
+            height = np.stack([_least_height(a, b, c, d), _least_height(b, c, d, a)])
+            flat = (np.abs(off[0] - off[1]) < equally_close * h) & (height.min(0) < height.max(0) / 2)
+            better = np.where(flat, height[0] < height[1], better)
+        second[open_] = better
     q, r = quad[~second], quad[second]
     return np.concatenate([q[:, [0, 1, 2]], q[:, [0, 2, 3]], r[:, [1, 2, 3]], r[:, [1, 3, 0]]]), int(folds.all(1).sum())
 
 
-def mesh(f, origin, n, h, cells, cutoff=None, margin=MARGIN, fault=None, info=None):
+def mesh(f, origin, n, h, cells, cutoff=None, margin=MARGIN, fault=None, info=None, equally_close=0):
     """Vertices X, triangles F and the Work for the surface f = 0 in the given cells (m, 3) of the grid.
 
     Sides whose four cells aren't all given get no quad.
+    margin: how far the vertices stay inside their cells. -1: they may lie up to a cell outside.
+    equally_close: if the middles of both diagonals are equally close to the surface but for so many cells, the one
+    that makes a much flatter triangle isn't taken. The C++ mesher has .01 since 2026-12-31, the comparison had 0.
     fault: one of FAULTS, a planted error for checks.
     info: a dict that receives the corrected faces of each round, and how many quads fold for both diagonals."""
     work, origin, info = Work(), np.asarray(origin, float), {} if info is None else info
@@ -164,7 +183,7 @@ def mesh(f, origin, n, h, cells, cutoff=None, margin=MARGIN, fault=None, info=No
     turn = value[a] >= 0  # the lower end is outside
     quad[turn] = quad[turn][:, ::-1]
     quad = quad[whole]
-    F, info['both fold'] = _split(f, X, quad, h, work)
+    F, info['both fold'] = _split(f, X, quad, h, work, equally_close)
     if fault == FAULTS[3]:
         F = _turn_quad(F, quad[len(quad) // 2])
     return X, F, work

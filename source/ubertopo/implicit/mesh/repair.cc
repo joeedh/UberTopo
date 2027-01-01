@@ -103,8 +103,9 @@ void sort_unique(Vector<uint32_t, 16> &list)
 
 class Repairer {
 public:
-  Repairer(TriangleMesh &mesh, double cell, const Pieces &pieces, Vector<uint8_t> &gone, RepairReport &report)
-      : mesh_(mesh), pieces_(pieces), gone_(gone), report_(report), cell_(cell)
+  Repairer(TriangleMesh &mesh, double cell, const Pieces &pieces, Vector<uint8_t> &gone, RepairReport &report,
+           RepairBudget &budget)
+      : mesh_(mesh), pieces_(pieces), gone_(gone), report_(report), budget_(budget), cell_(cell)
   {
   }
 
@@ -138,6 +139,7 @@ private:
   const Pieces &pieces_;
   Vector<uint8_t> &gone_;
   RepairReport &report_;
+  RepairBudget &budget_;
   double cell_;
 
   util::Set<uint32_t> collapsed_;
@@ -160,8 +162,6 @@ private:
   /* Marks for triangles: one is marked if its number here is mark_. */
   Vector<uint32_t> marks_;
   uint32_t mark_ = 0;
-
-  int hopeless_ = 0; /* how many times attempt() found nothing that helps */
 
   /* What attempt() works with, kept here only for its memory. */
   struct Near {
@@ -555,13 +555,6 @@ void Repairer::make(const Change &change)
   }
 }
 
-/* So many faults for which no change helps end the repair. Repairs that succeeded in the tests had met 8 at most. A formula
- * whose waves are as small as the cells has thousands, and each costs about a millisecond in every round. */
-constexpr int kMostHopeless = 1000;
-
-/* The same for the changes that helped, since each takes about 3 ms. The test models needed 28 at most. */
-constexpr uint32_t kMostChanges = 2000;
-
 /** Makes the best change for the fault of triangle @p a, or of @p a and @p b. False if none leaves fewer faults. */
 bool Repairer::attempt(uint32_t a, uint32_t b)
 {
@@ -642,10 +635,11 @@ bool Repairer::attempt(uint32_t a, uint32_t b)
     }
   }
   if (!(best_more < FaultCount())) {
-    hopeless_++;
+    budget_.hopeless -= budget_.hopeless > 0;
     return false;
   }
   make(*best);
+  budget_.changes -= budget_.changes > 0;
   return true;
 }
 
@@ -671,24 +665,21 @@ bool Repairer::run(FaultPlace &left)
   marks_.resize(mesh_.triangle_count());
   std::fill(marks_.begin(), marks_.end(), 0u);
 
-  const auto too_many = [&] {
-    return hopeless_ >= kMostHopeless || report_.moved + report_.joined >= kMostChanges;
-  };
   /* A change can bring new faults, and can help where nothing helped before. So it goes on as long as there are any. */
   while (!faults.none()) {
     bool changed = false;
     for (const uint32_t t : faults.collapsed) {
-      while (!too_many() && collapsed_.contains(t) && attempt(t, t)) {
+      while (!budget_.used_up() && collapsed_.contains(t) && attempt(t, t)) {
         changed = true;
       }
     }
     for (const BadPair &p : faults.pairs) {
-      while (!too_many() && is_bad(p) && attempt(p.first, p.second)) {
+      while (!budget_.used_up() && is_bad(p) && attempt(p.first, p.second)) {
         changed = true;
       }
     }
     list_faults(faults);
-    const bool give_up = too_many() && !faults.none();
+    const bool give_up = budget_.used_up() && !faults.none();
     if (changed && !give_up) {
       continue;
     }
@@ -718,9 +709,9 @@ bool Repairer::run(FaultPlace &left)
 } // namespace
 
 bool repair_mesh(TriangleMesh &mesh, double cell, const Pieces &pieces, util::Vector<uint8_t> &gone,
-                 RepairReport &report, FaultPlace &left)
+                 RepairReport &report, FaultPlace &left, RepairBudget &budget)
 {
-  return Repairer(mesh, cell, pieces, gone, report).run(left);
+  return Repairer(mesh, cell, pieces, gone, report, budget).run(left);
 }
 
 } // namespace ubertopo::implicit

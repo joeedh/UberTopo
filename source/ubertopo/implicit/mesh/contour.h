@@ -44,11 +44,17 @@ bool find_crossings(const MeshInput &input, int64_t most_triangles, Crossings &c
 bool find_triangle_owners(const MeshInput &input, const Crossings &crossings, util::Vector<int32_t> &owner,
                           double (&at)[3]);
 
-/** Step 3. Fills the vertices and their keys, which must have the right size already. */
-void place_vertices(const MeshInput &input, const Crossings &crossings, const BlockMap &map, ContourMesh &mesh);
+/* Steps 3 and 4 make two meshes with the same vertices and quads. Those of `mesh` lie where the planes of the surface
+ * meet, so its edges are straight, but up to a cell outside the vertex's own cell. Those of `safe` lie in their cells.
+ * Its edges are jagged where they cross the grid at an angle, but its surface seldom crosses itself. */
 
-/** Step 4. Fills the corners and the triangles' keys, which must have the right size already. */
-void make_triangles(const MeshInput &input, const Crossings &crossings, const BlockMap &map, ContourMesh &mesh);
+/** Step 3. Fills the vertices, and in @p mesh their keys. They must have the right size already. */
+void place_vertices(const MeshInput &input, const Crossings &crossings, const BlockMap &map, ContourMesh &mesh,
+                    ContourMesh &safe);
+
+/** Step 4. Fills the corners, and in @p mesh the triangles' keys. They must have the right size already. */
+void make_triangles(const MeshInput &input, const Crossings &crossings, const BlockMap &map, ContourMesh &mesh,
+                    ContourMesh &safe);
 
 /** Solves m y = r for the nearest y to 0, and leaves out the directions in which the planes of m hardly say anything:
  * the eigenvalues below 0.05 of the largest. @p m is symmetric, without negative eigenvalues. */

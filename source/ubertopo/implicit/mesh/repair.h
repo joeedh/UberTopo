@@ -25,13 +25,27 @@ struct RepairReport {
   WidestDropped widest;
 };
 
+/** What a repair may still do before it gives up. Each change takes about 3 ms, and a hopeless try less. */
+struct RepairBudget {
+  /* The test models need 112 at most. */
+  uint32_t changes = 2000;
+  /* Tries where no change helped. Repairs that succeeded in the tests had 8 at most. A formula whose waves are as small
+   * as the cells has thousands, and each costs about a millisecond in every round. */
+  uint32_t hopeless = 1000;
+
+  bool used_up() const
+  {
+    return !changes || !hopeless;
+  }
+};
+
 /** Changes the mesh near each fault until there is none: moves a corner by one grid step, or makes a side into one
  * vertex. The mesh stays closed and manifold, and no part of it moves further than half a cell. Only if that doesn't
  * help, pieces that have no volume or were turned inside out are dropped (drop_flat_and_inverted()).
  *
  * Triangles keep their numbers. Those that go get a mark in @p gone, which may have marks already. False if a fault is
- * left, with its place. It gives up after 2000 changes, which take a few seconds. */
+ * left, with its place. It gives up when @p budget is used up. */
 bool repair_mesh(TriangleMesh &mesh, double cell, const Pieces &pieces, util::Vector<uint8_t> &gone,
-                 RepairReport &report, FaultPlace &left);
+                 RepairReport &report, FaultPlace &left, RepairBudget &budget);
 
 } // namespace ubertopo::implicit

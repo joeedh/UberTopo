@@ -320,7 +320,8 @@ void test_random_repairs()
     Vector<uint8_t> gone = no_marks(mesh);
     RepairReport repair;
     FaultPlace place;
-    const bool repaired = repair_mesh(mesh, grid.cell, pieces, gone, repair, place);
+    RepairBudget budget;
+    const bool repaired = repair_mesh(mesh, grid.cell, pieces, gone, repair, place, budget);
     /* Whatever the repair believes, a search through the whole mesh finds the same. */
     topo::TriangleTree tree;
     MeshFaults left;
@@ -625,6 +626,88 @@ void test_lost_pieces()
   test_assert(c.ok && c.mesh.triangle_count() == 0 && c.report.flat_or_inverted == 1 && c.report.nested_wrongly == 0);
 }
 
+/** As clean(), with a safe version of the mesh to fall back on. */
+Cleaned clean(const ContourMesh &contour, const ContourMesh &safe, const CellGrid &grid)
+{
+  Cleaned c;
+  TriangleMesh rounded_safe;
+  test_assert(round_to_grid(contour, grid, c.mesh) && round_to_grid(safe, grid, rounded_safe));
+  find_pieces(safe, c.pieces);
+  c.ok = clean_mesh(c.mesh, rounded_safe, grid.cell, c.pieces, c.report, c.fault);
+  return c;
+}
+
+int differences(const TriangleMesh &a, const TriangleMesh &b)
+{
+  test_assert(a.vertices.size() == b.vertices.size());
+  int count = 0;
+  for (int v = 0; v < int(std::min(a.vertices.size(), b.vertices.size())); v++) {
+    count += a.vertices[v][0].raw != b.vertices[v][0].raw || a.vertices[v][1].raw != b.vertices[v][1].raw ||
+             a.vertices[v][2].raw != b.vertices[v][2].raw;
+  }
+  return count;
+}
+
+/** Vertices outside their cells that the repair can't cope with go back towards them, but only near that place. */
+void test_ways_back()
+{
+  const CellGrid grid{{0, 0, 0}, 20};
+  ContourMesh safe;
+  add_ball(safe, {4, 4, 4}, 2, 2);
+  add_ball(safe, {14, 4, 4}, 2, 2);
+  const int per_ball = int(safe.vertices.size()) / 2;
+  ContourMesh wide = safe; /* the second ball is a bit larger, which is no fault */
+  for (int v = per_ball; v < 2 * per_ball; v++) {
+    for (int k = 0; k < 3; k++) {
+      const double center = k ? 4 : 14;
+      wide.vertices[v].at[k] = center + 1.2 * (safe.vertices[v].at[k] - center);
+    }
+  }
+  TriangleMesh rounded;
+  test_assert(round_to_grid(wide, grid, rounded));
+  Cleaned c = clean(wide, safe, grid);
+  test_assert(c.ok && differences(c.mesh, rounded) == 0);
+
+  /* A corner of the first ball sticks out on its other side. Half of the way back is enough. */
+  ContourMesh pierced = wide;
+  const At from = {safe.vertices[0].at[0], safe.vertices[0].at[1], safe.vertices[0].at[2]};
+  test_assert(from.x == 6 && from.y == 4 && from.z == 4);
+  pierced.vertices[0] = {{1, 4, 4}};
+  test_assert(!clean(pierced, grid).ok);
+  c = clean(pierced, safe, grid);
+  test_assert(c.ok && nested_like(c, {{true, -1}, {true, -1}}));
+  test_assert(faults_of(c.mesh).none() && differences(c.mesh, rounded) == 1 && c.mesh.vertices[0][0].raw == 70);
+
+  /* A small piece that has collapsed isn't lost. */
+  ContourMesh small = safe, collapsed = wide;
+  add_ball(small, {9, 9, 9}, .5, 1);
+  add_ball(collapsed, {9, 9, 9}, .001, 1);
+  test_assert(round_to_grid(collapsed, grid, rounded));
+  test_assert(clean(collapsed, grid).report.flat_or_inverted == 1);
+  c = clean(collapsed, small, grid);
+  test_assert(c.ok && c.pieces.list.size() == 3 && c.report.flat_or_inverted == 0);
+  test_assert(faults_of(c.mesh).none() && differences(c.mesh, rounded) > 0);
+  for (int v = 0; v < 2 * per_ball; v++) {
+    test_assert(c.mesh.vertices[v][0].raw == rounded.vertices[v][0].raw);
+  }
+
+  /* If the piece is as small in the safe mesh, nothing helps. Then the result is that of the safe mesh alone, with its
+   * corners: in the other mesh, one triangle begins at another corner. */
+  ContourMesh tiny = safe;
+  add_ball(tiny, {9, 9, 9}, .001, 1);
+  ContourMesh other = collapsed;
+  const Cleaned want = clean(tiny, grid);
+  std::rotate(other.corners.begin(), other.corners.begin() + 1, other.corners.begin() + 3);
+  c = clean(other, tiny, grid);
+  test_assert(want.ok && c.ok && c.report.flat_or_inverted == 1 && differences(c.mesh, want.mesh) == 0);
+  test_assert(c.mesh.corners.size() == want.mesh.corners.size() &&
+              std::equal(c.mesh.corners.begin(), c.mesh.corners.end(), want.mesh.corners.begin()));
+
+  /* The same if both fail. */
+  c = clean(pierced, pierced, grid);
+  test_assert(!c.ok && c.fault.kind == CleanFault::Kind::Meeting && c.fault.count > 0);
+}
+
 } // namespace
 
 int main()
@@ -638,5 +721,6 @@ int main()
   test_no_repair();
   test_nesting();
   test_lost_pieces();
+  test_ways_back();
   return test_end();
 }

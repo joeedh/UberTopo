@@ -26,7 +26,7 @@ test_init;
 namespace {
 
 struct Result {
-  ContourMesh mesh;
+  ContourMesh mesh, safe;
   MeshReport report;
   MeshFault fault;
 };
@@ -43,7 +43,7 @@ Result mesh_of(const Formula &formula, const MeshOptions &options)
   Model model;
   test_assert(!model.build(formula));
   Result r;
-  const bool ok = make_contour(model, options, r.mesh, r.report, r.fault);
+  const bool ok = make_contour(model, options, r.mesh, r.safe, r.report, r.fault);
   test_assert(ok == !r.fault);
   test_assert(ok || r.mesh.vertices.size() + r.mesh.triangle_count() == 0);
   return r;
@@ -276,13 +276,13 @@ uint64_t mixed(uint64_t a)
 }
 
 /** Of the triangles as cycles of keys. Their order doesn't matter, and neither does the corner that is first. */
-uint64_t checksum(const ContourMesh &mesh)
+uint64_t checksum(const ContourMesh &mesh, const Vector<uint32_t> &corners)
 {
   uint64_t sum = 0;
-  for (int t = 0; t < int(mesh.triangle_count()); t++) {
+  for (int t = 0; t < int(corners.size() / 3); t++) {
     uint64_t key[3];
     for (int i = 0; i < 3; i++) {
-      key[i] = mesh.vertex_keys[int(mesh.corners[3 * t + i])];
+      key[i] = mesh.vertex_keys[int(corners[3 * t + i])];
     }
     const int first = int(std::min_element(key, key + 3) - key);
     uint64_t total = 0;
@@ -306,7 +306,7 @@ Result mesh_model(const ModelFile &file)
   for (const int threads : {2, 4, 7}) {
     options.threads = threads;
     const Result many = mesh_of(file.formula, options);
-    test_assert(same_bytes(one.mesh, many.mesh));
+    test_assert(same_bytes(one.mesh, many.mesh) && same_bytes(one.safe, many.safe));
     test_assert(one.report.cut_off_at_box == many.report.cut_off_at_box);
   }
   test_assert(topology(one.mesh).manifold());
@@ -324,30 +324,24 @@ void test_against_prototype()
   char name[64];
   long long vertices, triangles;
   int joined, shapes = 0;
-  unsigned long long sum;
-  while (fscanf(file, "%63s %lld %lld %d %llx", name, &vertices, &triangles, &joined, &sum) == 5) {
+  unsigned long long sum, safe_sum;
+  while (fscanf(file, "%63s %lld %lld %d %llx %llx", name, &vertices, &triangles, &joined, &sum, &safe_sum) == 6) {
     ModelFile model;
     test_assert(read_model(UT_IMPLICIT_DATA_DIR "/mesh", name, model));
     const Result r = mesh_model(model);
     printf("%s: %zu vertices, %zu triangles\n", name, r.mesh.vertices.size(), r.mesh.triangle_count());
     test_assert(int64_t(r.mesh.vertices.size()) == vertices && int64_t(r.mesh.triangle_count()) == triangles);
-    /* The prototype splits one quad of the wedge and two of the touching boxes along the other diagonal. Three corners
-     * of these quads lie on a straight edge of the shape, so one diagonal gives a triangle without area, and only
-     * rounding decides whether that triangle looks folded. */
-    const uint64_t expected = model.name == "wedge"          ? 0xcac87f411c35c809u :
-                              model.name == "touching_boxes" ? 0xfd312578c9766c5fu :
-                                                               sum;
-    test_assert(checksum(r.mesh) == expected);
+    test_assert(checksum(r.mesh, r.mesh.corners) == sum && checksum(r.mesh, r.safe.corners) == safe_sum);
     test_assert(r.report.cut_off_at_box == (model.name == "noise"));
     double worst = 0;
     for (int i = 0; i < 12; i++) {
       unsigned long long key;
-      double at[3];
-      test_assert(fscanf(file, "%llx %lf %lf %lf", &key, at, at + 1, at + 2) == 4);
+      double at[3], safe[3];
+      test_assert(fscanf(file, "%llx %lf %lf %lf %lf %lf %lf", &key, at, at + 1, at + 2, safe, safe + 1, safe + 2) == 7);
       const int v = r.mesh.vertex_keys.index_of(key);
       test_assert(v >= 0);
       for (int a = 0; a < 3 && v >= 0; a++) {
-        worst = std::max(worst, std::fabs(r.mesh.vertices[v].at[a] - at[a]));
+        worst = std::max({worst, std::fabs(r.mesh.vertices[v].at[a] - at[a]), std::fabs(r.safe.vertices[v].at[a] - safe[a])});
       }
     }
     test_assert(worst < 1e-6);
@@ -364,7 +358,8 @@ void test_model()
   test_assert(read_model(UT_IMPLICIT_DATA_DIR, "q6C", model));
   const Result r = mesh_model(model);
   test_assert(r.mesh.vertices.size() == 28148 && r.mesh.triangle_count() == 56304);
-  test_assert(checksum(r.mesh) == 0xaecd9d60c74c7c5au);
+  test_assert(checksum(r.mesh, r.mesh.corners) == 0xb63080879769ac69u);
+  test_assert(checksum(r.mesh, r.safe.corners) == 0x6d2383069093da2eu);
 }
 
 /* ---- shapes whose result is known ---- */
@@ -423,8 +418,12 @@ void test_zero_at_grid_points()
   const Result r = mesh_of(f, options);
   const Topology t = topology(r.mesh);
   test_assert(t.manifold() && t.pieces == 1 && t.euler == 2);
-  /* Each face is moved in by the 2 % that vertices keep from the border of a cell. */
-  test_assert(std::fabs(volume(r.mesh) - 31.96 * 15.96 * 7.96) < 1e-3);
+  test_assert(std::fabs(volume(r.mesh) - 32 * 16 * 8) < 1e-3);
+  /* Here each face is moved in by the 2 % that vertices keep from the border of a cell. */
+  ContourMesh safe = r.mesh;
+  safe.vertices = r.safe.vertices;
+  safe.corners = r.safe.corners;
+  test_assert(topology(safe).manifold() && std::fabs(volume(safe) - 31.96 * 15.96 * 7.96) < 1e-3);
 }
 
 /** Values of any size give the same surface, also where the two sides differ a lot. */
