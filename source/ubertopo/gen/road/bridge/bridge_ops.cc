@@ -13,6 +13,7 @@ bool add_bridge_ops(OpTable &table, string &why)
   const TypeId corridor = table.find_type(kCorridorType), side = table.find_type(kSideType);
   const TypeId terrain = table.find_type(terrain::kTerrainType), curve = table.find_type(shape::kCurveType);
   const TypeId shape = table.find_type(shape::kShapeType), coll = table.find_type(kCollType);
+  const TypeId column = table.find_type(kColumnType);
   const auto required = [](const char *name, TypeId of) { return InputDef{name, of, false, Value()}; };
   const auto number = [](const char *name, double v) {
     Value value;
@@ -46,7 +47,13 @@ bool add_bridge_ops(OpTable &table, string &why)
   edge.params = {ParamDef{"side", side, false, Value()}};
   edge.outputs = {OutputDef{"curve", curve}};
   edge.fn = corridor_edge;
-  for (OpDef *op : {&deck, &supports, &edge}) {
+  OpDef culvert;
+  culvert.name = "corridor.culvert";
+  culvert.inputs = {required("corridor", corridor), required("gaps", coll),   required("roofs", column),
+                    number("wall_height", 0.3),     number("most_width", 12), text("material", "concrete")};
+  culvert.outputs = {OutputDef{"shape", shape}};
+  culvert.fn = corridor_culvert;
+  for (OpDef *op : {&deck, &supports, &edge, &culvert}) {
     op->tier = OpTier::Exact;
     if (table.add_op(std::move(*op), why) < 0) {
       return false;

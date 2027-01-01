@@ -1,7 +1,7 @@
 # Bridges
 
 - **Status:** built by stage 3 of the [bridges plan](../plans/2026-12-31-bridges.md) ([outcome](../plans/2026-12-31-bridges/stage-3-deck.md)). The permanent tests were compiled but not run yet. The numbers here come from throwaway programs.
-- **For** people who build graphs. What stands under a bridge is explained in [gaps in a road](procedural-road-gaps.md): how a road stops at one bank and goes on at the other.
+- **For** people who build graphs. For a brook, a [culvert](procedural-culverts.md) in the road's dam may be enough. What stands under a bridge is explained in [gaps in a road](procedural-road-gaps.md): how a road stops at one bank and goes on at the other.
 
 The bridge is a plain beam bridge: a flat slab with raised edges, on upright piers, with railings.
 
@@ -99,7 +99,7 @@ group railing_left(row, corridor) gives prototype, origin
 - **The right side** needs a second group, the same but for `side: right` in both `corridor.edge`. `side` is a parameter, so no link can go to it.
 - **0.3 is the height of the raised edges.** The posts stand on them, and the bar is 1 m higher.
 - **The group joins the bar and the posts into one body,** because a group that runs for each row can't give a table of parts. This is the slowest step: 100 to 150 ms for a railing of 100 m.
-- **For one bridge whose name you know,** leave out `row` and `key`, and write the name into `gap`. The group is then an ordinary one, and can give `bar_there` and `posts` as tables. Then all posts share one prototype and nothing is joined. This way wasn't run.
+- **For one bridge whose name you know,** leave out `row` and `key`, and write the name into `gap`. The group is then an ordinary one, and can give `all` as an assembly. Then all posts share one prototype and nothing is joined. The example [`bridge_and_culvert`](procedural-culverts.md#the-example-bridge_and_culvert) does it. There `corridor.edge` is outside of the group, so one group does for both sides.
 
 ## The inputs
 
@@ -112,7 +112,7 @@ group railing_left(row, corridor) gives prototype, origin
 | `edge_width` | 0.4 | Width of the raised edges, 0.05 m to 10 m. They stand outside of the lanes, so the lanes keep their width |
 | `edge_height` | 0.3 | How far they stand above the edge of the lanes, 0.02 m to 10 m |
 | `material` | `concrete` | Of everything but the lanes, which have their own |
-| `gap` | empty | The key of one gap. Without it, every gap gets a deck |
+| `gap` | empty | The key of one gap. Without it, every gap gets a deck, also one for a culvert |
 
 - **Classes of faces:** `top` for the lanes, `edge` for the inner side and the top of a raised edge, `side`, `bottom`, and `end` for the two faces inside the abutments.
 - **Each deck is a space of its own,** called `solid`. Its `number` is the place of the gap along the road, from 0.
@@ -177,6 +177,6 @@ group railing_left(row, corridor) gives prototype, origin
 
 ## For code
 
-- **`gen/road/bridge/`** has all of it. `bridge_gaps.h` finds the gaps, says where a deck is cut (`deck_cuts()`), and refuses what folds in a bend. `deck_op.cc`, `supports_op.cc` and `edge_op.cc` are the ops.
+- **`gen/road/bridge/`** has all of it. `bridge_gaps.h` finds the gaps, says where a deck is cut (`deck_cuts()`), and refuses what folds in a bend. `deck_op.cc`, `supports_op.cc` and `edge_op.cc` are the ops. `culvert_op.cc` and `head_wall.*` are for [culverts](procedural-culverts.md).
 - **What follows a deck** has to use `deck_cuts()` too, so that it has the same straight pieces.
-- **Tests:** `test_road_bridge` in `ut_tests_road`.
+- **Tests:** `test_road_bridge` in `ut_tests_road`, and `test_proc_bridge_and_culvert` in `ut_tests_proof`, which runs an example with a bridge.

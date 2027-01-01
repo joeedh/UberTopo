@@ -8,6 +8,7 @@ A gap is a stretch of a road that is left out, such as over a river. The road st
 - **Over rivers and lakes** the graph finds the gaps itself: [Gaps at rivers](#gaps-at-rivers).
 - **Elsewhere,** such as over a dry valley, you give them in a table: [How to make one](#how-to-make-one).
 - **The deck, its piers and railings:** [Bridges](procedural-bridges.md).
+- **A tunnel for a brook,** with the road's dam above it: [Culverts](procedural-culverts.md).
 
 ## Gaps at rivers
 

@@ -164,6 +164,9 @@ ut_test(test_proc_stand_proof.cc proof ubertopo_generators ubertopo_shape uberto
 # 3 s of it are the full checks of its two bodies (measured alone, in RelWithDebInfo)
 ut_test(test_proc_lake_and_river.cc proof ubertopo_generators ubertopo_shape ubertopo_proc)
 set_property(TEST test_proc_lake_and_river APPEND PROPERTY LABELS san_slow)
+# a road with a beam bridge over one river and a culvert for another (plan 2026-12-31-bridges, stage 4)
+ut_test(test_proc_bridge_and_culvert.cc proof ubertopo_generators ubertopo_shape ubertopo_proc)
+set_property(TEST test_proc_bridge_and_culvert APPEND PROPERTY LABELS san_slow)
 # a fenced site as one graph (plan 2026-12-28-small-site, stage 5)
 foreach (_ut_site test_small_site test_small_site_checks test_small_site_roads)
   ut_test(${_ut_site}.cc proof ubertopo_generators ubertopo_shape ubertopo_curves ubertopo_proc)
@@ -191,7 +194,7 @@ endforeach ()
 # gen/road: lanes, and roads that are fitted to the ground (the same plan)
 foreach (_ut_road test_road_lanes test_road_corridor test_road_names test_road_random test_road_threads test_road_place
          test_road_place_random test_road_clearance test_road_keep_clear test_road_mouth test_road_apron
-         test_road_bridge)
+         test_road_bridge test_road_culvert)
   ut_test(${_ut_road}.cc road ubertopo_generators ubertopo_shape ubertopo_proc)
 endforeach ()
 ut_test(test_road_place_large.cc long ubertopo_generators ubertopo_shape ubertopo_proc)

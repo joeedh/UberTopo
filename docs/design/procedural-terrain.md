@@ -303,7 +303,7 @@ Real heights are less smooth than hills from a formula. "Bumps of 0.6 m" means h
 ## Limits
 
 - **One road for each tile,** and it goes from edge to edge. No junctions of roads, and no road that ends inside. A lane can get wider for a [drive](#a-drive-that-joins-the-road).
-- **No bridges, tunnels or retaining walls.** A road can have [gaps](procedural-road-gaps.md) with abutments, and finds them itself at rivers, but no op puts a bridge into them yet. Without a gap it crosses a river [on a dam](procedural-water.md#water-and-roads). Where a slope doesn't meet the ground within `limit`, the road is refused.
+- **No tunnels for roads, and no retaining walls.** A road can have [gaps](procedural-road-gaps.md) with abutments, and finds them itself at rivers. [Bridges](procedural-bridges.md) and [culverts](procedural-culverts.md) go into them. Without a gap it crosses a river [on a dam](procedural-water.md#water-and-roads). Where a slope doesn't meet the ground within `limit`, the road is refused.
 - **The ground can't be cut or joined** with other solids, so there is no cellar. For a level place under a building, change the heights first ([procedural-level-ground.md](procedural-level-ground.md)).
 - **Tiles that lie side by side** weren't tried. No op makes sure that the ground or a road goes on in the next tile.
 - **The crossfall is the same along a whole lane,** also in bends.
