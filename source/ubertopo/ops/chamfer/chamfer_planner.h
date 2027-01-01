@@ -1,10 +1,13 @@
 #pragma once
 
 /** \file
- * Inside chamfer_plan: the class that makes a plan. Its members are in two files: chamfer_read.cc reads the body, and
- * chamfer_plan.cc solves the corners and does the rest. */
+ * Inside chamfer_plan: the class that makes a plan. Its members are in three files: chamfer_read.cc reads the body,
+ * chamfer_line.cc finds straight edges with vertices in the middle, and chamfer_plan.cc solves the corners and does the
+ * rest. */
 
 #include <limits>
+#include <map>
+#include <set>
 #include <type_traits>
 
 #include "ubertopo/ops/chamfer/chamfer_follow.h"
@@ -38,14 +41,14 @@ public:
   Planner(topo::Editor<C> &ed, const ChamferInput &input, Plan<C> &plan, ChamferResult &out, bool flat, double merge,
           const Plan<C> *first)
       : ed_(ed), k_(ed.complex()), in_(input), p_(plan), out_(out), flat_(flat), merge_(merge), first_(first),
-        root_(chamfer_root(input.seed)), follow_(k_, input)
+        root_(chamfer_root(input.seed)), follow_(k_, input), skeleton_(k_)
   {
   }
 
   EditCode run()
   {
-    for (const auto step : {&Planner::read, &Planner::solve, &Planner::check_lengths, &Planner::make_verts,
-                            &Planner::make_outlines, &Planner::check_ids})
+    for (const auto step : {&Planner::read, &Planner::solve, &Planner::check_lengths, &Planner::settle_choices,
+                            &Planner::make_verts, &Planner::make_outlines, &Planner::check_ids})
     {
       if (const EditCode c = (this->*step)(); c != EditCode::Ok) {
         return c;
@@ -65,8 +68,15 @@ private:
   const Plan<C> *first_;
   PersistentId root_;
   Follow<C> follow_;
-  std::map<uint32_t, uint32_t> face_at_, corner_at_, chamfer_at_; /* row -> index in the plan */
-  std::map<uint32_t, const ChamferCornerChoice *> choices_;       /* by the index in Plan::corners */
+  topo::Skeleton<C> skeleton_; /* a face can have curved edges elsewhere */
+  std::map<uint32_t, uint32_t> face_at_, chamfer_at_; /* row -> index in the plan */
+  std::map<uint32_t, RingsAt> corners_at_;             /* by vertex row */
+  std::map<std::pair<uint32_t, uint32_t>, uint32_t> ring_at_; /* vertex and edge row -> index in Plan::corners */
+  /* Faces that stay as they are, but count for the sides of a straight line. Their indices go on after those of
+   * Plan::faces, and a face that chamfers can't be made on has NONE. */
+  std::vector<PlanFace> others_;
+  std::map<uint32_t, uint32_t> other_at_; /* by row */
+  std::map<uint32_t, const CornerWayName *> chosen_; /* by the index in Plan::corners */
 
   double3 at(VertRef v) const
   {
@@ -88,23 +98,46 @@ private:
 
   /* chamfer_read.cc: the edges, faces and corners of the plan, with all that is known without the solver */
   EditCode read();
-  EditCode check_edge(EdgeRef e);
+  EditCode check_edge(EdgeRef e, bool can_be_rim);
   EditCode read_edges();
   EditCode check_material();
   EditCode read_faces();
-  EditCode read_face(topo::Skeleton<C> &skeleton, PlanFace &pf);
-  EditCode finish_chamfers();
+  ChamferRefusal read_face(PlanFace &pf, double &off);
+  EditCode check_sides();
+  std::vector<EdgeRef> fan_of(VertRef v, EdgeRef e) const;
+  PersistentId smallest_face(const std::vector<EdgeRef> &fan) const;
+  void read_corner(VertRef v, PersistentId id);
+  void read_ring(PlanCornerRing &r, EdgeRef any) const;
   EditCode read_rings();
+  EditCode finish_chamfers();
   CornerMaterial material(std::span<const uint32_t> faces, const std::vector<bool> &turned) const;
+
+  /* chamfer_line.cc: side A, and the two sides of the straight line that each edge belongs to */
+  struct Line;
+  EditCode read_lines();
+  void follow_line(Line &line, VertRef v, double distance, std::set<uint32_t> &passed);
+  void use_line(const Line &line);
+  bool read_other_ring(PlanCornerRing &r, EdgeRef any);
+  uint32_t other_face(FaceRef f);
+  FaceRef usual_side_a(EdgeRef e) const;
+  static void join_distances(std::vector<double *> &distances, double close);
+  bool distances_cross(const PlanCornerRing &r) const;
 
   /* chamfer_plan.cc */
   double3 normal_in(const PlanCornerRing &r, size_t i) const;
-  double3 edge_direction(const PlanCornerRing &r, size_t i) const;
-  ChamferCorner corner_of(const PlanCornerRing &r) const;
+  double3 edge_direction(const PlanCornerRing &r, const std::vector<double3> &normals, size_t i) const;
+  bool straight_rim(const PlanCornerRing &r, double3 &line) const;
+  void make_straight(const PlanCornerRing &r, std::vector<double3> &normals, std::vector<double3> &directions) const;
+  ChamferCorner corner_of(const PlanCornerRing &r, double distance = 0) const;
+  bool names_corner(const CornerWayName &name, const PlanCornerRing &r) const;
   EditCode read_choices();
   EditCode solve();
+  EditCode solve_point(uint32_t ri);
   EditCode refuse_corner(const PlanCornerRing &r);
+  struct Shortest;
+  Shortest shortest() const;
   EditCode check_lengths();
+  EditCode settle_choices();
   double from_chamfers(const PlanCornerRing &r, const CornerWay::Point &point, const double3 &x) const;
   bool in_place(const PlanCornerRing &r, const CornerWay &way, uint32_t point, const double3 &x) const;
   double along_edge(const PlanCornerRing &r, const CornerWay::Point &point, const double3 &along) const;
@@ -117,6 +150,26 @@ private:
   EdgeRef between(const PlanCornerRing &r, uint32_t a, uint32_t b) const;
   EditCode check_ids();
 
+  /* A face of the plan, or one of others_. */
+  const PlanFace &face_of(uint32_t i) const
+  {
+    return i < p_.faces.size() ? p_.faces[i] : others_[i - p_.faces.size()];
+  }
+  uint32_t face_index(FaceRef f) const
+  {
+    const auto it = face_at_.find(f.i);
+    return it != face_at_.end() ? it->second : other_at_.at(f.i);
+  }
+  /* The ring of the fan at @p v that has the edge. Null if no edge of that fan is chamfered. */
+  PlanCornerRing *ring_at(VertRef v, EdgeRef e)
+  {
+    const auto it = ring_at_.find({v.i, e.i});
+    return it == ring_at_.end() ? nullptr : &p_.corners[it->second];
+  }
+  const PlanCornerRing *ring_at(VertRef v, EdgeRef e) const
+  {
+    return const_cast<Planner *>(this)->ring_at(v, e);
+  }
   /* How far the end of an edge or of a contact line moves towards the other end. */
   static double moved(const PlanCornerRing &r, uint32_t point, const double3 &dir)
   {

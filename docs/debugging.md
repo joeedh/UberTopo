@@ -105,6 +105,9 @@ moved there verbatim in W20 (2026-12-08). Add new UV entries there.
 - A test of ties passes although rounding decides them
 - A test program that crashed looks as if it had passed
 - A test prints failures but its program exits with 0
+- A test reports "a solid was lost" after the test itself has curved an edge
+- Every deliberate mistake is found, but the test programs never started
+- A lattice check rejects a right chamfer on a small body
 
 ## [Memory, lifetimes and sanitizers](debugging/memory.md)
 
@@ -162,6 +165,9 @@ moved there verbatim in W20 (2026-12-08). Add new UV entries there.
 - Two triangles of a corner patch lie on each other, and the solver says they only touch
 - A chamfer leaves its plane beside a divided face
 - An unfolded face loses length beside a very short edge
+- A dividing edge ends in the wrong place after its neighbor was moved
+- A divided face makes the corner solver refuse an edge
+- A straight rim gives another chamfer on the lattice than with double
 
 ## [Topology, attributes and editing](debugging/topology.md)
 
@@ -204,6 +210,7 @@ moved there verbatim in W20 (2026-12-08). Add new UV entries there.
 - A check that asks `face_proj_axis` treats a flat face as a bent one
 - Splitting a face with many holes ends the process
 - Cutting a turned mesh takes far longer than the same mesh before the turn
+- A chamfer has its two distances swapped in a box inside an open box
 
 ## [Spatial queries and derived caches](debugging/spatial.md)
 

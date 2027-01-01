@@ -30,6 +30,8 @@ struct Piece {
  * line.
  *
  * - It ends where it meets the outline, or at the vertex, if the vertex is still on the outline.
+ * - In the middle of a straight edge, it ends in a corner of the outline if it misses that corner by no more than rounding.
+ *   Otherwise a face too narrow for the rounding could be left between the two.
  * - If the vertex is now inside the face and one edge gets there, the edge goes straight on until it meets the
  *   outline.
  * - If several get there, or a single one would go on forever, the vertex stays and they end at it. The shortest segment

@@ -1,7 +1,7 @@
 # Evidence for the review of the remaining corners
 
 This file has the numbers and test bodies behind the review in [remaining-corners.md](remaining-corners.md) (2026-12-31). All runs were made with the code on master at
-38373521 or with the plan's prototype. The programs are not in the repository. "Steps" are lattice steps, 1024 for each unit. The shared checks allow a chamfer point to be 4.04 steps off its plane.
+38373521 or with the plan's prototype. The programs are not in the repository. The sections "as built" were added when the steps were built. "Steps" are lattice steps, 1024 for each unit. The shared checks allow a chamfer point to be 4.04 steps off its plane.
 
 ## Two errors on master
 
@@ -87,6 +87,93 @@ Both versions ran on the same random bodies, with the corrected checks. "Wrong" 
 - **The trial of the first fix** on 30,000 prisms with a divided top: 183 wrong without it, 76 with it, and 8 if its limit for the angle between edge and chamfer is removed. All 8 have joined points. The first
   3,200 had 21 wrong ones here and 9 with the trial, not 17 and 3, so these aren't quite the review's runs.
 
+## Step 1 as built
+
+### Results that must not change
+
+The old and the new code ran on the same random input. Everything they returned was compared bit by bit.
+
+| Input | Compared | Different |
+|---|---|---|
+| Corners that aren't in the middle of a straight edge, with `solve_corner()` and `solve_corner_style()` | 164,144 | 0 |
+| Corners in the middle of a straight edge, only with `solve_corner_style()` | 2,113 | 0 |
+| Calls of `ops::chamfer` with `double` | 7,971 | 0 |
+| The same with `float` | 7,971 | 0 |
+| The same on the lattice | 7,971 | 0 |
+
+- **The corners** come from the generators in the existing tests, with divided and hidden faces, and have settings for all three kinds of coordinates. Points, IDs, normals, names, messages and the lines of the log were compared.
+- **The bodies** are convex hulls, blocks of cubes, divided boxes and prisms, half of them with faces removed. The content hash and the refusal's name and message were compared. 10,484 of the 23,913 calls succeeded, and 2,228 were refused with
+  `EdgesInLine`.
+
+### New results
+
+3,465,539 random corners from the test's generator, 12 seeds with 300,000 each, gave the expected outlines without exception. Another 134,461 were skipped because they are too close to a limit.
+
+### Deliberate mistakes
+
+Each was made in a copy of the code, one at a time. All were found by `test_ops_chamfer_line`, except the one in the operator, which `test_ops_chamfer_refuse` found.
+
+- **Dividing edges at the corners of the step:** never moved; moved only half as far; the reach grows with the merge distance; moved to corners that aren't where the edge first meets the outline.
+- **The edge across:** always at the vertex; the other side is ignored; the other side is asked first; no limit; a limit just below 1; the farthest dividing edge instead of the nearest; ties decided by order.
+- **The rest:** the code stays `NoWay`; `solve_corner_style()` accepts these corners; the two sides aren't sorted; `in_straight_edge()` ignores its distance; the operator doesn't refuse.
+- **Not found:** the vertex itself also counts as a corner that an edge can be moved to. This changes nothing, because an edge that gets that far ends at the vertex anyway. The condition only matters for distances of about two lattice steps.
+
+## Step 2 as built
+
+### Results that didn't change
+
+The operator from before step 2 and the new one ran on the same 128,152 random bodies: convex hulls, blocks of cubes, divided boxes, prisms, and prisms with a divided top.
+
+| Coordinates | Compared | Chamfered | Different | Refused with `EdgesInLine` before |
+|---|---|---|---|---|
+| `double` | 27,395 | 25,005 | 0 | 1,021, all chamfered now |
+| `float` | 27,394 | 25,005 | 0 | 1,022, all chamfered now |
+| lattice | 70,133 | 65,055 | 0 | 1,187, of which 1,172 are chamfered now |
+
+- **Compared** were the content hash, the refusal's name and message, and how far the chamfers are from their planes.
+- **The other 15 lattice bodies** are prisms with a divided top and many chamfered edges: 6 `TooLong`, 4 `FoldedFaces`, 2 `FacesCross`, 2 `Edit`, 1 `BadCorner`. In the 7 with
+  `FoldedFaces`, `FacesCross` and `BadCorner`, the refused corner isn't on a line. A dividing edge runs almost along a chamfered edge there, or a wall is nearly flat. Of the 6 `TooLong`, 4 fit with half the distance.
+- **Distance from the plane** for the bodies that were refused before: at most 1.14 steps on the lattice, and 0.8e-6 units with `float`.
+
+### Bodies with edges in line
+
+Random boxes and prisms with vertices in their edges and divided faces, turned by random angles, with one to all parts selected and equal, nested, crossing or unrelated distances. `test_ops_chamfer_in_line_random` made them. No result was wrong, and no refusal was
+without a reason that the test found by itself.
+
+| Result | `double` | `float` | Lattice |
+|---|---|---|---|
+| Calls | 100,000 | 300,000 | 300,000 |
+| of them seeds 1 to 100,000, which the next rows count | 100,000 | 100,000 | 100,000 |
+| Chamfered | 70,210 | 70,211 | 71,953 |
+| Distances cross | 27,542 | 27,541 | 25,708 |
+| `TooLong` | 1,939 | 1,939 | 1,978 |
+| "a chamfer doesn't fit on this face" | 309 | 309 | 278 |
+| Rounding tilted exactly flat faces | 0 | 0 | 81 |
+| "a chamfer would make two faces cross or touch" | 0 | 0 | 2 |
+
+- **Distances that cross:** about a fifth of the bodies are made to have them, and others get them by chance.
+- **Doesn't fit on this face:** the chamfer runs over an edge of the face that isn't at its ends. The test confirms this each time.
+- **Rounding tilted exactly flat faces:** `BadCorner`, `FacesCross`, `FlatEdge` or `Edit`, about 80 in 100,000. The line isn't recognized there, which is a [limit](remaining-corners-as-built.md#limits). About 4,700 bodies in 100,000 have
+  such a line and are chamfered correctly.
+- **Faces that cross or touch:** 2 in the table, seeds 32100 and 98289. The test accepts this if an end face is less than two steps wide, or if the body has other chamfered edges, which can be too close. Which of these it was here wasn't looked at.
+  Seed 258776 is another case like this, refused with `LoopIntersection`. Its end face would be one step wide.
+- **`float` seeds 200,001 to 400,000** ran with the final code, seeds 1 to 100,000 too. With a limit of 8 `float` steps for joining distances, 3 of these bodies had a chamfer 1.5e-5 units off its plane. With 4 steps, none has.
+- **The retry with joined points:** 33 of 11,200 lattice bodies had a straight corner in a retry. 2 of the retries succeeded, and the results passed the checks. The others kept their refusal.
+
+### Deliberate mistakes in the operator
+
+Each was made in a copy of the code, one at a time. `test_ops_chamfer_in_line` or `test_ops_chamfer_in_line_random` found all of them, except the last, which `test_ops_chamfer_refuse` and `test_ops_chamfer_sweep` found.
+
+- **Side A:** each edge by itself; from the smallest selected edge instead of the smallest edge of the line; `side_a` counts only for its own edge; the last explicit `side_a` decides instead of the first.
+- **The followed side:** only the faces beside the edge count; wedges don't count, on one side or on the other; equal areas are decided by the face beside the edge.
+- **The line:** it stops after one vertex; it goes only through vertices with a selected edge.
+- **Distances:** no check for crossing; the check compares the wrong sides; almost equal distances aren't joined; all distances are joined.
+- **The corner:** it keeps its own style; faces of one side keep their own planes; the edge across is never square; it is always square.
+- **The retry** doesn't copy the faces of the first plan.
+
+Two of these first went unnoticed: the last explicit `side_a`, and the faces' own planes. A third was found only for one arrangement: equal areas. Each got a test. One more change had no effect on any result: trying `Flat` for these corners after a refusal because of rounding,
+which only repeats the refusal.
+
 ## Straight rims
 
 The sheet has the points (0, 0, 0), (8, 0, 0), (-8, 0, 0), (8, 8, 0), (4, 8, 0), (-4, 8, 8), (-8, 8, 8) and three faces: 0-1-3-4, 0-4-5 and 0-5-6-2. Its rim goes straight through point 0.
@@ -142,3 +229,121 @@ A pyramid stands with its tip in the corner of a room. All three edges of both a
 - **Side A and the automatic material** weren't considered for divided faces.
 - **The sum of the normals** isn't a safe choice for rims in one line.
 - **The stand-in plane** has to be left out of the tests between faces, which the main plan doesn't say.
+
+## Step 3 as built
+
+### Closed bodies don't change
+
+The operator from before step 3 and the new one ran on the same 89,698 random closed bodies: hulls, blocks of cubes, divided boxes, prisms, and prisms with a divided top, in all three kinds of coordinates. 82,797 were chamfered. The content
+hash, the refusal and its message were the same every time.
+
+### Random open bodies
+
+The same kinds of bodies without some of their faces. No result was wrong.
+
+| | `double` | `float` | Lattice |
+|---|---|---|---|
+| Bodies | 19,291 | 19,285 | 19,287 |
+| Chamfered and checked | 16,806 | 16,797 | 16,734 |
+| Largest distance from a chamfer's plane | below 1e-10 units | 4.7e-6 units | 2.35 steps |
+| `ManyFaces`, only in blocks of cubes | 1,730 | 1,730 | 1,730 |
+| `SeveralFans`, which step 4 covers | 526 | 526 | 526 |
+| `TooLong` | 194 | 195 | 248 |
+| `FoldedFaces` | 24 | 22 | 29 |
+| A chamfer doesn't fit on a face, or would make two faces cross | 6 | 8 | 10 |
+| `NoWay` | 5 | 7 | 5 |
+| `BadCorner` or `FacesCross` | 0 | 0 | 5 |
+
+- **The last four rows** were looked at with fewer and fewer selected edges. Almost all are at vertices without a rim, or in prisms with a divided top, where a dividing edge can leave very thin or overlapping faces.
+- **The prototype's random program** (seeds 1 to 1,000, four kinds of bodies) gives no wrong result either. Seeds 688, 88 and 1145 are chamfered now. Seeds 485 and 18 are refused as before, as the plan expected.
+
+### Compared with closed bodies
+
+Faces were removed that have no chamfered edge and don't touch each other. All other faces must be the same as on the closed body.
+
+| | Compared | Different |
+|---|---|---|
+| No missing face touches a corner of a chamfer, `double` and lattice | about 4,600 each | 1 |
+| Missing faces may touch it, `double` and `float` | 5,228 each, 4,207 with a rim at a corner | 0 |
+| The same on the lattice | 5,228 | 6 |
+
+- **The one difference in the first row** is a vertex with four equally good ways. IDs decide there, and the two bodies have different IDs.
+- **The six on the lattice:** three have equally good ways, and rounding decides. In one, a point is exactly as far away as the solver looks (`kFarReach`). In two hulls with `square`, a patch has two points only 2 and 7 steps
+  apart, and it is divided into triangles in another way.
+- **All others on the lattice** agree within 3.74 steps.
+
+### Straight rims on the lattice
+
+- **The sheet from [straight rims](#straight-rims), 200 angles, 1,200 calls:** none refused, and at most 0.001 units from the points of `double`.
+- **Without the exact line,** points were 2.2 units off at some angles. Without turning the faces beside the rim, they were 1.2 units off.
+
+### Random fans with a straight rim
+
+24,000 random fans of 3 to 5 faces, among them Z-shaped ones, with at least 0.1 between the normals of neighbouring faces:
+
+| | Straight rim | Bent rim, for comparison |
+|---|---|---|
+| Chamfered with `double` | 11,208 | 8,924 |
+| `float` takes another way or refuses | 0 | not measured |
+| The lattice takes another way | 18 to 31, depending on the version of the code | 24 |
+| The lattice refuses | 4 to 9 | 16 |
+
+So straight rims are no less reliable than other corners.
+
+### Deliberate mistakes at rims
+
+Each was made in a copy of the code, one at a time. `test_ops_chamfer_rim` found all of them.
+
+- **The stand-in plane:** things may not cross the gap; it is treated as a real face; it is never turned to match a neighbour; the sum of the directions has a wrong sign; there is no answer if the sum is zero; it isn't joined with other faces in
+  its plane.
+- **Straight rims:** the edges keep their rounded directions; the faces beside the rim aren't turned; nearly parallel faces keep their normals.
+- **Lines:** they stop at a rim; a rim edge can have the smallest ID.
+- **The rest:** the largest face can be the gap; a sheet has a solid side; a new rim edge has no values; the log leaves out the gap; the log leaves out `square`.
+
+Five of these first went unnoticed, and the test got a case for each. One more change had no effect on 57,472 random fans: leaving out the gap in `Patch::usable()`. `Outline::meets()` leaves it out already.
+
+## Step 4 as built
+
+### Old results don't change
+
+The code before and after step 4, on the same random bodies (seeds 0 to 2,399, closed, open and divided, all three kinds of coordinates):
+
+- **71,458 bodies:** the content hash, the refusal and its message are the same for all that weren't refused as `SeveralFans`.
+- **1,081 were refused as `SeveralFans`:** 1,037 are chamfered now, 42 are `TooLong`, and in 2 a chamfer doesn't fit.
+- **A line through a vertex with a cone on it, where no chamfer ends:** 1,500 bodies for each kind of coordinates, all the same.
+
+### Random bodies with several fans
+
+Blocks of cubes that touch, and two or three random bodies joined at a vertex. 14,000 seeds of each. All results passed the shared checks.
+
+| | `double` | `float` | Lattice |
+|---|---|---|---|
+| Blocks: chamfered | 1,092 | 1,092 | 1,092 |
+| Blocks: `ManyFaces`, exactly where the program expects it | 763 | 763 | 763 |
+| Joined bodies | 27,992 | 27,992 | 27,992 |
+| Chamfered | 26,931 | 26,936 | 26,884 |
+| Two or more fans with chamfers, blocks included | 15,271 | 15,261 | 15,259 |
+| The vertex stays, blocks included | 15,563 | 15,571 | 15,524 |
+| A point in the old place, blocks included | 1,168 | 1,167 | 1,159 |
+| Largest distance from a chamfer's plane | 6.9e-11 units | 5.1e-6 units | 3.72 steps |
+| Refused alone as well | 421 | 423 | 437 |
+| Each fits alone, but the two results touch or cross | 640 | 633 | 671 |
+| Different from alone | 0 | 0 | 5 |
+
+- **Compared with the bodies alone:** every chamfered joined body was compared with the chamfers of its first body alone. Faces, vertices, IDs and the description of the corner are the same, bit for bit. Only a patch that has the
+  old vertex as a corner has another ID, because its ID contains that of the vertex.
+- **The five differences** are results with merged points (see the [limits](remaining-corners-as-built.md#limits-2)). That was seen by printing when the operator merges.
+- **"Touch or cross"** was checked by putting the two separate results into one body: the validation refuses it too. No body was refused although both results fit together.
+- **The largest distance on the lattice** is in a result with points merged within 16 steps. Without merging it is 3.24 steps, and the body alone gives the same.
+- **Touching blocks in the sweep,** all styles: 84,000 calls. 83,893 were chamfered and passed the checks, 69 are `TooLong`, and 38 are refused with `Edit`.
+
+### Deliberate mistakes with several fans
+
+Each was made in a copy of the code, one at a time. `test_ops_chamfer_fans` found all except the forgotten wire, which `test_ops_chamfer_refuse` found.
+
+- **The vertex:** it is removed although another fan uses it; it stays although all fans are chamfered; a point in its place becomes a new vertex; only the fan with this point knows that the vertex stays; `vertex_stays` isn't reported; its ID counts as taken.
+- **The fans:** only the first one is read (a crash, not a failed check); they are sorted the other way; the edges of other fans count as part of the corner; a wire at the vertex is forgotten.
+- **Settings:** a way is given to all fans; a way that no fan has isn't reported; a style is only for the first fan.
+- **Lines:** they go on where no chamfer ends; they stop at every vertex with several fans.
+
+One of them, a way given to all fans, first went unnoticed, and the test got a case for it.

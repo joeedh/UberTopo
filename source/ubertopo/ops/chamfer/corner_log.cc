@@ -250,6 +250,12 @@ std::string write_line(const ChamferCorner &c, std::string_view reason)
       out += " kept";
     }
   }
+  if (c.square) {
+    out += " square";
+  }
+  if (c.open >= 0) {
+    out += " open " + std::to_string(c.open);
+  }
   return out;
 }
 
@@ -305,7 +311,19 @@ bool read_line(std::string_view line, ChamferCorner &c, std::string_view &reason
     }
     c.edges.append(e);
   }
-  return w.next().empty();
+  /* what later versions have added */
+  std::string_view word = w.next();
+  if (word == "square") {
+    c.square = true;
+    word = w.next();
+  }
+  if (word == "open") {
+    if (!w.number(c.open) || c.open < 0 || c.open >= int(c.faces.size())) {
+      return false;
+    }
+    word = w.next();
+  }
+  return word.empty();
 }
 
 void log_line(const ChamferCorner &corner, std::string_view reason)

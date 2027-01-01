@@ -127,6 +127,9 @@ Outline::Outline(const Ring &ring, const Points &points, const Region &region)
 
 bool Outline::simple() const
 {
+  if (plane_.rim) {
+    return true;
+  }
   const int n = int(sides_.size());
   /* The second of two neighbours runs back along the first. What is between them is at least a rounding step wide, since
    * rounding could turn anything narrower inside out. That happens where two faces lie in one plane but for rounding. */
@@ -320,6 +323,9 @@ bool Outline::meets_in_plane(const Outline &o) const
 
 bool Outline::meets(const Outline &o) const
 {
+  if (plane_.rim || o.plane_.rim) {
+    return false;
+  }
   const V3 cut = cross(plane_.n, o.plane_.n);
   const double l = length(cut);
   if (l <= 1e-9) {

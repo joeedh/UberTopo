@@ -83,16 +83,33 @@ Shape beyond(const D3 (&at)[3], const D3 &outside)
   return s;
 }
 
+/* Two normals, which name an edge of a convex body. The parts of a divided edge have the same. */
+using Line = std::array<int64_t, 6>;
+
+Line line_of(D3 a, D3 b)
+{
+  if (b < a) {
+    std::swap(a, b);
+  }
+  Line out;
+  for (size_t i = 0; i < 3; i++) {
+    out[i] = std::llround(a[i] * 1e6);
+    out[i + 3] = std::llround(b[i] * 1e6);
+  }
+  return out;
+}
+
 /* True if it was chamfered. If @p flat isn't null, it is the corner of a box, the three edges there are the chosen ones, and
- * the style is Flat. */
+ * the style is Flat. If @p whole isn't null, it is the same body without the edges and vertices that divide @p shape's faces
+ * and edges, and the Booleans get that one. */
 bool compare(const char *what, const Shape &shape, const std::function<bool(uint32_t)> &chosen, double most, std::mt19937 &rng,
-             const D3 *flat = nullptr)
+             const D3 *flat = nullptr, const Shape *whole = nullptr)
 {
   BuildHow how;
   how.projectable = true;
   Body<Lattice> b(shape, how);
   topo::Complex<Lattice> body;
-  UT_CHECK(b.built && build<Lattice>(shape, body));
+  UT_CHECK(b.built && build<Lattice>(whole ? *whole : shape, body));
   const Picture before = picture<Lattice>(b.k);
 
   csg::OperandStore store;
@@ -106,17 +123,40 @@ bool compare(const char *what, const Shape &shape, const std::function<bool(uint
   std::map<PersistentId, D3> meeting; /* of the contact lines at the flat corner, by face */
   double area = 0;
   uint32_t count = 0;
+  /* all parts of a divided edge are chosen or none, and they have the same distances */
+  std::map<Line, bool> lines;
+  std::map<std::pair<Line, D3>, double> distances;
+  /* One wedge for the whole edge. Rounding would tilt those of its parts against each other, and slivers would be left. */
+  std::map<Line, EdgeShape> whole_edges;
+  if (whole) {
+    Body<Lattice> w(*whole, how);
+    const Picture all = picture<Lattice>(w.k);
+    for (const auto &[id, e] : all.edges) {
+      whole_edges.emplace(line_of(unit(all.faces.at(e.faces[0]).normal), unit(all.faces.at(e.faces[1]).normal)), e);
+    }
+  }
   for (const EdgeRef e : b.all_edges()) {
-    if (!chosen(count++)) {
+    const EdgeShape &s = before.edges.at(b.k.edge_id(e));
+    const D3 sides[2] = {unit(before.faces.at(s.faces[0]).normal), unit(before.faces.at(s.faces[1]).normal)};
+    const Line line = line_of(sides[0], sides[1]);
+    count++;
+    if (len(sub(sides[0], sides[1])) < 1e-9) {
+      UT_CHECK(whole);
+      continue; /* it divides a face */
+    }
+    const auto known = lines.find(line);
+    const bool first = known == lines.end();
+    UT_CHECK(whole || first);
+    if (!(first ? lines.emplace(line, chosen(count - 1)).first->second : known->second)) {
       continue;
     }
     ChamferEdge c{e, {}, {}};
-    const EdgeShape &s = before.edges.at(b.k.edge_id(e));
     D3 foot[2], normals{0, 0, 0};
-    const D3 along = sub(s.at[1], s.at[0]);
+    const EdgeShape &cut_here = whole ? whole_edges.at(line) : s;
+    const D3 from = cut_here.at[0], along = sub(cut_here.at[1], from);
     for (size_t f = 0; f < 2; f++) {
       const FaceRef face = b.face(s.faces[f]);
-      const D3 n = unit(before.faces.at(s.faces[f]).normal);
+      const D3 n = sides[f];
       D3 in_face = unit(cross(n, along));
       /* a convex body: towards the middle of the face */
       D3 middle{0, 0, 0};
@@ -127,8 +167,16 @@ bool compare(const char *what, const Shape &shape, const std::function<bool(uint
       if (dot(in_face, sub(middle, s.at[0])) < 0) {
         in_face = plus({0, 0, 0}, in_face, -1);
       }
-      c.distance[f] = std::round(most * kLatticeUnit * (flat ? 0.7 + 0.3 * double(rng() % 1000) / 1000 : 0.4 + 0.6 * double(rng() % 1000) / 1000));
-      foot[f] = plus(plus({0, 0, 0}, s.at[0], kLatticeUnit), in_face, c.distance[f]);
+      const auto other_part = distances.find({line, n});
+      if (other_part != distances.end()) {
+        c.distance[f] = other_part->second;
+      }
+      else {
+        const double part = double(rng() % 1000) / 1000;
+        c.distance[f] = std::round(most * kLatticeUnit * (flat ? 0.7 + 0.3 * part : 0.4 + 0.6 * part));
+        distances[{line, n}] = c.distance[f];
+      }
+      foot[f] = plus(plus({0, 0, 0}, from, kLatticeUnit), in_face, c.distance[f]);
       normals = plus(normals, n);
       if (f == 0) {
         c.side_a = face;
@@ -138,12 +186,15 @@ bool compare(const char *what, const Shape &shape, const std::function<bool(uint
         m = plus(m, in_face, c.distance[f]); /* the faces of a box have right angles */
       }
     }
+    in.push_back(c);
+    if (!first) {
+      continue;
+    }
     topo::Complex<Lattice> k;
-    UT_CHECK(build<Lattice>(wedge(plus({0, 0, 0}, s.at[0], kLatticeUnit), plus({0, 0, 0}, along, kLatticeUnit), foot[0], foot[1],
+    UT_CHECK(build<Lattice>(wedge(plus({0, 0, 0}, from, kLatticeUnit), plus({0, 0, 0}, along, kLatticeUnit), foot[0], foot[1],
                                   unit(normals)), k));
     leaf.operand = store.add(std::move(k));
     UT_CHECK(tree.add_leaf(node(100 + count), node(0), leaf) == csg::CsgCode::Ok);
-    in.push_back(c);
   }
   for (const auto &[id, f] : before.faces) {
     area += len(f.normal) / 2;
@@ -179,7 +230,8 @@ bool compare(const char *what, const Shape &shape, const std::function<bool(uint
   }
   const Picture p = picture<Lattice>(b.k), q = picture<Lattice>(cut);
   const double off = 1 / kLatticeUnit, volume = p.volume() - q.volume();
-  const double there = apart(p, q), back = apart(q, p);
+  /* a divided body has more points than the whole one */
+  const double there = whole ? 0 : apart(p, q), back = apart(q, p);
   if (std::fabs(volume) > 2 * off * area || there > 8 * off || back > 8 * off) {
     fprintf(stderr, "  %s, %d edges: volumes %g and %g, points %g and %g steps apart, %d and %d faces\n", what, int(in.size()),
             p.volume(), q.volume(), there / off, back / off, int(p.faces.size()), int(q.faces.size()));
@@ -222,6 +274,23 @@ int main(int argc, char **argv)
     }
     const std::vector<EdgeRef> all = b.all_edges();
     UT_CHECK(compare("flat corner", cube, [&](uint32_t i) { return three.count(all[i]) > 0; }, 1.5, rng, &at));
+  }
+  /* Divided edges and faces don't change what the chamfers take away. First all edges, then some. */
+  for (int round = 0; round < rounds; round++) {
+    const auto place = [&](double from) { return from + double(rng() % 1000) / 1000; };
+    std::vector<double> back, bottom;
+    for (const double from : {2.5, 4.5}) {
+      if (rng() % 2) {
+        back.push_back(place(from));
+      }
+      if (rng() % 2) {
+        bottom.push_back(place(from));
+      }
+    }
+    const Shape whole = box(8, 6, 5);
+    std::mt19937 choose(rng());
+    UT_CHECK(compare("divided box", box_in_line(back, bottom), [&](uint32_t) { return round % 2 == 0 || choose() % 3 > 0; }, 1.2,
+                     rng, nullptr, &whole));
   }
   UT_CHECK(done * 2 > tried);
   return ut_test_end();

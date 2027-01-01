@@ -399,3 +399,10 @@ Part of [the debugging guide](../debugging.md): Builder, Editor, validation, reg
   - That wasn't enough: with many corners in one face it was still up to 90 times slower than before the turn. Finding the triangle beside each corner was quadratic in the face's size, and is now one pass over the triangles (`topo/radial.h`).
   - An operator that makes many cuts now sorts the cycles once at its end, with `EditorOptions::cycles_at_commit` through `cut_sorting_once` (`ops/op_support.h`; plan [2026-12-27-turned-cuts.md](../plans/2026-12-27-turned-cuts.md)).
   - To check the work without a clock, compare `Editor::cycle_faces()` before and after, as `tests/test_edit_cut_cycles.cc` does.
+
+## A chamfer has its two distances swapped in a box inside an open box
+
+- **Symptom:** a test says "a chamfer isn't in its plane". The body is an open box with a closed one inside, and the two distances are different.
+- **Cause:** the test was wrong, not the operator. Side A is on the left seen from outside, and outside is where the body isn't solid. The outer box is open, so only the inside of the inner box is a region of its own, and the test body marks it as solid. The
+  test assumed that outside is always in front of the face with the smaller ID.
+- **Fix / technique:** look at the occupancy of the regions on both sides of the face (`FaceShape::solid_in_front` in `tests/support/chamfer_picture.h`).

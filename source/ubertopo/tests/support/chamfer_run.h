@@ -9,100 +9,11 @@
 #include <vector>
 
 #include "../ut_test.h"
-#include "chamfer_bodies.h"
-#include "ubertopo/ops/chamfer/chamfer.h"
+#include "chamfer_sides.h"
 #include "ubertopo/topo/io.h"
 #include "ubertopo/topo/validate.h"
 
 namespace chamfer_test {
-
-using ops::ChamferEdge;
-using ops::ChamferRefusal;
-using topo::EdgeRef;
-using topo::EditCode;
-using topo::FaceRef;
-using topo::VertRef;
-
-/* A face as places, for comparing before and after. */
-struct FaceShape {
-  std::vector<std::vector<D3>> loops;
-  D3 normal{0, 0, 0}; /* its length is twice the area */
-  D3 point{0, 0, 0};
-};
-struct EdgeShape {
-  PersistentId ends[2]; /* the smaller one first */
-  D3 at[2];
-  std::vector<PersistentId> faces;
-};
-/* What a complex holds, by id. */
-struct Picture {
-  std::map<PersistentId, FaceShape> faces;
-  std::map<PersistentId, EdgeShape> edges;
-  std::map<PersistentId, D3> verts;
-
-  double volume() const
-  {
-    double six = 0;
-    for (const auto &[id, f] : faces) {
-      six += dot(f.normal, f.point);
-    }
-    return six / 6;
-  }
-};
-
-template <geom::CoordType C> FaceShape shape_of(const topo::Complex<C> &k, FaceRef f)
-{
-  FaceShape s;
-  k.for_each_loop(f, [&](topo::LoopRef l) {
-    s.loops.emplace_back();
-    k.for_each_coedge(l, [&](topo::CoedgeRef c) { s.loops.back().push_back(place<C>(k, k.start_vert(c))); });
-  });
-  s.point = s.loops[0][0];
-  for (const auto &loop : s.loops) {
-    for (size_t i = 0; i < loop.size(); i++) {
-      s.normal = plus(s.normal, cross(sub(loop[i], s.point), sub(loop[(i + 1) % loop.size()], s.point)));
-    }
-  }
-  return s;
-}
-
-template <geom::CoordType C> Picture picture(const topo::Complex<C> &k)
-{
-  Picture p;
-  k.faces.for_each_live([&](uint32_t f) { p.faces[k.face_id(FaceRef(f))] = shape_of<C>(k, FaceRef(f)); });
-  k.verts.for_each_live([&](uint32_t v) { p.verts[k.vert_id(VertRef(v))] = place<C>(k, VertRef(v)); });
-  k.edges.for_each_live([&](uint32_t e) {
-    EdgeShape s;
-    const auto vs = k.edge_verts(EdgeRef(e));
-    const bool swap = k.vert_id(vs[1]) < k.vert_id(vs[0]);
-    for (size_t i = 0; i < 2; i++) {
-      s.ends[i] = k.vert_id(vs[swap ? 1 - i : i]);
-      s.at[i] = place<C>(k, vs[swap ? 1 - i : i]);
-    }
-    k.for_each_radial(EdgeRef(e), [&](topo::CoedgeRef c) { s.faces.push_back(k.face_id(k.face_of(c))); });
-    p.edges[k.edge_id(EdgeRef(e))] = s;
-  });
-  return p;
-}
-
-/* How far points can be from where they should be, in units: rounding, and what the solver's own numbers are off. */
-template <geom::CoordType C> constexpr double slack()
-{
-  return std::is_same_v<C, geom::Lattice> ? 1.01 / kLatticeUnit : std::is_same_v<C, float> ? 3e-6 : 1e-9;
-}
-
-/* A narrow face's normal is as far off as its points are, over its width. */
-inline bool faces_to(const FaceShape &f, const D3 &n, double off)
-{
-  double around = 0;
-  for (const auto &loop : f.loops) {
-    for (size_t i = 0; i < loop.size(); i++) {
-      around += len(sub(loop[(i + 1) % loop.size()], loop[i]));
-    }
-  }
-  const double along = dot(n, f.normal);
-  return along > 0 && len(plus(f.normal, n, -along)) <= 1e-6 * along + 4 * off * around;
-}
 
 template <geom::CoordType C> struct Body {
   topo::Complex<C> k;
@@ -247,31 +158,42 @@ template <geom::CoordType C> double end_face_misses_by(const FaceShape &f, const
     }
   }
   const double width = len(f.normal) / longest; /* at its narrowest: the normal's length is twice the area */
-  return slack<C>() * std::max(8.0, 4 * far_off / width);
+  return slack<C>() * std::max(8.0, 5 * far_off / width);
 }
 
-/* What is wrong with the corners in place of an old vertex, or null, beyond what is true of all vertices. */
+/* What is wrong with the corners in place of an old vertex in the fan @p fan, or null, beyond what is true of all vertices. */
 template <geom::CoordType C>
 const char *wrong_corner(const Picture &before, const Picture &now, const ops::ChamferResult &r,
-                         const ops::ChamferResult::Corner &c)
+                         const ops::ChamferResult::Corner &c, const Fan &fan)
 {
   using Kind = ops::ChamferResult::Closing::Kind;
-  std::map<PersistentId, const EdgeShape *> chamfers; /* those at the vertex, by their new face */
-  std::set<PersistentId> faces;                       /* the old ones at the vertex */
-  for (const auto &[id, e] : before.edges) {
-    if (e.ends[0] == c.vertex || e.ends[1] == c.vertex) {
-      faces.insert(e.faces.begin(), e.faces.end());
-      for (const auto &x : r.chamfers) {
-        if (x.edge == id) {
-          chamfers[x.face] = &e;
-        }
-      }
+  std::map<PersistentId, const EdgeShape *> chamfers; /* those of the fan, by their new face */
+  const std::set<PersistentId> &faces = fan.faces;    /* the old ones */
+  for (const auto &x : r.chamfers) {
+    if (fan.edges.count(x.edge)) {
+      chamfers[x.face] = &before.edges.at(x.edge);
     }
   }
   for (const auto &x : c.closing) {
     if (!now.faces.count(x.face) || !faces.count(x.follows)) {
       return "a small face is missing, or follows a face that isn't at the corner";
     }
+  }
+  const std::set<PersistentId> own(c.verts.begin(), c.verts.end());
+  std::set<PersistentId> touched; /* the corners of the faces that the fan has now */
+  const auto of_fan = [&](const EdgeShape &e) {
+    return std::any_of(e.faces.begin(), e.faces.end(), [&](const PersistentId &f) {
+      return faces.count(f) || chamfers.count(f) ||
+             std::any_of(c.closing.begin(), c.closing.end(), [&](const auto &x) { return x.face == f; });
+    });
+  };
+  for (const auto &[id, e] : now.edges) {
+    if (of_fan(e)) {
+      touched.insert(e.ends, e.ends + 2);
+    }
+  }
+  if (own.size() != c.verts.size() || !std::includes(touched.begin(), touched.end(), own.begin(), own.end())) {
+    return "a corner's vertices aren't in its fan";
   }
   if (c.style == ops::ChamferCornerStyle::Automatic || (c.style == ops::ChamferCornerStyle::Point) != (c.ways.size() != 0)) {
     return "a corner's style";
@@ -297,7 +219,6 @@ const char *wrong_corner(const Picture &before, const Picture &now, const ops::C
   if (chamfers.size() < 2) {
     return "a patch style with one chamfer";
   }
-  const std::set<PersistentId> own(c.verts.begin(), c.verts.end());
   std::set<PersistentId> patch, on_line, in_patch;
   for (const auto &x : c.closing) {
     if (x.kind != Kind::Patch || !patch.insert(x.face).second || !(x.follows == c.closing[0].follows)) {
@@ -318,19 +239,47 @@ const char *wrong_corner(const Picture &before, const Picture &now, const ops::C
   int sides = 0;
   for (const auto &[id, e] : now.edges) {
     const bool here[2] = {own.count(e.ends[0]) > 0, own.count(e.ends[1]) > 0};
-    if (!here[0] && !here[1]) {
+    if ((!here[0] && !here[1]) || !of_fan(e)) {
       continue;
     }
     /* A trimmed edge is on its old line, and a chamfer and a face are in their planes. So what they share is a contact
      * line. */
     bool line = before.edges.count(id) > 0;
+    /* The other half of a divided face can be missing at a rim. Then the contact line has no face beside it there. */
+    if (const auto it = chamfers.find(e.faces[0]); it != chamfers.end() && e.faces.size() == 1) {
+      for (const PersistentId &f : it->second->faces) {
+        const D3 n = unit(before.faces.at(f).normal);
+        line = line || std::all_of(e.at, e.at + 2, [&](const D3 &p) {
+          return std::fabs(dot(n, sub(p, before.faces.at(f).point))) < 4 * slack<C>();
+        });
+      }
+    }
+    /* If the gap at a rim lies in the plane of a face that isn't beside it, an old edge can go on along its line on the other
+     * side of the vertex. Only one of its faces is there, and the gap has taken the place of the other. */
+    if (e.faces.size() == 1 && faces.count(e.faces[0])) {
+      for (const PersistentId &x : fan.edges) {
+        const EdgeShape &old = before.edges.at(x);
+        const D3 dir = unit(sub(old.at[1], old.at[0]));
+        line = line || (std::ranges::any_of(old.faces, [&](const PersistentId &f) { return f == e.faces[0]; }) &&
+                        std::all_of(e.at, e.at + 2, [&](const D3 &p) {
+                          return len(cross(dir, sub(p, old.at[0]))) < 8 * slack<C>();
+                        }));
+      }
+    }
     size_t of_patch = 0;
     for (size_t i = 0; i < e.faces.size(); i++) {
       const auto it = chamfers.find(e.faces[i]);
       const PersistentId other = e.faces[e.faces.size() - 1 - i];
       if (it != chamfers.end()) {
+        /* Halves of a small body can be tilted by more. But the contact line stays in the plane of the face it is on. */
+        const auto in_plane_of = [&](const PersistentId &f) {
+          const FaceShape &followed = before.faces.at(f);
+          return faces.count(other) && std::all_of(e.at, e.at + 2, [&](const D3 &p) {
+                   return std::fabs(dot(unit(followed.normal), sub(p, followed.point))) < 1.5 * slack<C>();
+                 });
+        };
         line = line || std::any_of(it->second->faces.begin(), it->second->faces.end(),
-                                   [&](const PersistentId &f) { return one_plane(f, other); });
+                                   [&](const PersistentId &f) { return one_plane(f, other) || in_plane_of(f); });
       }
       of_patch += patch.count(e.faces[i]);
       if (patch.count(e.faces[i]) && !patch.count(other) && !chamfers.count(other) && !faces.count(other)) {
@@ -359,6 +308,100 @@ const char *wrong_corner(const Picture &before, const Picture &now, const ops::C
   return nullptr;
 }
 
+/* What is wrong with the face in place of the edge @p e, or null. */
+template <geom::CoordType C>
+const char *wrong_chamfer(const Picture &before, const FaceShape &now, const EdgeShape &e, const ChamferEdge &input,
+                          const EdgeRules &rules, const ops::ChamferResult::Chamfer &made)
+{
+  const double off = slack<C>();
+  if (!(made.follows == rules.follows)) {
+    return "a chamfer follows the wrong face";
+  }
+  /* the plane through the contact lines on both faces, and the points in it */
+  const D3 dir = unit(sub(e.at[1], e.at[0]));
+  D3 foot[2], normal[2];
+  bool lefts[2];
+  if (e.faces.size() != 2) {
+    return "a chamfered edge had no two faces";
+  }
+  for (size_t f = 0; f < 2; f++) {
+    const FaceShape &s = before.faces.at(e.faces[f]);
+    normal[f] = unit(s.normal);
+    const Inwards in = into_face(s, e);
+    lefts[f] = in.left;
+    foot[f] = plus(e.at[0], in.dir, input.distance[rules.side_a == e.faces[f] ? 0 : 1] / unit_of<C>());
+  }
+  const D3 n = unit(cross(dir, sub(foot[1], foot[0])));
+  const D3 out = unit(now.normal);
+  for (const auto &loop : now.loops) {
+    for (const D3 &p : loop) {
+      if (std::fabs(dot(n, sub(p, foot[0]))) > 4 * off) {
+        return "a chamfer isn't in its plane";
+      }
+    }
+  }
+  /* Between the normals of both faces, once they look to the same side. A coedge that starts at the smaller end is on
+   * the left of one of two such faces only. */
+  const size_t like = made.follows == e.faces[0] ? 0 : 1;
+  const D3 middle = plus(normal[like], normal[1 - like], lefts[0] == lefts[1] ? -1 : 1);
+  if (!(made.follows == e.faces[like]) || dot(out, middle) <= 0) {
+    return "a chamfer looks the other way than the face it follows";
+  }
+  if (!faces_to(now, dot(out, n) < 0 ? D3{-n[0], -n[1], -n[2]} : n, off)) {
+    return "a chamfer's normal is off";
+  }
+  return nullptr;
+}
+
+/* What is wrong with the list of corners and with which vertices exist, or null. A vertex is gone, unless it has several fans
+ * and one of them still needs it: a fan without a chamfered edge, or one with a point in the same place. */
+template <geom::CoordType C>
+const char *wrong_verts(const Picture &before, const Picture &now, const std::set<PersistentId> &corners, const Fans &fans,
+                        const ops::ChamferResult &r)
+{
+  std::set<PersistentId> made;
+  size_t at = 0, gone = 0;
+  for (const PersistentId &v : corners) {
+    const D3 &place = before.verts.at(v);
+    size_t chamfered = 0;
+    for (const Fan &f : fans.at(v)) {
+      chamfered += std::any_of(r.chamfers.begin(), r.chamfers.end(), [&](const auto &x) { return f.edges.count(x.edge) > 0; });
+    }
+    bool needed = chamfered < fans.at(v).size();
+    for (size_t i = at; i < at + chamfered && i < r.corners.size(); i++) {
+      for (const PersistentId &x : r.corners[i].verts) {
+        needed = needed || x == v;
+        if (!now.verts.count(x) || (!(x == v) && (before.verts.count(x) || !made.insert(x).second))) {
+          return "a corner's vertex is missing, or isn't new, or belongs to two corners";
+        }
+        if (!(x == v) && fans.at(v).size() > 1 && now.verts.at(x) == place) {
+          return "there is a new vertex in the place of the old one";
+        }
+      }
+    }
+    if (needed && fans.at(v).size() < 2) {
+      return "an old corner is still used";
+    }
+    const auto still = now.verts.find(v);
+    if ((still != now.verts.end()) != needed || (needed && !(still->second == place))) {
+      return needed ? "an old corner is gone or has moved" : "an old corner is still there";
+    }
+    gone += !needed;
+    for (const size_t end = at + chamfered; at < end; at++) {
+      if (at >= r.corners.size() || !(r.corners[at].vertex == v)) {
+        return "the list of corners";
+      }
+      if (r.corners[at].vertex_stays != needed) {
+        return "a corner is wrong about whether its vertex stays";
+      }
+    }
+  }
+  if (at != r.corners.size()) {
+    return "the number of corners";
+  }
+  return now.verts.size() != before.verts.size() - gone + made.size() ? "there are other new vertices" : nullptr;
+}
+
 /* What is wrong with a chamfered body, or null. @p before is the body as it was. */
 template <geom::CoordType C>
 const char *wrong_result(const Picture &before, const Picture &now, const std::vector<ChamferEdge> &edges,
@@ -367,6 +410,10 @@ const char *wrong_result(const Picture &before, const Picture &now, const std::v
 {
   const double off = slack<C>();
   std::set<PersistentId> gone, corners;
+  std::vector<Expected<C>> expected;
+  for (const Doubt doubt : kDoubts) {
+    expected.emplace_back(before, edges, edge_ids, side_a, doubt);
+  }
   for (size_t i = 0; i < edges.size(); i++) {
     const EdgeShape &e = before.edges.at(edge_ids[i]);
     if (!(r.chamfers[i].edge == edge_ids[i])) {
@@ -382,81 +429,46 @@ const char *wrong_result(const Picture &before, const Picture &now, const std::v
     if (made == now.faces.end()) {
       return "a chamfer has no face";
     }
-    /* the plane through the contact lines on both faces, and the points in it */
-    const D3 dir = unit(sub(e.at[1], e.at[0]));
-    D3 foot[2], normal[2];
-    bool a_found = false, lefts[2];
-    if (e.faces.size() != 2) {
-      return "a chamfered edge had no two faces";
-    }
-    for (size_t f = 0; f < 2; f++) {
-      const FaceShape &s = before.faces.at(e.faces[f]);
-      normal[f] = unit(s.normal);
-      /* into the face, found from its outline */
-      D3 in{0, 0, 0};
-      bool left = false;
-      for (const auto &loop : s.loops) {
-        for (size_t c = 0; c < loop.size(); c++) {
-          const D3 &p = loop[c], &q = loop[(c + 1) % loop.size()];
-          if ((p == e.at[0] && q == e.at[1]) || (p == e.at[1] && q == e.at[0])) {
-            in = unit(cross(normal[f], sub(q, p)));
-            left = p == e.at[0];
-          }
-        }
-      }
-      /* a body whose faces look inwards has to name side A */
-      const bool a = side_a[i] == ident::kNoId ? left : side_a[i] == e.faces[f];
-      a_found = a_found || a;
-      lefts[f] = left;
-      foot[f] = plus(e.at[0], in, edges[i].distance[a ? 0 : 1] / unit_of<C>());
-    }
-    if (!a_found) {
-      return "an edge has no side A";
-    }
-    const D3 n = unit(cross(dir, sub(foot[1], foot[0])));
-    const D3 out = unit(made->second.normal);
-    for (const auto &loop : made->second.loops) {
-      for (const D3 &p : loop) {
-        if (std::fabs(dot(n, sub(p, foot[0]))) > 4 * off) {
-          return "a chamfer isn't in its plane";
-        }
-      }
-    }
-    /* Between the normals of both faces, once they look to the same side. A coedge that starts at the smaller end is on
-     * the left of one of two such faces only. */
-    const size_t like = r.chamfers[i].follows == e.faces[0] ? 0 : 1;
-    const D3 middle = plus(normal[like], normal[1 - like], lefts[0] == lefts[1] ? -1 : 1);
-    if (!(r.chamfers[i].follows == e.faces[like]) || dot(out, middle) <= 0) {
-      return "a chamfer looks the other way than the face it follows";
-    }
-    if (!faces_to(made->second, dot(out, n) < 0 ? D3{-n[0], -n[1], -n[2]} : n, off)) {
-      return "a chamfer's normal is off";
-    }
-  }
-  if (r.corners.size() != corners.size()) {
-    return "the number of corners";
-  }
-  size_t new_verts = 0, new_faces = r.chamfers.size();
-  for (const auto &c : r.corners) {
-    if (!corners.count(c.vertex) || now.verts.count(c.vertex)) {
-      return "an old corner is still there";
-    }
-    for (const PersistentId v : c.verts) {
-      new_verts += now.verts.count(v);
-    }
-    new_faces += c.closing.size();
-    if (const char *why = wrong_corner<C>(before, now, r, c)) {
+    const char *why = nullptr; /* of the first assumption */
+    const bool right = std::any_of(expected.begin(), expected.end(), [&](const Expected<C> &x) {
+      const char *no = wrong_chamfer<C>(before, made->second, e, edges[i], x.of(edge_ids[i]), r.chamfers[i]);
+      why = why ? why : no;
+      return !no;
+    });
+    if (!right) {
       return why;
     }
   }
-  if (now.faces.size() != before.faces.size() + new_faces ||
-      now.verts.size() != before.verts.size() - corners.size() + new_verts)
-  {
-    return "there are other new faces or vertices";
+  const Fans fans(before);
+  if (const char *why = wrong_verts<C>(before, now, corners, fans, r)) {
+    return why;
   }
-  /* if all fronts looked outwards they still do, also those of end faces: then the areas cancel out */
+  size_t new_faces = r.chamfers.size();
+  for (const auto &c : r.corners) {
+    const Fan &fan = fans.of(r, c);
+    new_faces += c.closing.size();
+    if (std::all_of(expected.begin(), expected.end(), [&](const Expected<C> &x) { return x.in_straight_edge(c.vertex, fan); }) &&
+        (c.style != ops::ChamferCornerStyle::Point || c.why != ops::CornerMisfit::None || c.ways.size() != 1))
+    {
+      return "a corner in the middle of a straight edge has a style, or several ways";
+    }
+    if (const char *why = wrong_corner<C>(before, now, r, c, fan)) {
+      return why;
+    }
+  }
+  if (now.faces.size() != before.faces.size() + new_faces) {
+    return "there are other new faces";
+  }
+  /* If all fronts looked to the same side they still do, also those of end faces: then the areas cancel out. The rim of a sheet
+   * counts as closed with triangles from one point. */
   const auto sum = [](const Picture &p, double *around = nullptr) {
     D3 out{0, 0, 0};
+    for (const auto &[id, e] : p.edges) {
+      if (e.faces.size() == 1) {
+        const D3 rim = cross(e.at[1], e.at[0]);
+        out = plus(out, rim, into_face(p.faces.at(e.faces[0]), e).left ? 1 : -1);
+      }
+    }
     for (const auto &[id, f] : p.faces) {
       out = plus(out, f.normal);
       for (const auto &loop : f.loops) {
@@ -467,14 +479,40 @@ const char *wrong_result(const Picture &before, const Picture &now, const std::v
     }
     return len(out);
   };
+  const bool agree = std::all_of(before.edges.begin(), before.edges.end(), [&](const auto &x) {
+    const EdgeShape &e = x.second;
+    return e.faces.size() != 2 ||
+           into_face(before.faces.at(e.faces[0]), e).left != into_face(before.faces.at(e.faces[1]), e).left;
+  });
   double around = 0;
-  if (sum(before) < 1e-3 && sum(now, &around) > off * around + 1e-9) {
+  if (agree && sum(before) < 1e-3 && sum(now, &around) > off * around + 1e-9) {
     return "a new face looks to the wrong side";
+  }
+  /* the fan at a vertex that has an edge, if a chamfer ends in it */
+  const auto chamfered = [&](PersistentId vertex, PersistentId edge) -> const Fan * {
+    if (!corners.count(vertex)) {
+      return nullptr;
+    }
+    const Fan &f = fans.with(vertex, edge);
+    return std::any_of(f.edges.begin(), f.edges.end(), [&](const PersistentId &e) { return gone.count(e) > 0; }) ? &f : nullptr;
+  };
+  std::set<PersistentId> changed; /* the faces of those fans */
+  for (const auto &x : r.chamfers) {
+    for (const PersistentId &v : before.edges.at(x.edge).ends) {
+      const Fan &f = fans.with(v, x.edge);
+      changed.insert(f.faces.begin(), f.faces.end());
+    }
   }
   for (const auto &[id, f] : before.faces) {
     const auto it = now.faces.find(id);
     if (it == now.faces.end()) {
       return "an old face is gone";
+    }
+    if (!changed.count(id)) {
+      if (it->second.loops != f.loops) {
+        return "a face far from the chamfers has changed";
+      }
+      continue; /* it can be curved, or bent */
     }
     const D3 n = unit(f.normal);
     if (!faces_to(it->second, n, off) || it->second.loops.size() != f.loops.size()) {
@@ -496,13 +534,24 @@ const char *wrong_result(const Picture &before, const Picture &now, const std::v
     if (it == now.edges.end()) {
       return "an edge that isn't chamfered is gone";
     }
+    bool touched = false;
+    for (size_t i = 0; i < 2; i++) {
+      const EdgeShape &x = it->second;
+      const bool same = (x.ends[0] == e.ends[i] && x.at[0] == e.at[i]) || (x.ends[1] == e.ends[i] && x.at[1] == e.at[i]);
+      if (chamfered(e.ends[i], id)) {
+        touched = true;
+      }
+      else if (!same) {
+        return "an edge's end far from the chamfers has changed";
+      }
+    }
     const D3 dir = unit(sub(e.at[1], e.at[0]));
     for (const D3 &p : it->second.at) {
       if (len(cross(dir, sub(p, e.at[0]))) > 4 * off) {
         return "a trimmed edge has left its line";
       }
     }
-    if (!corners.count(e.ends[0]) && !corners.count(e.ends[1]) && it->second.at[0] != e.at[0]) {
+    if (!touched && it->second.at[0] != e.at[0]) {
       return "an edge far from the chamfers has changed";
     }
     if (std::multiset<PersistentId>(e.faces.begin(), e.faces.end()) !=

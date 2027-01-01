@@ -245,7 +245,7 @@ With `UT_WHOLE_SWEEPS=ON`, in Release on a CI runner, `test_daylit_road --whole`
 | `geom/tri_distance.h`, `geom/tri_meet.h`, `topo/query/` clearance | `-R "test_tri_distance_long\|test_clearance_long"` |
 | `topo/query/` thickness, `nearest.h` | `-R "test_thickness\|test_clearance"` (all push tier so far) |
 | `topo/query/` overlap, `filled.h`, `nearest.h` | `-R "test_overlap"` |
-| `ops/chamfer/`, `Editor::set_side_regions` | `-R "test_ops_chamfer\|test_edit_side_regions"` with `-DUT_WHOLE_SWEEPS=ON` (about 17 minutes in Release) |
+| `ops/chamfer/`, `Editor::set_side_regions` | `-R "test_ops_chamfer\|test_edit_side_regions"` with `-DUT_WHOLE_SWEEPS=ON` (about 20 minutes in Release one after the other, estimated; the long sweep has 16 parts that can run at the same time) |
 | `csg/` | `-R test_csg_` under `gcc-asan-full` (the CSG tests are `san_slow`) |
 | `implicit/`, `shape/implicit/` | `-R test_implicit_` with `-DUT_WHOLE_SWEEPS=ON` (about 11 minutes in Release) |
 | `dcc/`, the coredcc pin | `ctest --preset gcc-dcc-full`, or `-L dcc` in a local tree with coredcc on |

@@ -258,21 +258,33 @@ ut_test(test_ops_chamfer_patch_values.cc ops ubertopo_ops)
 ut_test(test_ops_chamfer_material.cc ops ubertopo_ops)
 ut_test(test_ops_chamfer_sweep.cc ops ubertopo_ops)
 ut_test(test_ops_chamfer_corner_rules.cc ops ubertopo_ops)
+ut_test(test_ops_chamfer_line.cc ops ubertopo_ops)
+ut_test(test_ops_chamfer_in_line.cc ops ubertopo_ops)
+ut_test(test_ops_chamfer_in_line_random.cc ops ubertopo_ops)
+ut_test(test_ops_chamfer_rim.cc ops ubertopo_ops)
+ut_test(test_ops_chamfer_fans.cc ops ubertopo_ops)
 ut_test(test_ops_chamfer_style.cc ops ubertopo_ops)
 ut_test(test_ops_chamfer_style_random.cc ops ubertopo_ops)
 ut_test(test_ops_chamfer_style_jumps.cc ops ubertopo_ops)
 # 173 s in Release (2026-12-30). The short run is about a twentieth of it, with the same seeds.
 ut_test_whole(test_ops_chamfer_corner_long test_ops_chamfer_corner --long)
-# 2 to 4 minutes each in Release (2026-12-30)
-ut_test_whole(test_ops_chamfer_sweep_point_long test_ops_chamfer_sweep --long --style point)
-ut_test_whole(test_ops_chamfer_sweep_automatic_long test_ops_chamfer_sweep --long --style automatic)
-ut_test_whole(test_ops_chamfer_sweep_flat_long test_ops_chamfer_sweep --long --style flat)
-ut_test_whole(test_ops_chamfer_sweep_square_long test_ops_chamfer_sweep --long --style square)
+# Each part took 132 to 173 s in Release, with eight at a time (2026-12-31). The parts together are the whole sweep.
+foreach (style point automatic flat square)
+  foreach (part 1 2 3 4)
+    ut_test_whole(test_ops_chamfer_sweep_${style}_${part}_long test_ops_chamfer_sweep --long --style ${style} --part ${part}/4)
+  endforeach ()
+endforeach ()
 # 127 s and 15 s in Release (2026-12-30)
 ut_test_whole(test_ops_chamfer_style_random_long test_ops_chamfer_style_random --long)
 ut_test_whole(test_ops_chamfer_style_jumps_long test_ops_chamfer_style_jumps --long)
 # 68 s in Release (2026-12-31)
 ut_test_whole(test_ops_chamfer_lattice_long test_ops_chamfer_lattice --long)
+# 77 s in Release on a busy machine, where other tests took two to five times as long as usual (2026-12-31)
+ut_test_whole(test_ops_chamfer_in_line_random_long test_ops_chamfer_in_line_random --long)
+# 93 s in Release on the same busy machine (2026-12-31)
+ut_test_whole(test_ops_chamfer_rim_long test_ops_chamfer_rim --long)
+# about 2 minutes in Release on a machine about three times as slow as usual (2026-12-31)
+ut_test_whole(test_ops_chamfer_fans_long test_ops_chamfer_fans --long)
 ut_test(test_ops_split_move.cc ops ubertopo_ops)
 ut_test(test_edit_fractions.cc ops ubertopo_ops)
 ut_test(test_edit_cut_cycles.cc ops ubertopo_ops)
@@ -358,7 +370,7 @@ ut_test(test_may_cross.cc edit ubertopo_topo)
 ut_test(test_may_cross_edit.cc edit ubertopo_topo)
 ut_test(test_may_cross_ops.cc shape ubertopo_ops ubertopo_csg ubertopo_shape)
 ut_test(test_ops_chamfer_csg.cc shape ubertopo_ops ubertopo_csg)
-ut_test_whole(test_ops_chamfer_csg_long test_ops_chamfer_csg --long) # 10 s in Release (2026-12-30)
+ut_test_whole(test_ops_chamfer_csg_long test_ops_chamfer_csg --long) # 13 s in Release (2026-12-31)
 ut_test(test_may_cross_random.cc ops ubertopo_ops)
 ut_test(test_curves_poly.cc curves ubertopo_curves)
 ut_test(test_curves_cesaro.cc curves ubertopo_curves)
@@ -587,8 +599,14 @@ set(ut_san_slow
   test_ops_chamfer_style_random test_ops_chamfer_style
   # 2 s in Release, 39 to 172 s under sanitizers in CI (2026-12-31)
   test_ops_chamfer_style_jumps
-  # 2 s in Release (2026-12-31); not yet measured under a sanitizer
+  # 2 s in Release, 74 to 172 s under sanitizers in CI (2026-12-31)
   test_ops_chamfer_lattice
+  # 4.3 s and 2.4 s in Release on a busy machine (2026-12-31); not yet measured under a sanitizer
+  test_ops_chamfer_in_line test_ops_chamfer_in_line_random
+  # 7 s in Release on the same machine (2026-12-31); not yet measured under a sanitizer
+  test_ops_chamfer_rim
+  # 11 s in Release while other tests took about three times as long as usual (2026-12-31); not yet measured under a sanitizer
+  test_ops_chamfer_fans
   # 6 s each in Release. Under ASan and UBSan with gcc, without optimization, 6 s are about a minute (2026-12-30)
   test_ops_chamfer test_ops_chamfer_sweep
   # 4 s in Release, 255 to 328 s under sanitizers in CI (2026-12-31)

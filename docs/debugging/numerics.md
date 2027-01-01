@@ -416,3 +416,30 @@ Part of [the debugging guide](../debugging.md): predicates, determinism, certifi
 - **Fix / technique:** take the direction across first, `unit(cross(normal, edge))`, and then `along = cross(across, normal)`. Both lie in the plane, whatever the edge is
   (`Mixer::of_patch` in `ops/chamfer/chamfer_values.cc`).
 - **How to spot it:** test with one very narrow chamfer beside wide ones. If all are equally narrow, the lost lengths are as small as rounding.
+
+## A dividing edge ends in the wrong place after its neighbor was moved
+
+- **Symptom:** a chamfer corner in the middle of a straight edge has the right corners, but the outline of one face is wrong. It happens only if two dividing edges on one side end close to each other, or
+  close to the same corner of the step. That was 6 of 6,000 random corners.
+- **Cause:** a dividing edge that misses a corner by rounding is moved to end there. The face was then cut along the moved edge, and the next edge was tested against the outline that was left. That edge could now meet the cut instead of the contact
+  line, or be moved to the new end of its neighbor.
+- **Fix / technique:** when input is moved to nearby points, find all targets first, in the original outline. Only then start to change it (`Divider::divide` in `ops/chamfer/corner_divide.cc`).
+- **How to spot it:** put half of the random dividing edges within 0.002 of square, and up to three on one side, and compare whole outlines (`test_ops_chamfer_line`). Evenly spread angles almost never show it.
+
+## A divided face makes the corner solver refuse an edge
+
+- **Symptom:** `ops::chamfer` refuses a vertex in the middle of a straight edge with `BadCorner`, "an edge doesn't lie in the planes of its faces". Or an edge that divides a face ends in the wrong place. It happens on the lattice and
+  with `float`, only at some angles, and never with `double`.
+- **Cause:** the direction of the dividing edge was the cross product of the normals of its two faces. After rounding, these normals differ by a few 1e-4, so the direction was mostly rounding error, up to 0.019 off.
+- **Fix / technique:** give all faces that count as one plane the normal of the largest one. Take the direction from the edge's own ends and put it into that plane (`Planner::make_straight` in `ops/chamfer/chamfer_plan.cc`).
+- **A trap with the same cause:** distances that should be equal but differ by rounding have to be made equal along the whole line. Doing it at one vertex bends the chamfer, because its other end keeps the old distance.
+- **How to spot it:** turn boxes with divided faces by random angles, and compare the refusals with those of `double` (`test_ops_chamfer_in_line_random`).
+
+## A straight rim gives another chamfer on the lattice than with double
+
+- **Symptom:** a chamfer that ends at the rim of an open sheet is up to 2 units off, or refused with "an edge doesn't lie in the planes of its faces". It happens only on the lattice, at some angles, and where the rim is straight.
+- **Cause:** the plane between the two rim edges comes from their cross product. If they are in one line, that is only rounding error.
+- **Fix / technique:** decide from the edges' lengths whether the rim is straight. Then use the line through the far ends as the direction of both edges, and turn the normals of both faces beside the rim so that the faces contain it
+  (`Planner::corner_of` in `ops/chamfer/chamfer_plan.cc`).
+- **A trap:** a face that is exactly flat on the lattice can still be turned by rounding. How flat it is says nothing about that. `PlanFace::rounding` is the limit to use when two normals are compared.
+- **How to spot it:** turn one sheet by 200 angles and compare the points with those of `double` (`test_ops_chamfer_rim`).

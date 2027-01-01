@@ -78,6 +78,8 @@ struct Plane {
   V3 n;
   double d = 0;
   V3 x, y;
+  /** The stand-in plane at a rim. Nothing is there, so nothing can cross it, and it can't lie wrong. */
+  bool rim = false;
 
   double height(V3 p) const
   {
@@ -103,6 +105,7 @@ struct Group {
   Vector<int> faces;
   /** The edges between them, as indices of Ring::rays: one less than there are faces. */
   Vector<int> inner;
+  Vector<ident::PersistentId> inner_ids;
 };
 
 struct RingPlane {
@@ -136,10 +139,17 @@ struct Ring {
   double rounding = 1e-9;
   /** 1 if every edge is convex, -1 if every edge is concave, seen from the fronts, else 0. */
   int bend = 0;
+  /** ChamferCorner::square */
+  bool square = false;
 
   int size() const
   {
     return int(planes.size());
+  }
+  /** True if the vertex is in the middle of a straight edge. */
+  bool straight() const
+  {
+    return groups.size() == 2;
   }
   int next(int p) const
   {
@@ -165,7 +175,8 @@ struct Refusal {
   std::string message;
 };
 
-/** Checks the input and makes the ring. */
-Refusal make_ring(const ChamferCorner &corner, Ring &ring);
+/** Checks the input and makes the ring. A corner in the middle of a straight edge has only two groups of faces. It is
+ * refused unless @p straight is set. */
+Refusal make_ring(const ChamferCorner &corner, Ring &ring, bool straight = false);
 
 } // namespace ubertopo::ops::corner_detail

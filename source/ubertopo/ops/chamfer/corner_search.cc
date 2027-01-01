@@ -1,6 +1,7 @@
 #include "ubertopo/ops/chamfer/corner_search.h"
 
 #include <algorithm>
+#include <optional>
 
 #include "ubertopo/ops/chamfer/corner_fill.h"
 
@@ -39,6 +40,50 @@ bool list_loops(const Partition &part, int n, Vector<Loop> &out)
 }
 
 } // namespace
+
+V3 end_of_edge_across(const Ring &ring, int ray)
+{
+  if (ring.square) {
+    return ring.rays[ray].at;
+  }
+  /* An edge between two faces is no use farther from the middle than this. Many run at 45 degrees and end at exactly 1, so
+   * the limit is a little higher. */
+  constexpr double kFarthest = 1.01;
+  /* positions that differ by less than this count as equal, so that rounding doesn't choose */
+  constexpr double kSame = 1e-6;
+  const V3 axis = ring.rays[0].dir;
+  /* The position along the edge where the nearest edge inside a group meets the group's contact line. Of two equally far
+   * away, the one with the smaller id counts, which is the same in a mirrored corner. */
+  const auto nearest = [&](int p) -> std::optional<double> {
+    const RingPlane &face = ring.planes[p];
+    const Ray &contact = ring.rays[p];
+    const Group &g = ring.groups[face.source];
+    std::optional<double> best;
+    ident::PersistentId id;
+    for (int j = 0; j < int(g.inner.size()); j++) {
+      const V3 u = ring.rays[g.inner[j]].dir;
+      const double up = dot(u, contact.at);
+      if (!(up > 0)) {
+        continue;
+      }
+      const double at = dot(u, axis) * dot(contact.at, contact.at) / up;
+      const double nearer = best ? std::fabs(*best) - std::fabs(at) : 0;
+      if (std::fabs(at) <= kFarthest && (!best || nearer > kSame || (nearer >= -kSame && g.inner_ids[j] < id))) {
+        best = at;
+        id = g.inner_ids[j];
+      }
+    }
+    return best;
+  };
+  const bool chamfer = ring.planes[ray].name.is_chamfer();
+  const int own = chamfer ? ring.next(ray) : ray;
+  const int other = ring.next(ring.next(own));
+  std::optional<double> at = nearest(own);
+  if (!at) {
+    at = nearest(other);
+  }
+  return ring.rays[ray].at + at.value_or(0) * axis;
+}
 
 bool faces_apart(const Ring &ring)
 {
@@ -297,7 +342,7 @@ void Search::run(const Partition &part, int end, Vector<Found> &out)
       if (!here.same(ring_, a.at, b.at) || dot(a.dir, b.dir) > 0 || length(cross(a.dir, b.dir)) > ring_.merge) {
         return;
       }
-      const int at = here.add(ring_, a.at);
+      const int at = here.add(ring_, ring_.straight() ? end_of_edge_across(ring_, l[0]) : a.at);
       Filling f;
       for (int t = 0; t < 2; t++) {
         Chain c;

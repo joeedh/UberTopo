@@ -16,12 +16,16 @@ namespace {
 /** Lengths and volumes that differ by less than this part count as equal. */
 constexpr double kSame = 1e-6;
 
-/** The smallest name in a region. */
+/** The smallest name in a region. The gap at a rim gives its own only if it is alone. */
 CornerPlane region_name(const Ring &ring, const Region &r)
 {
+  const auto less = [](const CornerPlane &a, const CornerPlane &b) {
+    const bool rim = a.kind == CornerPlaneKind::Rim, other = b.kind == CornerPlaneKind::Rim;
+    return rim == other ? a < b : other;
+  };
   CornerPlane name = ring.planes[r.members[0]].name;
   for (const int m : r.members) {
-    name = std::min(name, ring.planes[m].name);
+    name = std::min(name, ring.planes[m].name, less);
   }
   return name;
 }
@@ -91,7 +95,7 @@ bool make_way(const ChamferCorner &corner, const Ring &ring, const Search &searc
   if (!cut_joined(ring, points, regions, length)) {
     return false;
   }
-  if (corner.material != CornerMaterial::None) {
+  if (corner.material != CornerMaterial::None && corner.open < 0) {
     const double u = ring.unit, v = volume_of(ring, points, regions) * u * u * u;
     way.volume = corner.material == CornerMaterial::Behind ? v : -v;
   }
@@ -395,7 +399,7 @@ static CornerSolution solve_ring(const ChamferCorner &corner, const Ring &ring, 
 CornerSolution solve_corner(const ChamferCorner &corner, const CornerWayName *chosen)
 {
   Ring ring;
-  const Refusal bad = make_ring(corner, ring);
+  const Refusal bad = make_ring(corner, ring, true);
   if (bad.code != CornerCode::Ok) {
     CornerSolution out;
     out.code = bad.code;
@@ -408,6 +412,11 @@ CornerSolution solve_corner(const ChamferCorner &corner, const CornerWayName *ch
     /* a way with a narrow strip is better than none: rounding rarely turns the strip inside out */
     ring.rounding = 0;
     out = solve_ring(corner, ring, chosen);
+  }
+  if (out.code == CornerCode::NoWay && ring.straight()) {
+    /* no gap in the solver, so it isn't logged */
+    out.code = CornerCode::EdgesInLine;
+    out.message = "the chamfers of the two parts of a straight edge cross";
   }
   if (out.code == CornerCode::NoWay || out.code == CornerCode::TooManyPlanes) {
     log_corner(corner, out.code);

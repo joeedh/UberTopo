@@ -64,6 +64,7 @@ int Tested::make(const Vector<int> &chains)
   for (const int c : chains) {
     if (chains_[c].in >= 0) {
       s->region.members.append(chains_[c].in);
+      s->region.plane.rim = s->region.plane.rim && ring_.planes[chains_[c].in].plane.rim;
     }
     s->region.chains.append(chains_[c]);
   }

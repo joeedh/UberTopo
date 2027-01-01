@@ -25,8 +25,11 @@ namespace ubertopo::ops {
  * gives it all its other columns, its flags, side hints and front, and the values at its corners. */
 struct ChamferMaterial {
   enum class From : uint8_t {
-    /** On a chamfer: the larger of its two faces before the chamfers, or the one with the smaller id if both have the same
-     * area. On an end face: see ChamferInput::corner_materials. */
+    /** On a chamfer: its face on the larger side before the chamfers. A side is the face beside the edge. If the edge is
+     * part of a straight line (see ChamferEdge::side_a), it is all faces on that side that touch the line, so that dividing
+     * a face doesn't change the choice. If both sides have the same area, it is the side with the smallest face id.
+     *
+     * On an end face: see ChamferInput::corner_materials. */
     Automatic,
     SideA,
     SideB,
@@ -46,14 +49,20 @@ struct ChamferEdge {
   double distance[2] = {0, 0};
   /** The face that is side A. If it is empty, side A is the face on the left when walking along the edge, seen from
    * outside, from the end with the smaller id. Outside is where the body isn't solid, or in front of the edge's face
-   * with the smaller id if nobody stated what is solid. */
+   * with the smaller id if nobody stated what is solid.
+   *
+   * Several edges can lie in one straight line, one after the other, with faces in only two planes. All edges of the line,
+   * chamfered or not, then have side A on the same side: that of the chamfered edge with the smallest id that has a side_a,
+   * or else that of the edge with the smallest id. An edge's own side_a always counts for that edge. The rim of an open
+   * sheet can be part of the line. It has no side A, but the line goes on behind it. At a vertex where several fans of faces
+   * touch, the line goes on only if a chamfer ends there in the line's own fan. */
   topo::FaceRef side_a;
   /** Instead of ChamferInput::material. */
   std::optional<ChamferMaterial> material;
 };
 
 /** How the chamfers meet at a vertex (plan docs/plans/2026-12-30-chamfers/corner-styles.md). With only one chamfer at the
- * vertex, all styles are the same, and count as Point. */
+ * vertex, or in the middle of a straight edge, all styles are the same, and count as Point. */
 enum class ChamferCornerStyle : uint8_t {
   /** Flat where both convex and concave edges are chamfered, otherwise Point.
    *
@@ -70,17 +79,20 @@ enum class ChamferCornerStyle : uint8_t {
 
 /** What to do at one corner, instead of what the rest of the input says. */
 struct ChamferCornerChoice {
-  /** An end of a chamfered edge. */
+  /** An end of a chamfered edge. If several fans of faces touch in the vertex, the style is for all of them. */
   topo::VertRef vertex;
   /** Instead of ChamferInput::corner_style. */
   std::optional<ChamferCornerStyle> style;
-  /** The way to use instead of the best one. Only with Point, or without a style, which then means Point. */
+  /** The way to use instead of the best one. Only with Point, or without a style, which then means Point.
+   *
+   * If several fans of faces touch in the vertex, it is for the fan that has the faces and edges in the way's name, and the
+   * others use their best way. If no fan has them, all use their best way and report ChamferResult::Corner::fell_back. */
   std::optional<CornerWayName> way;
 };
 
 /** The material of the small faces at a corner: the one that closes a chamfer's end, or those of a patch. */
 struct ChamferCornerMaterial {
-  /** An end of a chamfered edge. */
+  /** An end of a chamfered edge. If several fans of faces touch in the vertex, the material is for all of them. */
   topo::VertRef vertex;
   ChamferMaterial material;
 };
@@ -128,20 +140,18 @@ enum class ChamferRefusal : uint8_t {
   ValueSize,   /* a custom value hasn't as many bytes as an element of the column */
   CustomWithoutColumn, /* a custom value, but no material_column */
   BadOverride, /* a material for a vertex that isn't an end of a chamfered edge, or a second one for the same vertex */
-  /* the body */
+  /* The body. If several fans of faces touch in a vertex, only those with a chamfered edge count. */
   CurvedEdge,  /* an edge at a corner is curved */
   SurfacedFace, /* a face at a corner has a surface */
   BentFace,    /* a face at a corner isn't flat */
-  WireEdge,    /* an edge at a corner has no faces */
+  WireEdge,    /* an edge at a corner has no faces. This counts in any case, since the edge would hang in the air */
   ManyFaces,   /* an edge at a corner has three or more faces */
   VirtualFace, /* a face at a corner is virtual, or fills an opening */
   FlatEdge,    /* a chamfered edge lies between two faces in one plane */
   FoldedFaces, /* two neighbouring faces lie on each other */
   FacesCross,  /* the faces at a corner touch or cross each other already */
-  /* stage 3 of the plan makes these work */
-  OpenEdge,    /* an edge at a corner has one face: the rim of an open sheet */
-  SeveralFans, /* several groups of faces touch only in the vertex */
-  EdgesInLine, /* the vertex is in the middle of a straight edge */
+  EdgesInLine, /* two parts of a straight edge meet at the vertex, and each has the larger distance on one of the two sides */
+  OpenEdge,    /* an edge to chamfer has one face: it is the rim of an open sheet */
   /* the result */
   NoWay,         /* the chamfers can't be joined at a corner */
   TooManyPlanes, /* too many faces and chamfers meet at a corner */
@@ -172,10 +182,15 @@ struct ChamferResult {
     ident::PersistentId follows;
     Kind kind = Kind::EndFace;
   };
+  /** One fan at an end of a chamfered edge: faces that are connected by edges at the vertex. Most vertices have only one. */
   struct Corner {
-    /** The vertex that is gone, and those in its place. */
+    /** The old vertex, and the vertices that the fan has in its place. */
     ident::PersistentId vertex;
     litestl::util::Vector<ident::PersistentId> verts;
+    /** The old vertex still exists. This is only possible if it has several fans, and then it is the same for all of them. The
+     * reason is a fan without a chamfered edge, or a fan with a point in the same place. In the second case `verts` has the
+     * old vertex too. */
+    bool vertex_stays = false;
     /** The style that was used, never Automatic. */
     ChamferCornerStyle style = ChamferCornerStyle::Point;
     /** With Flat and Square it is empty if the chamfers' ends meet without a patch. */
@@ -193,7 +208,8 @@ struct ChamferResult {
   litestl::util::Vector<Chamfer> chamfers;
   /** Automatic means Flat at all corners here, because rounding would have bent a face with Point. */
   bool flat_for_rounding = false;
-  /** All ends of the chamfered edges, sorted by the vertex's id. */
+  /** All ends of the chamfered edges, sorted by the vertex's id. If several fans at a vertex have a chamfered edge, each has an
+   * entry, sorted by the fan's smallest face id. */
   litestl::util::Vector<Corner> corners;
 
   ChamferRefusal refusal = ChamferRefusal::None;
@@ -216,8 +232,17 @@ ident::PersistentId chamfer_root(std::string_view seed);
  * - A chamfer is a plane, fixed by its two distances. The other edges at its ends get shorter or longer along their
  *   own lines. How the planes meet at a vertex is solve_corner()'s to find, or solve_corner_style()'s if the corner has a
  *   style with a patch.
+ * - A straight edge can be divided by vertices, and the faces beside it by edges in their plane. Each part that is
+ *   chamfered gets a face of its own. Where two of them meet, an edge runs across, to the end of the nearest edge that
+ *   divides a face there. Where a chamfer stops or its distances change, an end face closes the step.
  * - The faces around the ends are made again with their ids, holes, flags, side hints and values, and so are the edges
  *   that end there. The old vertices are replaced by new ones.
+ * - Several fans of faces can touch in a vertex, without a common edge there. Each fan with a chamfered edge gets a corner of
+ *   its own, as if the others weren't there. The other fans don't change and keep the vertex. If chamfers of two fans
+ *   touch or cross, the validation refuses them.
+ * - A chamfer can end at the rim of an open sheet. The two rim edges at the vertex get shorter or longer along their lines,
+ *   and new edges with one face join their ends. All of these lie in the plane of the two rim edges. If those are in one
+ *   line, the plane goes from it straight away from the faces that end there.
  * - A solid stays solid, although all its faces may be new (Editor::set_side_regions).
  * - A new vertex gets the values of the old one. A new corner of an old face gets its values from that face's own corners:
  *   along the old edge that it is on (extended if the edge got longer), otherwise in the triangle of the face that holds it.
@@ -232,7 +257,8 @@ ident::PersistentId chamfer_root(std::string_view seed);
  * - If SideA or SideB is set for the corner, that chamfer may follow its other face. The end face or patch is then where it
  *   would be if the chamfer followed the same face. So it touches the followed face in the layout, but not the chamfer.
  * - A new edge gets the values of the old edge between the two faces that the faces beside it follow. If they follow the
- *   same face, it gets default values. So seams and sharp edges go on around the chamfer, on one side of it.
+ *   same face, it gets default values. So seams and sharp edges go on around the chamfer, on one side of it. A new edge at a
+ *   rim gets the values of the old rim edge of the face that the face beside it follows.
  * - New ids come from the seed and the old elements' ids, and at a corner with a patch also from its style. The result is
  *   the same for any order of the edges.
  *

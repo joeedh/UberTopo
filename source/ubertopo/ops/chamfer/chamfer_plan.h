@@ -1,13 +1,14 @@
 #pragma once
 
 /** \file
- * What a chamfer operation will do, worked out before anything changes. Used only inside ops/chamfer/: chamfer_read.cc
- * and chamfer_plan.cc make the plan, chamfer_follow.cc says which faces the new ones follow, chamfer_values.cc finds the
+ * What a chamfer operation will do, worked out before anything changes. Used only inside ops/chamfer/: chamfer_read.cc,
+ * chamfer_line.cc and chamfer_plan.cc make the plan, chamfer_follow.cc says which faces the new ones follow, chamfer_values.cc finds the
  * values of what is new, and chamfer.cc makes the edit. */
 
 #include <algorithm>
 #include <cmath>
 #include <map>
+#include <optional>
 #include <vector>
 
 #include "ubertopo/ops/chamfer/chamfer.h"
@@ -62,6 +63,8 @@ template <geom::CoordType C> struct NewVert {
   geom::Point<C> pos;
   PersistentId id;
   uint32_t corner = NONE;
+  /** It isn't new, but the corner's old vertex, which stays. */
+  bool is_old = false;
 };
 
 /** A corner of a new outline, and the corner of the old face that it stands for. */
@@ -80,6 +83,8 @@ struct PlanFace {
   double3 normal;
   /** How sure the normal's direction is, as an angle. 0 if the face is exactly flat. */
   double unsure = 0;
+  /** How far rounding its corners can have turned it, as an angle, also if it is exactly flat. */
+  double rounding = 0;
   double area = 0; /* before the chamfers */
   /** For each axis, whether all its corners have the same coordinate. */
   bool level[3] = {false, false, false};
@@ -98,6 +103,10 @@ struct PlanChamfer {
   double length = 0;
   /** The faces of side A and side B, as indices of Plan::faces. */
   uint32_t face[2] = {NONE, NONE};
+  /** For side A and side B: the area of all faces on that side of the straight line that the edge is a part of, before the
+   * chamfers, and the smallest of their ids. If no other edge goes on in the line, that is the one face beside the edge. */
+  double side_area[2] = {0, 0};
+  PersistentId side_id[2];
   double distance[2] = {0, 0};
   /** From the edge to the contact line on each side. */
   double3 off[2];
@@ -120,14 +129,25 @@ struct PlanEdge {
   double tol = 0;
 };
 
+/** One fan with a chamfered edge at a vertex. A vertex can have several of them, and fans without a chamfered edge too. */
 struct PlanCornerRing {
   VertRef vert;
   PersistentId id;
+  /** There are other fans at the vertex. */
+  bool several = false;
+  /** The old vertex stays, because a fan without a chamfered edge uses it, or a fan has a point in the same place. It is the
+   * same for all fans at the vertex. */
+  bool stays = false;
   /* the ring as ChamferCorner has it */
-  std::vector<uint32_t> faces; /* indices of Plan::faces */
+  std::vector<uint32_t> faces; /* indices of Plan::faces, or NONE for the gap at a rim */
   std::vector<bool> turned;    /* seen from the ring's front, the face's back is in front */
   std::vector<EdgeRef> edges;
   std::vector<int> chamfer; /* the index in Plan::chamfers of each edge, or -1 */
+  int open = -1;            /* ChamferCorner::open */
+  /** Set if the vertex is in the middle of a straight edge. Then the style is always Point. */
+  std::optional<StraightEdge> straight;
+  /** ChamferCorner::square */
+  bool square = false;
   /** The style isn't given, but Automatic. */
   bool automatic = false;
   /** The style that is used, never Automatic, and why the one that was wanted doesn't fit. */
@@ -141,6 +161,11 @@ struct PlanCornerRing {
   {
     return solution.ways[solution.chosen];
   }
+};
+
+/** The rings at one vertex, which are next to each other in Plan::corners. */
+struct RingsAt {
+  uint32_t first = 0, count = 0;
 };
 
 /** The small face that closes the end of a chamfer, or one face of a patch. */
@@ -165,7 +190,8 @@ struct PlanNewEdge {
 };
 
 template <geom::CoordType C> struct Plan {
-  /* all sorted by id, so that the order of the input doesn't matter */
+  /* All sorted by id, so that the order of the input doesn't matter. Corners are sorted by the vertex's id, and then by the
+   * smallest face id of the fan. */
   std::vector<PlanFace> faces;
   std::vector<PlanChamfer> chamfers;
   std::vector<PlanEdge> edges;

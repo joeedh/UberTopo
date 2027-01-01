@@ -120,18 +120,19 @@ template <geom::CoordType C> void test_kinds()
     s.verts = {{0, 0, 0}, {4, 0, 0}, {4, 4, 0}, {0, 4, 0}, {4, 0, 4}, {4, 4, 4}};
     s.faces = {{{0, 1, 2, 3}}, {{1, 4, 5, 2}}};
     Body<C> b(s);
-    const EdgeRef e = b.edge({4, 0, 0}, {4, 4, 0});
-    const auto r = b.run(b.input({e}, 1));
-    UT_CHECK(r.refusal == ChamferRefusal::OpenEdge && r.issue.kind == ElemKind::Edge && !(r.issue.id == b.k.edge_id(e)));
-    g_seen.insert(int(r.refusal));
+    const EdgeRef e = b.edge({4, 0, 0}, {4, 4, 0}), rim = b.edge({4, 0, 0}, {4, 0, 4});
+    refused<C>(b, b.input({rim}, 1), ChamferRefusal::OpenEdge, ElemKind::Edge, b.k.edge_id(rim));
+    refused<C>(b, b.input({e, rim}, 1), ChamferRefusal::OpenEdge, ElemKind::Edge, b.k.edge_id(rim));
+    UT_CHECK(checked<C>(b, b.input({e}, 1), "an open sheet").refusal == ChamferRefusal::None);
   }
   {
     /* two boxes that touch in a corner */
     const Shape s = cells_of({2, 2, 2}, {{0, 0, 0}, {1, 1, 1}}, 4);
     Body<C> b(s);
     UT_CHECK(b.built);
-    refused<C>(b, b.input({b.edge({4, 4, 4}, {0, 4, 4})}, 1), ChamferRefusal::SeveralFans, ElemKind::Vertex,
-               b.k.vert_id(b.vert({4, 4, 4})));
+    const PersistentId corner = b.k.vert_id(b.vert({4, 4, 4}));
+    UT_CHECK(checked<C>(b, b.input({b.edge({4, 4, 4}, {0, 4, 4})}, 1), "two boxes that touch").refusal == ChamferRefusal::None);
+    UT_CHECK(b.k.vert_id(b.vert({4, 4, 4})) == corner); /* the other box has it */
   }
   {
     /* a box with a vertex in the middle of an edge */
@@ -145,8 +146,23 @@ template <geom::CoordType C> void test_kinds()
     UT_CHECK(b.built);
     const PersistentId v = b.k.vert_id(b.vert({0, 0, 3}));
     const EdgeRef low = b.edge({0, 0, 0}, {0, 0, 3}), high = b.edge({0, 0, 3}, {0, 0, 6});
-    refused<C>(b, b.input({low, high}, 1), ChamferRefusal::EdgesInLine, ElemKind::Vertex, v);
-    refused<C>(b, b.input({low}, 1), ChamferRefusal::EdgesInLine, ElemKind::Vertex, v);
+    /* only distances that cross are refused */
+    std::vector<ChamferEdge> crossing = b.input({low, high}, 1);
+    for (ChamferEdge &e : crossing) {
+      e.side_a = b.face(face_name(0));
+    }
+    crossing[0].distance[0] *= 1.5;
+    crossing[1].distance[1] *= 1.5;
+    for (const auto style : {ops::ChamferCornerStyle::Automatic, ops::ChamferCornerStyle::Point, ops::ChamferCornerStyle::Flat,
+                             ops::ChamferCornerStyle::Square})
+    {
+      b.style = style;
+      refused<C>(b, crossing, ChamferRefusal::EdgesInLine, ElemKind::Vertex, v);
+      for (const auto &in : {b.input({low, high}, 1), b.input({low}, 1), b.input({high}, 1, 0.5)}) {
+        UT_CHECK(checked<C>(b, in, "a vertex in an edge").refusal == ChamferRefusal::None);
+        UT_CHECK(b.ed->undo() == EditCode::Ok && b.ed->undo() == EditCode::Ok);
+      }
+    }
   }
   {
     /* the same where the top is divided into two faces: they count as one */
@@ -156,8 +172,7 @@ template <geom::CoordType C> void test_kinds()
     Body<C> b(s);
     UT_CHECK(b.built);
     const EdgeRef left = b.edge({0, 0, 4}, {2, 0, 4}), right = b.edge({2, 0, 4}, {4, 0, 4});
-    const PersistentId v = b.k.vert_id(b.vert({2, 0, 4}));
-    refused<C>(b, b.input({left, right}, 1), ChamferRefusal::EdgesInLine, ElemKind::Vertex, v);
+    UT_CHECK(checked<C>(b, b.input({left, right}, 1), "a divided top").refusal == ChamferRefusal::None);
   }
 }
 

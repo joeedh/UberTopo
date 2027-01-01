@@ -290,7 +290,7 @@ bool Patch::usable(const Region &r) const
     return false;
   }
   for (const Outline &f : faces_) {
-    if (o.meets(f) || folded(o, f)) {
+    if (!f.plane().rim && (o.meets(f) || folded(o, f))) {
       return false;
     }
   }
@@ -451,7 +451,7 @@ void name_rays(const ChamferCorner &corner, const Ring &ring, const Vector<int> 
                CornerWay &way)
 {
   const int k = int(corner.faces.size());
-  const auto face = [&](int i) { return CornerPlane{corner.faces[i].id}; };
+  const auto face = [&](int i) { return plane_of_face(corner, i); };
   const auto before = [&](int edge) { return face((edge + k - 1) % k); };
   for (int r = 0; r < ring.size(); r++) {
     const RingPlane &a = ring.planes[r], &b = ring.planes[ring.next(r)];

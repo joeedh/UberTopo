@@ -110,6 +110,10 @@ is the angle between the faces' normals. At a 90° edge that is r.
 
 - **Side A** is the face on the left when walking a chain of edges, seen from outside, from its
   end with the smaller ID. A caller can instead name a face, and that face's side is A.
+- **Edges in one straight line** share their side A. `automatic` compares the areas of the line's
+  whole sides (owner, 2026-12-31). So a vertex in the middle of an edge, or a divided face beside
+  it, doesn't change the material
+  ([rules](../plans/2026-12-30-chamfers/remaining-corners.md#side-a-and-the-distances)).
 - **Corner faces** under `automatic`, `side A` or `side B` take the material that most of the
   adjoining blend faces have, with ties going to the larger total area. A corner can be overridden.
 - Other face attributes and the UV layout follow the same source face.
@@ -139,6 +143,12 @@ conic cuts at a corner.
   and mixed corners. If several ways are valid, the one with the shortest new edges is taken
   (owner, 2026-12-30), and the user can choose another. The
   [chamfer plan](../plans/2026-12-30-chamfers.md) has the rules.
+- **At the rim of an open sheet,** a chamfer ends on the rim edges. They get shorter or longer, and a new
+  rim edge joins their ends. An edge that is itself part of the rim can't be chamfered
+  ([as built](../plans/2026-12-30-chamfers/remaining-corners-as-built.md#step-3-open-sheets)).
+- **If several groups of faces touch only in a vertex,** each group is chamfered as if it were alone. The
+  vertex stays if a group without a chamfer uses it, or if a new point is in the same place
+  ([as built](../plans/2026-12-30-chamfers/remaining-corners-as-built.md#step-4-several-fans)).
 - **Rare corners have no way.** They are refused by name and logged (owner, 2026-12-30).
 - **Corner style `point`** (default if all chamfered edges are convex or all concave): nothing more.
 - **Corner style `flat`:** a flat patch through the points where the contact lines meet on each

@@ -401,4 +401,106 @@ inline bool divide(Shape &s, const D3 &from, const D3 &to)
   return false;
 }
 
+/* Puts a vertex on every edge that goes through @p p. */
+inline void insert(Shape &s, const D3 &p)
+{
+  if (std::find(s.verts.begin(), s.verts.end(), p) != s.verts.end()) {
+    return;
+  }
+  s.verts.push_back(p);
+  for (auto &face : s.faces) {
+    for (std::vector<uint32_t> &loop : face) {
+      for (size_t i = 0; i < loop.size(); i++) {
+        const D3 &a = s.verts[loop[i]], &b = s.verts[loop[(i + 1) % loop.size()]];
+        if (len(sub(a, p)) + len(sub(p, b)) < len(sub(a, b)) + 1e-9) {
+          loop.insert(loop.begin() + long(i) + 1, uint32_t(s.verts.size() - 1));
+          break;
+        }
+      }
+    }
+  }
+}
+
+/* Divides a face by an edge between two places on its border. */
+inline bool cut(Shape &s, const D3 &from, const D3 &to)
+{
+  insert(s, from);
+  insert(s, to);
+  return divide(s, from, to);
+}
+
+/* The faces in this order. Faces that aren't named are left out, and so are vertices without a face. If two lists start with
+ * the same faces, these and their vertices have the same names in both. */
+inline Shape only_faces(const Shape &s, const std::vector<uint32_t> &faces)
+{
+  Shape out;
+  std::map<uint32_t, uint32_t> now;
+  for (const uint32_t f : faces) {
+    out.faces.push_back(s.faces[f]);
+    for (std::vector<uint32_t> &loop : out.faces.back()) {
+      for (uint32_t &v : loop) {
+        const auto [it, added] = now.emplace(v, uint32_t(out.verts.size()));
+        if (added) {
+          out.verts.push_back(s.verts[v]);
+        }
+        v = it->second;
+      }
+    }
+  }
+  return out;
+}
+
+/* An open sheet: the shape without these faces. */
+inline Shape without(const Shape &s, const std::vector<uint32_t> &faces)
+{
+  std::vector<uint32_t> left;
+  for (uint32_t f = 0; f < s.faces.size(); f++) {
+    if (std::find(faces.begin(), faces.end(), f) == faces.end()) {
+      left.push_back(f);
+    }
+  }
+  return only_faces(s, left);
+}
+
+/* Both shapes together. Places that both have become one vertex. The first one's faces and vertices keep their names. */
+inline Shape joined(Shape a, const Shape &b)
+{
+  std::vector<uint32_t> now;
+  for (const D3 &p : b.verts) {
+    uint32_t at = 0;
+    while (at < a.verts.size() && len(sub(a.verts[at], p)) > 1e-9) {
+      at++;
+    }
+    if (at == a.verts.size()) {
+      a.verts.push_back(p);
+    }
+    now.push_back(at);
+  }
+  for (const auto &face : b.faces) {
+    a.faces.push_back(face);
+    for (std::vector<uint32_t> &loop : a.faces.back()) {
+      for (uint32_t &v : loop) {
+        v = now[v];
+      }
+    }
+  }
+  return a;
+}
+
+/* A box with its front at y = 0, its top at z = 5, and a vertex at (4, 0, 5) in the middle of the edge between them. From
+ * there, edges divide the top, ending at these x on its back, and the front, ending at these x on its bottom. */
+inline Shape box_in_line(const std::vector<double> &back = {}, const std::vector<double> &bottom = {}, double height = 5)
+{
+  Shape s = box(8, 6, height);
+  const D3 v{4, 0, height};
+  insert(s, v);
+  for (const double x : back) {
+    cut(s, v, {x, 6, height});
+  }
+  for (const double x : bottom) {
+    cut(s, v, {x, 0, 0});
+  }
+  return s;
+}
+
 } // namespace chamfer_test
