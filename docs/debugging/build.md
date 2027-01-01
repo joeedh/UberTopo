@@ -63,6 +63,19 @@ Part of [the debugging guide](../debugging.md): compile and link errors, CMake, 
 - **Fix / technique:** instantiate member by member in each file, for the members defined
   there (a macro per scalar type keeps it short), instead of one class instantiation.
 
+## Only one compiler reports an undefined reference to a template's member function
+
+- **Symptom:** `gcc-tsan-full` fails to link with "undefined reference to
+  `Planner<geom::Lattice>::corner_of`" (2026-12-31). All other presets link and pass.
+- **Cause:** the function is defined in one `.cc` file and called from another, without an explicit
+  instantiation. It links only if the compiler happens to keep a copy in the file that defines it. If
+  all calls there are inlined, there is none. That depends on the compiler, its flags and the type: only
+  `Lattice` was missing, not `float` or `double`.
+- **Fix:** instantiate it explicitly in the file that defines it, for each coordinate type.
+- **Technique:** clang's `-Wundefined-func-template` names every call to a template function whose
+  definition isn't visible, whatever is inlined. Each of these needs an explicit instantiation.
+  `-fsyntax-only` is enough, so checking all library files takes under a minute.
+
 ## A test exits with 0xC0000409 and prints nothing
 
 - **Symptom:** a test binary died with exit code -1073740791 (0xC0000409; Git Bash

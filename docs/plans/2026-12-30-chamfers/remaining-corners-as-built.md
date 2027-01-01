@@ -243,7 +243,7 @@ All 8 results are right, and the checks were too strict. For each, the same cham
 ### What step 5 has to know
 
 - **The sweep has touching blocks already,** besides the divided and open bodies of steps 2 and 3: 3 in the short run and 50 in the long one. The plan had them in step 5.
-- **Still to do:** the divided box in `test_ops_chamfer_csg`, the run with `-DUT_WHOLE_SWEEPS=ON`, the times of the sweep's parts, and the times of `test_ops_chamfer_fans` under sanitizers.
+- **Still to do:** the divided box in `test_ops_chamfer_csg`, the run with `-DUT_WHOLE_SWEEPS=ON`, and the times of the sweep's parts. `test_ops_chamfer_fans` takes 216 to 386 s under sanitizers in CI.
 - **Two mistakes from the list in the plan** belong to step 4 and were tried: the vertex is removed although a fan uses it, and only some of the fans are read.
 
 ### Tests
