@@ -254,6 +254,7 @@ ut_test(test_ops_chamfer.cc ops ubertopo_ops)
 ut_test(test_ops_chamfer_corners.cc ops ubertopo_ops)
 ut_test(test_ops_chamfer_lattice.cc ops ubertopo_ops)
 ut_test(test_ops_chamfer_refuse.cc ops ubertopo_ops)
+ut_test(test_ops_chamfer_options.cc ops ubertopo_ops)
 ut_test(test_ops_chamfer_values.cc ops ubertopo_ops)
 ut_test(test_ops_chamfer_patch_values.cc ops ubertopo_ops)
 ut_test(test_ops_chamfer_material.cc ops ubertopo_ops)
@@ -609,6 +610,8 @@ set(ut_san_slow
   # 11 s in Release while other tests took about three times as long as usual, 216 to 386 s under sanitizers in CI
   # (2026-12-31)
   test_ops_chamfer_fans
+  # 7 s in Release (2026-12-31); not yet measured under a sanitizer
+  test_ops_chamfer_options
   # 6 s each in Release. Under ASan and UBSan with gcc, without optimization, 6 s are about a minute (2026-12-30)
   test_ops_chamfer test_ops_chamfer_sweep
   # 4 s in Release, 255 to 328 s under sanitizers in CI (2026-12-31)
