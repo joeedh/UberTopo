@@ -15,7 +15,7 @@ Statements about existing code are marked **[run]** (tried with a program or a b
 - **The command** `ubertopo.complex.chamfer` reads its inputs, calls `ops::chamfer`, and reports what was made.
 - **The query** `ubertopo.complex.chamferCorners` lists the shapes that each corner can have. It changes nothing.
 - **The operator gets one addition,** a function that plans without editing, for the query, and two small corrections to what a refusal says.
-- **UV seams:** the command keeps the islands of each UV layout as they were. This is for the owner to decide
+- **UV seams:** the command keeps the islands of each UV layout as they were. The owner decided this
   ([question 1](#questions-for-the-owner)).
 - **Dragging a distance** works by running the last command again, which coredcc can already do. It is smooth up to a few dozen edges and about
   20,000 faces. The command isn't interactive ([question 2](#questions-for-the-owner)).
@@ -400,20 +400,12 @@ How to build the dcc tests on this machine is in [the evidence file](stage-4-evi
 
 ## Questions for the owner
 
-1. **Should a chamfer mark seams in UV layouts?** A seam is an edge where the next unwrap by seams cuts the layout. Right after a chamfer the texture looks
-   the same with every choice. The difference comes with the next unwrap.
-   - **Recommended: mark only what keeps islands apart** (C). Parts of the layout that were separate stay separate, and no new ones appear. Inside an island the chamfer
-     is laid out between its two faces, without a cut. Most bodies need no marks at all.
-   - Mark nothing (A): less work for us, but sometimes two islands grow together. That happened in about one of nine random tests, only on bodies with corners where four or more edges
-     meet, such as the tip of a pyramid. The user then has to find the gap in the seam and close it.
-   - Mark every place where the texture is cut now (B): the next unwrap keeps the chamfers as they are. But each chamfered edge inside an island splits it: a box with 2 islands then
-     has 6, and the user has to remove the extra seams by hand.
-2. **Is it enough for now that tools drag a distance by running the command again?**
-   - **Recommended: yes.** With up to a few dozen edges on a mesh of up to about 20,000 faces it follows the mouse. With 225 edges, or with 100,000 faces, each step
-     takes 0.1 to 0.2 seconds, so the chamfer follows with a visible delay. A distance that is too long leaves the last good chamfer in place.
-   - The other choice is a command that stays open during the drag. It needs changes to the code that all edit commands share. It could save the time for the
-     regions, more than half on large meshes, but each step would still compute the whole chamfer.
-   - Either way, only the chamfer that was made last can be changed, and not after an undo and redo. Changing older ones comes with stage 5.
+Both were decided on 2026-12-31. The owner agreed to the recommendations ("decisions sound good").
+
+1. **Should a chamfer mark seams in UV layouts?** Only what keeps islands apart (C). Not chosen: marking nothing (A), which lets islands grow together in about one of nine
+   random tests, and marking every place where the texture is cut (B), which turns a box with 2 islands into one with 6.
+2. **Is it enough for now that tools drag a distance by running the command again?** Yes. There is no interactive command for now. The times are under
+   [Dragging a distance](#dragging-a-distance).
 
 ## Review
 
