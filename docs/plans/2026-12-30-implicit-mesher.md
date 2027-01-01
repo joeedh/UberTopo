@@ -203,7 +203,7 @@ Repaired triangles don't cross, but a small piece can still be wrong: one false 
 
 | Error | When |
 |---|---|
-| Cell too small | Fewer than 6 grid steps (0.7 mm). The models of the experiment had 11 or more |
+| Cell too small | Fewer than 6 grid steps (0.733 mm). The models of the experiment had 11 or more |
 | Cell too large, or the model too far from the origin | More than 2¹⁶ steps (8 m) for a cell, or a coordinate beyond 2²⁶ steps (8,192 m), the range of a body |
 | Grid too large | More than 2²⁰ cells along an axis, or 4 million cubes of 32 cells to begin with. Without this limit, a mostly empty space of 1 km with cells of 5 cm takes up to 22 minutes |
 | Too many triangles, or too many blocks | A million triangles need about 1.5 GB as a body. For blocks the limit is 4 million: the formula has no useful bounds |

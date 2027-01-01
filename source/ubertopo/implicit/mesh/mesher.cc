@@ -28,7 +28,7 @@ const char *MeshFault::message() const
     case Kind::empty_space:
       return "the space of the model is empty or isn't finite";
     case Kind::cell_too_small:
-      return "the cells are smaller than 6 steps of the grid of a body (0.7 mm)";
+      return "the cells are smaller than 6 steps of the grid of a body (0.733 mm)";
     case Kind::cell_too_large:
       return "the cells are larger than 8 m";
     case Kind::too_far:
