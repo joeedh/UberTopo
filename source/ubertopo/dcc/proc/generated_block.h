@@ -81,6 +81,13 @@ struct FailedOutput {
   }
 };
 
+/** An output of a graph that is text or a number. */
+struct OutputText {
+  proc::string name;
+  /** A number in its shortest decimal form. */
+  proc::string text;
+};
+
 /** What a block shows, and what it was made of. Frozen once a block has it. */
 struct GeneratedOutput {
   /** NoGraph, Failed or Ready. generated_state() says whether it is Stale. */
@@ -108,6 +115,9 @@ struct GeneratedOutput {
   /** Names of the outputs of the graph that can be drawn, in their order. Also if `output` names none of them. One that
    * failed is listed if its type can be drawn, so there can be more names while there is an error. */
   proc::Vector<proc::string> outputs;
+  /** The outputs of the graph that are text or a number, in their order, whatever `output` names. One that failed isn't
+   * there. So a graph can say something about what it made, such as the report of `body.implicit`. */
+  proc::Vector<OutputText, 1> texts;
   /** All outputs of the graph that failed in the run, in their order, also those that the block doesn't show. */
   proc::Vector<FailedOutput, 1> failures;
   /** What the document has and the graph doesn't use, such as the value of an input that a node no longer has

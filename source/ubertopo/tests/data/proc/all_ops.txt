@@ -32,6 +32,7 @@ type bend_point list key:string (key) x:float y:float radius:float transition:fl
 type section opaque
 type section_corner list key:string (key) x:float y:float class:string
 type mirror_plane enum yz zx xy
+type implicit_unit enum m cm mm
 type assembly opaque
 type text_number list text:string (key) number:float
 type row opaque
@@ -126,6 +127,7 @@ op switch.section 1 exact switch in choice:bool in no:section in yes:section out
 op shape.twist 1 exact in shape:shape optional axis:frame in angle:float in extent:float=0 in bands:int=0 out shape:shape out end:frame
 op shape.bend 1 exact in shape:shape optional axis:frame in angle:float in extent:float=0 in bands:int=0 out shape:shape out end:frame
 op wire.span 1 exact in pairs:coll in sag:float in radius:float in of_span:float in material:string out items:coll
+op body.implicit 1 exact in low:vec3=-1,-1,-1 in high:vec3=1,1,1 in detail:float=0.05 param text:string param unit:implicit_unit out body:body out report:string
 op assembly.add 1 exact optional before:assembly in name:string in items:coll out parts:assembly
 op switch.assembly 1 exact switch in choice:bool in no:assembly in yes:assembly out value:assembly
 op body.realize 1 exact in parts:assembly out body:body out bent:int

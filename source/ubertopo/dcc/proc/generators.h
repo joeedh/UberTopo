@@ -74,8 +74,9 @@ public:
    * - Blocks whose graphs have the same text and the same values share one run. Its result is dropped at the end.
    * - An error fails only the blocks that show an output which needs the failed node. The errors that no block shows
    *   are those of generated_unshown_errors().
-   * - A graph with an error is run again whenever the document has changed, because the error's place may be in another
-   *   group then. The cache has most of the results.
+   * - The results of a run with an error are kept as long as a block names the graph and nothing in the graph changes,
+   *   also none of the names and groups that the error's text may mention. So an edit somewhere else in the document
+   *   runs nothing. The cache couldn't see to that, because it doesn't keep failures.
    * - It writes nothing that is saved or undone. The scene is told of a block's new mesh (invalidateData).
    * - After a plugin with nodes was loaded, replaced or removed (ProcOps::revision), every graph is translated and run
    *   again. The cache has the results of all ops that didn't change, and a block whose content comes out the same keeps
@@ -126,6 +127,13 @@ public:
 private:
   /** The runs of one update. */
   struct SharedRuns;
+  /** The last run of a graph, which had an error. */
+  struct FailedRun {
+    /** Of both texts, and of what the error says about the place. */
+    proc::Hash128 texts, places;
+    /** With the values of the outputs that worked, which the cache's limit doesn't count. */
+    std::shared_ptr<const proc::RunResult> results;
+  };
 
   coredcc::Status update_block(coredcc::Context &ctx, const ProcOps &ops, coredcc::BlockHandle h, Generated &block,
                                SharedRuns &runs, proc::Vector<GeneratedRun> &out);
@@ -142,6 +150,8 @@ private:
   proc::Cache cache_;
   /** By the id of the root graph. */
   litestl::util::Map<coredcc::BlockId, std::shared_ptr<ProcBridge>> bridges_;
+  /** By the id of the root graph. */
+  litestl::util::Map<coredcc::BlockId, FailedRun> failed_;
   /** By GeneratedOutput::shown. A mesh, and what finds its faces, live as long as a block shows them. */
   litestl::util::Map<proc::Hash128, std::weak_ptr<const GeneratedPicking>> meshes_;
   /** For all blocks, as several can show the same body. */

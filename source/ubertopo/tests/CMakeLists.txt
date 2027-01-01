@@ -211,6 +211,13 @@ ut_test(test_implicit_body.cc implicit_body ubertopo_shape ubertopo_implicit_mes
 ut_test(test_implicit_mesh_smoke.cc implicit_body ubertopo_shape ubertopo_implicit_mesh)
 ut_test(test_implicit_lang_body.cc implicit_body ubertopo_shape ubertopo_implicit_mesh ubertopo_implicit_lang)
 ut_test_definition(test_implicit_mesh_smoke UT_IMPLICIT_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/implicit")
+# the op body.implicit
+ut_test(test_implicit_node.cc implicit_node ubertopo_shape ubertopo_implicit_mesh ubertopo_implicit_lang ut_proc_ops)
+ut_test_definition(test_implicit_node UT_IMPLICIT_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/implicit"
+                   UT_IMPLICIT_LANG_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/implicit_lang")
+# every 4th program of the experiment; all 22 take 94 s in Release (2026-12-31)
+ut_test_sweep(test_implicit_node_all test_implicit_node SAMPLE --all 4 WHOLE --all 1)
+set_tests_properties(test_implicit_node_all PROPERTIES LABELS long)
 
 set(UT_SAMPLE_OF_test_implicit_models --sample 5 0)
 ut_test(test_implicit_models.cc long ubertopo_shape ubertopo_implicit_mesh)
@@ -627,13 +634,15 @@ set(ut_san_slow
   test_implicit_eval
   # 0.3 s in Release, 2 s with gcc under each of ASan and TSan (2026-12-31)
   test_implicit_mesh
-  # 1.6 s in Release (2026-12-31); not yet measured under a sanitizer
+  # 1.6 s in Release, 29 to 53 s under sanitizers in CI (2026-12-31)
   test_implicit_repair
-  # 0.9 s in Release (2026-12-31); not yet measured under a sanitizer
+  # 0.9 s in Release, 23 to 46 s under sanitizers in CI (2026-12-31)
   test_implicit_edges
   # 2.6 s in Release, 37 to 57 s with gcc under each sanitizer (2026-12-31)
   test_implicit_body
-  # 0.7 s in Release (2026-12-31); not yet measured under a sanitizer
+  # 1.3 s in Release (2026-12-31); not yet measured under a sanitizer
+  test_implicit_node
+  # 0.7 s in Release, 8 to 13 s under sanitizers in CI (2026-12-31)
   test_implicit_owner)
 set_property(TEST ${ut_san_slow} APPEND PROPERTY LABELS san_slow)
 set_tests_properties(${ut_san_slow} PROPERTIES COST 100)

@@ -39,7 +39,8 @@
 - **Never call it from a function that a render calls.** coredcc doesn't know when a host draws, so `update` can't refuse that.
 - It makes no undo step, and changes nothing that is saved.
 - **Blocks that show one graph share one run.** The graphs of two blocks can also be two with the same text and the same values, if the run has no error. The results are kept only until the `update` ends.
-- A graph with an error is run again whenever something in the document has changed. Most of its results come from the cache.
+- **A graph with an error isn't run again** until something in it changes: its nodes, its values, its groups or their names. The results of its last run are kept as long as a block names it. Plugins that add or
+  remove nodes make it run again too.
 - If a block shows something new, `update` tells the scene, and the block's `version` is a number that no block in the process has had. The [key of a copy's row](#the-row-of-a-part) can change without it.
 
 ```cpp
@@ -71,6 +72,7 @@ for (const ubertopo::dcc::GeneratedRun &run : *runs) {
 | `error` | Why the block shows nothing: the graph, the node and the reason. Empty if there is no error in what the block shows |
 | `warnings` | What the graph has and doesn't use, as texts with the graph and the node: links that don't work, [values that have no place](procedural-plugin-ops.md#values-that-have-no-place-any-more) in their node, entries of lists without a key. Also there with an error |
 | `outputs` | The names of the outputs that can be drawn. One that has an error now is listed too, if its type can be drawn |
+| `texts` | The outputs that are text or numbers, as structs with `name` and `text`, whatever `output` names. An [implicit model](implicit-surfaces.md#in-a-document) has its report here. An output that failed isn't listed |
 | `materials` | The names of the materials that faces, wires and copies have, sorted. The empty name means that the graph states none |
 | `wires` | How many wires are shown |
 | `version` | The number that renderers compare |
