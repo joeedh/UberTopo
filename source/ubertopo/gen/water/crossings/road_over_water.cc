@@ -34,6 +34,8 @@ constexpr double kBesideFoot = 0.25 * kSteps;
 constexpr double kWall = 0.3, kSlopeLower = 0.05;
 /* If a slope is too low, the road goes up by at least this much, in metres. */
 constexpr double kLeastRaise = 0.05;
+/* Smaller changes of a height or of a level don't matter, in metres. */
+constexpr double kEnough = 0.001;
 constexpr int kMostRounds = 1000;
 
 namespace {
@@ -62,8 +64,11 @@ public:
 
 private:
   bool start(const terrain::Terrain &terrain, const shape::Path &path, const road::Lanes &lanes);
+  template <typename Fn> void for_each_sample(const Fn &fn) const;
+  WaterOnLine from_foot_to_foot(int sample, const FootSamples (&feet)[kSides]) const;
   bool look(const FootSamples (&feet)[kSides]);
   bool look_at_ends();
+  bool look_inside();
   bool make_stretches();
   void add_stretch(const Stretch &next);
   void raise_line();
@@ -188,23 +193,36 @@ void Finder::find_feet()
 
 /* ---- The water ---- */
 
+/* Calls fn(sample), in several threads. */
+template <typename Fn> void Finder::for_each_sample(const Fn &fn) const
+{
+  constexpr int kChunk = 64;
+  const int count = road_.samples.size();
+  topo::for_each_pulled((count + kChunk - 1) / kChunk, [&](int chunk) {
+    for (int i = chunk * kChunk; i < std::min((chunk + 1) * kChunk, count); i++) {
+      fn(i);
+    }
+  });
+}
+
+WaterOnLine Finder::from_foot_to_foot(int sample, const FootSamples (&feet)[kSides]) const
+{
+  return near_.between(foot_place(sample, kRight, feet[kRight], kBesideFoot),
+                       foot_place(sample, kLeft, feet[kLeft], kBesideFoot));
+}
+
 /* Looks for water from foot to foot outside of the stretches. True if there is some. */
 bool Finder::look(const FootSamples (&feet)[kSides])
 {
-  constexpr int kChunk = 64; /* samples */
-  const int count = road_.samples.size();
   std::atomic<bool> found{false};
-  topo::for_each_pulled((count + kChunk - 1) / kChunk, [&](int chunk) {
-    for (int i = chunk * kChunk; i < std::min((chunk + 1) * kChunk, count); i++) {
-      if (is_open(road_.samples.s(i))) {
-        continue;
-      }
-      WaterOnLine here = near_.between(foot_place(i, kRight, feet[kRight], kBesideFoot),
-                                       foot_place(i, kLeft, feet[kLeft], kBesideFoot));
-      if (here.sources.size() > 0) {
-        wet_[i] = std::move(here);
-        found = true;
-      }
+  for_each_sample([&](int i) {
+    if (is_open(road_.samples.s(i))) {
+      return;
+    }
+    WaterOnLine here = from_foot_to_foot(i, feet);
+    if (here.sources.size() > 0) {
+      wet_[i] = std::move(here);
+      found = true;
     }
   });
   return found;
@@ -241,6 +259,32 @@ bool Finder::look_at_ends()
   return found;
 }
 
+/* Looks for higher water inside the stretches, which the slopes reach only since they got wider. True if the level of
+ * one is changed. */
+bool Finder::look_inside()
+{
+  const LineSamples &samples = road_.samples;
+  Vector<double> levels;
+  levels.resize(samples.size());
+  for_each_sample([&](int i) {
+    levels[i] = is_open(samples.s(i)) ? from_foot_to_foot(i, feet_).level : -HUGE_VAL;
+  });
+  bool changed = false;
+  for (Stretch &it : stretches_) {
+    double highest = -HUGE_VAL;
+    for (int i = 0; i < samples.size(); i++) {
+      if (samples.s(i) > it.from && samples.s(i) < it.to) {
+        highest = std::max(highest, levels[i]);
+      }
+    }
+    if (highest > it.level + kEnough) {
+      it.level = highest;
+      changed = true;
+    }
+  }
+  return changed;
+}
+
 /* ---- The stretches ---- */
 
 bool Finder::refuse_at_edge(int sample, bool at_start)
@@ -274,7 +318,7 @@ void Finder::add_stretch(const Stretch &next)
   last.level = std::max(last.level, next.level);
 }
 
-/* From all samples with water. The heights that were found before stay, as the least ones. */
+/* From all samples with water. The levels and heights that were found before stay, as the least ones. */
 bool Finder::make_stretches()
 {
   const LineSamples &samples = road_.samples;
@@ -293,6 +337,12 @@ bool Finder::make_stretches()
     add_stretch({std::max(from - margin, first_), std::min(to + margin, last_), wet_[i].level, 0});
   }
   for (Stretch &it : stretches_) {
+    for (const Stretch &old : before) {
+      if (old.from <= it.to && old.to >= it.from) {
+        it.level = std::max(it.level, old.level);
+        it.height = std::max(it.height, old.height);
+      }
+    }
     /* how much lower than the line the lowest lane is */
     double drop = 0;
     for (int i = 0; i < samples.size(); i++) {
@@ -304,12 +354,7 @@ bool Finder::make_stretches()
         drop = std::max(drop, road_.line.heights.eval(s) - height.eval(s));
       }
     }
-    it.height = it.level + settings_.room + drop / kSteps;
-    for (const Stretch &old : before) {
-      if (old.from <= it.to && old.to >= it.from) {
-        it.height = std::max(it.height, old.height);
-      }
-    }
+    it.height = std::max(it.height, it.level + settings_.room + drop / kSteps);
   }
   return true;
 }
@@ -374,7 +419,6 @@ double Finder::missing_at(double s, bool is_end) const
 /* Makes the stretches higher where the ground is too high for them. True if one is changed. */
 bool Finder::raise_stretches()
 {
-  constexpr double kEnough = 0.001; /* metres */
   bool changed = false;
   for (Stretch &it : stretches_) {
     double height = it.height;
@@ -420,7 +464,10 @@ bool Finder::run(const terrain::Terrain &terrain, const shape::Path &path, const
     found = look_at_ends() || found;
     found = !limit_stretches() || found;
     if (!found && !raise_stretches()) {
-      return true;
+      found = look_inside();
+      if (!found) {
+        return true;
+      }
     }
   }
   fault_.text = "the stretches over water don't come to an end";

@@ -9,7 +9,10 @@
  *    a slope reaches water outside of the stretches, they get longer, or there is another one.
  * 3. When no slope reaches water any more, the ends of the stretches must allow walls. If the ground is too high at one,
  *    the height there grows.
- * Stretches and heights only grow, so this comes to an end. */
+ * 4. When the ends allow walls too, all places inside the stretches are looked at again, as the slopes there can have got
+ *    wider since a stretch was found. If they reach water that is more than 1 mm higher, its level grows, and the height
+ *    with it.
+ * It is done when a round changes nothing. Stretches, levels and heights only grow, so this comes to an end. */
 
 #include "ubertopo/gen/road/fit/road_samples.h"
 #include "ubertopo/gen/water/shore.h"
