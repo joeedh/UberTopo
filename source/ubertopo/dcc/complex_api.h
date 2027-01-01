@@ -44,6 +44,7 @@
 #include "ubertopo/dcc/complex_triangulate.h"
 #include "ubertopo/dcc/complex_cut_bands.h"
 #include "ubertopo/dcc/complex_chamfer.h"
+#include "ubertopo/dcc/complex_chamfer_corners.h"
 #include "ubertopo/dcc/complex_render.h"
 #include "ubertopo/dcc/complex_unwrap.h"
 #include "ubertopo/dcc/complex_validate.h"
@@ -274,7 +275,7 @@ template <geom::CoordType C> coredcc::Status register_complex_capabilities(cored
  * - sheets that may cross each other: `setCrossing`;
  * - occupancy: `setOccupancy`, `setOccupancyAt`;
  * - UV layouts: `unwrap`, `listLayouts`, `renameLayout`, `deleteLayout`;
- * - queries: `clearance`, `thickness`, `thicknessAt`;
+ * - queries: `clearance`, `thickness`, `thicknessAt`, `chamferCorners`;
  * - the whole complex: `validate`, `contentHash`. */
 inline coredcc::Status register_complex(coredcc::Runtime &rt)
 {
@@ -408,6 +409,7 @@ inline coredcc::Status register_complex(coredcc::Runtime &rt)
   CDCC_TRY(register_complex_triangulate<C>(rt));
   CDCC_TRY(register_complex_cut_bands<C>(rt));
   CDCC_TRY(register_complex_chamfer<C>(rt));
+  CDCC_TRY(register_complex_chamfer_corners<C>(rt));
   CDCC_TRY(register_complex_crossing<C>(rt));
   CDCC_TRY(register_complex_drag(rt));
   CDCC_TRY(register_complex_occupancy(rt));
