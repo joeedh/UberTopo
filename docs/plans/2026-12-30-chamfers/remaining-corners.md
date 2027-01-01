@@ -1,6 +1,6 @@
 # The remaining corners of stage 3
 
-Status: **draft 2 (2026-12-31), reviewed. Steps 0 to 3 are built, steps 4 and 5 are not.** [What was built](remaining-corners-as-built.md)
+Status: **draft 2 (2026-12-31), reviewed. Steps 0 to 4 are built, step 5 is not.** [What was built](remaining-corners-as-built.md)
 is in its own file. This is the plan for the three kinds of corners that `ops::chamfer` still
 refused when it was written: `EdgesInLine`, `OpenEdge` and `SeveralFans`. It replaces their rows in the table "Special corners" of
 [the main plan](../2026-12-30-chamfers.md#special-corners).
@@ -279,6 +279,8 @@ This step is independent of the rest and should be merged on its own, because th
 - After step 0, seed 688 must pass. Seeds 485 and 18 stay refused, as such closed corners are today.
 
 ### Step 4: several fans
+
+Built, with [a stricter rule for lines](remaining-corners-as-built.md#step-4-several-fans).
 
 - One ring for each fan, also in `Follow` and in the lists of chosen ways and styles, which are by vertex today [read]. Lookups by vertex and face or edge, and the old vertex kept where it is used.
 - The new field in the result, the settings for a vertex, and the removal of `SeveralFans`.

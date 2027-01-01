@@ -98,7 +98,7 @@ fails.
   - the allowance for faces that rounding has turned a little is left out
   - points in the same place aren't joined, or the joined point's ID is made from the planes of only one of them. The fix for the tower made such points
     much rarer, so that the first test for them no longer met any
-- **One is caught by a crash,** not by a failed check: leaving out the check for several fans.
+- **One is caught by a crash,** not by a failed check: leaving out the check for several fans (which [step 4 of stage 3](remaining-corners-as-built.md#step-4-several-fans) has replaced).
 - **Two that aren't caught** are in `Planner::make_verts`, which keeps coordinates exact:
   - A new point in a level face isn't given the face's exact coordinate. The rules for old edges and for chamfers already give it, at
     least in all the bodies tested.
@@ -140,7 +140,7 @@ Median of 25 calls, with the validation at the commit, `double`. The lattice tak
 - **A tiny edge can remain on the lattice** where several planes meet in one point, if rounding puts the points one step apart. That happened in 3 of
   1,000 calls on a turned star-shaped prism, and in none on a turned box. The body is valid, but a second chamfer
   at such an edge is refused as `TooLong`.
-- **One of stage 3's corners** is refused by name: `SeveralFans`. Corners at the rim of an open sheet [came later](remaining-corners-as-built.md#step-3-open-sheets).
+- **Stage 3's corners came later:** [the rim of an open sheet](remaining-corners-as-built.md#step-3-open-sheets) and [several fans at a vertex](remaining-corners-as-built.md#step-4-several-fans).
 - **Edges in one line work since [step 2 of stage 3](remaining-corners-as-built.md#step-2-edges-in-one-line-the-operator),** also beside a face that is divided across the chamfered edge. `EdgesInLine`
   now only means that the distances of two parts of a straight edge cross.
 

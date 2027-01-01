@@ -262,6 +262,7 @@ ut_test(test_ops_chamfer_line.cc ops ubertopo_ops)
 ut_test(test_ops_chamfer_in_line.cc ops ubertopo_ops)
 ut_test(test_ops_chamfer_in_line_random.cc ops ubertopo_ops)
 ut_test(test_ops_chamfer_rim.cc ops ubertopo_ops)
+ut_test(test_ops_chamfer_fans.cc ops ubertopo_ops)
 ut_test(test_ops_chamfer_style.cc ops ubertopo_ops)
 ut_test(test_ops_chamfer_style_random.cc ops ubertopo_ops)
 ut_test(test_ops_chamfer_style_jumps.cc ops ubertopo_ops)
@@ -282,6 +283,8 @@ ut_test_whole(test_ops_chamfer_lattice_long test_ops_chamfer_lattice --long)
 ut_test_whole(test_ops_chamfer_in_line_random_long test_ops_chamfer_in_line_random --long)
 # 93 s in Release on the same busy machine (2026-12-31)
 ut_test_whole(test_ops_chamfer_rim_long test_ops_chamfer_rim --long)
+# about 2 minutes in Release on a machine about three times as slow as usual (2026-12-31)
+ut_test_whole(test_ops_chamfer_fans_long test_ops_chamfer_fans --long)
 ut_test(test_ops_split_move.cc ops ubertopo_ops)
 ut_test(test_edit_fractions.cc ops ubertopo_ops)
 ut_test(test_edit_cut_cycles.cc ops ubertopo_ops)
@@ -602,6 +605,8 @@ set(ut_san_slow
   test_ops_chamfer_in_line test_ops_chamfer_in_line_random
   # 7 s in Release on the same machine (2026-12-31); not yet measured under a sanitizer
   test_ops_chamfer_rim
+  # 11 s in Release while other tests took about three times as long as usual (2026-12-31); not yet measured under a sanitizer
+  test_ops_chamfer_fans
   # 6 s each in Release. Under ASan and UBSan with gcc, without optimization, 6 s are about a minute (2026-12-30)
   test_ops_chamfer test_ops_chamfer_sweep
   # 4 s in Release, 255 to 328 s under sanitizers in CI (2026-12-31)

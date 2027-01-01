@@ -19,7 +19,7 @@ public:
 
   /** Finds the material column and checks all settings of the input. @p corners has the rows of the vertices where chamfers
    * end. */
-  topo::EditCode check(const std::map<uint32_t, uint32_t> &corners, ChamferResult &out);
+  topo::EditCode check(const std::map<uint32_t, RingsAt> &corners, ChamferResult &out);
 
   /** The material column's index among the columns of faces, or NONE. */
   uint32_t column() const

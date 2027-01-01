@@ -130,8 +130,9 @@ template <geom::CoordType C> void test_kinds()
     const Shape s = cells_of({2, 2, 2}, {{0, 0, 0}, {1, 1, 1}}, 4);
     Body<C> b(s);
     UT_CHECK(b.built);
-    refused<C>(b, b.input({b.edge({4, 4, 4}, {0, 4, 4})}, 1), ChamferRefusal::SeveralFans, ElemKind::Vertex,
-               b.k.vert_id(b.vert({4, 4, 4})));
+    const PersistentId corner = b.k.vert_id(b.vert({4, 4, 4}));
+    UT_CHECK(checked<C>(b, b.input({b.edge({4, 4, 4}, {0, 4, 4})}, 1), "two boxes that touch").refusal == ChamferRefusal::None);
+    UT_CHECK(b.k.vert_id(b.vert({4, 4, 4})) == corner); /* the other box has it */
   }
   {
     /* a box with a vertex in the middle of an edge */

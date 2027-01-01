@@ -1,6 +1,6 @@
 /* ops::chamfer on many bodies: every set of edges at a vertex, then random sets of edges, with all three coordinate
- * types and all corner styles. Some of the bodies are open: faces are missing. Each gives a valid body that passes the checks of support/chamfer_run.h, or a refusal that
- * leaves the body as it was.
+ * types and all corner styles. Some of the bodies are open: faces are missing. Others have parts that touch only in a vertex.
+ * Each gives a valid body that passes the checks of support/chamfer_run.h, or a refusal that leaves the body as it was.
  *
  * With --part i/n, only every n-th body is used, beginning with number i. The n parts together are the whole test.
  *
@@ -27,6 +27,8 @@ struct Named {
   /* Some faces are divided in their plane. All chamfers have the same distances there, because those of two edges in one line
    * could cross otherwise. The edges in the planes aren't chamfered. */
   bool divided = false;
+  /* Parts touch only in vertices. One of these is the vertex whose edges are all tried. */
+  bool several_fans = false;
 };
 
 double between(std::mt19937 &rng, double a, double b)
@@ -89,6 +91,51 @@ Named open_body(std::mt19937 &rng, int i)
   n.convex = false;
   n.fits = 0;
   return n;
+}
+
+/* Blocks of cubes of which some touch only in a corner, and none only in an edge. */
+Named touching_blocks(std::mt19937 &rng, int i)
+{
+  while (true) {
+    std::vector<std::array<int, 3>> order;
+    for (int c = 0; c < 27; c++) {
+      order.push_back({c % 3, c / 3 % 3, c / 9});
+    }
+    for (size_t c = order.size(); c > 1; c--) {
+      std::swap(order[c - 1], order[rng() % c]);
+    }
+    order.resize(5 + rng() % 12);
+    /* A cube stays out if it has only an edge in common with another one. */
+    std::set<std::array<int, 3>> full;
+    for (const auto &c : order) {
+      const bool edge_only = std::any_of(full.begin(), full.end(), [&](const std::array<int, 3> &o) {
+        std::array<int, 3> x = c, y = c;
+        int apart = 0;
+        for (size_t k = 0; k < 3; k++) {
+          if (c[k] != o[k]) {
+            (apart++ ? y : x)[k] = o[k];
+          }
+        }
+        return apart == 2 && std::abs(c[0] - o[0]) < 2 && std::abs(c[1] - o[1]) < 2 && std::abs(c[2] - o[2]) < 2 &&
+               !full.count(x) && !full.count(y);
+      });
+      if (!edge_only) {
+        full.insert(c);
+      }
+    }
+    const auto shape = cells({3, 3, 3}, [&](int x, int y, int z) { return full.count({x, y, z}) > 0; }, 4);
+    if (!shape) {
+      continue;
+    }
+    Body<double> b(*shape);
+    const Picture p = picture<double>(b.k);
+    const Fans fans(p);
+    if (b.built && std::any_of(p.verts.begin(), p.verts.end(), [&](const auto &v) { return fans.at(v.first).size() > 1; })) {
+      Named n{"touching blocks " + std::to_string(i), *shape};
+      n.several_fans = true;
+      return n;
+    }
+  }
 }
 
 struct Counts {
@@ -256,7 +303,12 @@ template <geom::CoordType C> void sweep(const Named &n, const BuildHow &how, uin
     return;
   }
   std::vector<VertRef> verts;
-  b.k.verts.for_each_live([&](uint32_t v) { verts.push_back(VertRef(v)); });
+  const Fans fans(picture<C>(b.k));
+  b.k.verts.for_each_live([&](uint32_t v) {
+    if (!n.several_fans || fans.at(b.k.vert_id(VertRef(v))).size() > 1) {
+      verts.push_back(VertRef(v));
+    }
+  });
   const VertRef v = verts[rng() % verts.size()];
   std::vector<EdgeRef> at = b.edges_at(v);
   const auto in_one_plane = [&](EdgeRef e) {
@@ -354,7 +406,7 @@ void sweep_style(const Style &style, uint32_t seed, int rounds)
   for (int t = 0; t < 3; t++) {
     all[t].print(types[t]);
   }
-  Counts hulls[3], blocks[3], sheets[3];
+  Counts hulls[3], blocks[3], sheets[3], touching[3];
   std::mt19937 rng(seed + 100);
   for (int i = 0; i < (g_whole ? 100 : 4); i++) {
     const uint32_t s = rng();
@@ -391,10 +443,18 @@ void sweep_style(const Style &style, uint32_t seed, int rounds)
       sweep_all(n, s, 1 + rounds / 10, sheets);
     }
   }
+  for (int i = 0; i < (g_whole ? 50 : 3); i++) {
+    const uint32_t s = rng();
+    const Named n = touching_blocks(rng, i);
+    if (mine()) {
+      sweep_all(n, s, 1 + rounds / 10, touching);
+    }
+  }
   for (int t = 0; t < 3; t++) {
     hulls[t].print((std::string("hulls, ") + types[t]).c_str());
     blocks[t].print((std::string("blocks, ") + types[t]).c_str());
     sheets[t].print((std::string("open bodies, ") + types[t]).c_str());
+    touching[t].print((std::string("touching blocks, ") + types[t]).c_str());
   }
 }
 

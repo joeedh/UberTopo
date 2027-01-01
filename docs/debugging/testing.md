@@ -334,3 +334,22 @@ Part of [the debugging guide](../debugging.md): flaky, slow or vacuous tests, mu
   one file, whichever test is running.
 - **Fix / technique:** write `test_assert(log.finish());`. The outer assert is compiled in the test's own file. The implicit tests
   do this. A bare `log.finish();` is safe only in a program with a single test file.
+
+## A test reports "a solid was lost" after the test itself has curved an edge
+
+- **Symptom:** a test gave an edge a curve with `set_edge_curve()` and then chamfered another edge. The check counted fewer solid regions afterwards. The same happened without the chamfer.
+- **Cause:** an edit marks the regions as out of date (`regions_dirty`), and until they are found again, `occupancy()` says "unknown". The test had counted them too early.
+- **Fix / technique:** call `rebuild_regions()` after the test's own edits, before counting. `Body::valid()` in `tests/support/chamfer_run.h` does that.
+
+## Every deliberate mistake is found, but the test programs never started
+
+- **Symptom:** all tests failed for all 15 deliberate mistakes within a second, without any message.
+- **Cause:** the programs were in a folder without `ubertopo_tests_shared.dll`. Windows then ends them with the code `0xC0000135` (3221225781), which a script takes for a failed test.
+- **Fix / technique:** run the unchanged code from the same folder first. Count a mistake as found only if the test printed a failed check, or look at the code of a crash by hand.
+
+## A lattice check rejects a right chamfer on a small body
+
+- **Symptom:** the shared chamfer checks reported "a chamfer follows the wrong face" or "a new vertex is neither on a contact line nor on an old edge" in a few of 10,000 lattice results. `double` gave the same chamfer without a complaint.
+- **Cause:** the checks compared the angle between two faces with a fixed limit. On a small body, rounding tilts faces by more than that.
+- **How to tell:** compare with the same body in `double`. If the faces that the chamfers follow are the same and the points agree within a few steps, the check is wrong.
+- **Fix / technique:** don't raise the limit. Ask for what has to be true, for example that a contact line lies in the plane of its face. Where rounding leaves two readings open, accept a result that fits either of them as a whole.

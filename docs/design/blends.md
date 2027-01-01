@@ -146,6 +146,9 @@ conic cuts at a corner.
 - **At the rim of an open sheet,** a chamfer ends on the rim edges. They get shorter or longer, and a new
   rim edge joins their ends. An edge that is itself part of the rim can't be chamfered
   ([as built](../plans/2026-12-30-chamfers/remaining-corners-as-built.md#step-3-open-sheets)).
+- **If several groups of faces touch only in a vertex,** each group is chamfered as if it were alone. The
+  vertex stays if a group without a chamfer uses it, or if a new point is in the same place
+  ([as built](../plans/2026-12-30-chamfers/remaining-corners-as-built.md#step-4-several-fans)).
 - **Rare corners have no way.** They are refused by name and logged (owner, 2026-12-30).
 - **Corner style `point`** (default if all chamfered edges are convex or all concave): nothing more.
 - **Corner style `flat`:** a flat patch through the points where the contact lines meet on each

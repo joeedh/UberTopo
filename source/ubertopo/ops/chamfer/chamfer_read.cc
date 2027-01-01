@@ -94,29 +94,90 @@ template <geom::CoordType C> EditCode Planner<C>::read_edges()
   std::sort(verts.begin(), verts.end());
   verts.erase(std::unique(verts.begin(), verts.end()), verts.end());
   for (const auto &[id, v] : verts) {
-    corner_at_[v] = uint32_t(p_.corners.size());
-    PlanCornerRing r;
-    r.vert = VertRef(v);
-    r.id = id;
-    p_.corners.push_back(std::move(r));
+    read_corner(VertRef(v), id);
   }
   return EditCode::Ok;
 }
 
+/* The edges of a fan: those at @p v that are connected with @p e by faces at the vertex. */
+template <geom::CoordType C> std::vector<EdgeRef> Planner<C>::fan_of(VertRef v, EdgeRef e) const
+{
+  std::vector<EdgeRef> out = {e};
+  std::set<uint32_t> found = {e.i};
+  for (size_t i = 0; i < out.size(); i++) {
+    k_.for_each_radial(out[i], [&](CoedgeRef c) {
+      /* the face's other edge at the vertex */
+      const EdgeRef other = k_.edge_of(k_.start_vert(c) == v ? k_.prev(c) : k_.next(c));
+      if (found.insert(other.i).second) {
+        out.push_back(other);
+      }
+    });
+  }
+  return out;
+}
+
+template <geom::CoordType C> PersistentId Planner<C>::smallest_face(const std::vector<EdgeRef> &fan) const
+{
+  PersistentId out = ident::kNoId;
+  for (const EdgeRef e : fan) {
+    k_.for_each_radial(e, [&](CoedgeRef c) {
+      const PersistentId id = k_.face_id(k_.face_of(c));
+      out = out == ident::kNoId || id < out ? id : out;
+    });
+  }
+  return out;
+}
+
+/* Finds the fans with a chamfered edge at an end of a chamfer. read_rings() reads their faces. */
+template <geom::CoordType C> void Planner<C>::read_corner(VertRef v, PersistentId id)
+{
+  size_t all = 0, mine = 0;
+  std::vector<std::pair<PersistentId, std::vector<EdgeRef>>> fans;
+  std::set<uint32_t> found;
+  k_.for_each_edge_at(v, [&](EdgeRef e) {
+    all++;
+    if (chamfer_at_.count(e.i) && !found.count(e.i)) {
+      std::vector<EdgeRef> fan = fan_of(v, e);
+      for (const EdgeRef x : fan) {
+        found.insert(x.i);
+      }
+      mine += fan.size();
+      const PersistentId face = smallest_face(fan);
+      fans.emplace_back(face, std::move(fan));
+    }
+  });
+  std::sort(fans.begin(), fans.end(), [](const auto &a, const auto &b) { return a.first < b.first; });
+  corners_at_[v.i] = {uint32_t(p_.corners.size()), uint32_t(fans.size())};
+  for (const auto &[face, fan] : fans) {
+    for (const EdgeRef e : fan) {
+      ring_at_[{v.i, e.i}] = uint32_t(p_.corners.size());
+    }
+    PlanCornerRing r;
+    r.vert = v;
+    r.id = id;
+    r.stays = mine < all;
+    r.several = r.stays || fans.size() > 1;
+    p_.corners.push_back(std::move(r));
+  }
+}
+
 template <geom::CoordType C> EditCode Planner<C>::check_material()
 {
-  const EditCode c = follow_.check(corner_at_, out_);
+  const EditCode c = follow_.check(corners_at_, out_);
   p_.material = follow_.column();
   return c;
 }
 
-/* All faces and edges at the corners. */
+/* All faces and edges of the fans with a chamfered edge. An edge without faces is in no fan, but it would hang in the air. */
 template <geom::CoordType C> EditCode Planner<C>::read_faces()
 {
   std::set<std::pair<PersistentId, uint32_t>> faces, edges;
   for (const PlanCornerRing &r : p_.corners) {
     EditCode bad = EditCode::Ok;
     k_.for_each_edge_at(r.vert, [&](EdgeRef e) {
+      if (!ring_at(r.vert, e) && k_.edge_coedge(e)) {
+        return;
+      }
       if (bad != EditCode::Ok || (bad = check_edge(e, true)) != EditCode::Ok) {
         return;
       }
@@ -276,20 +337,20 @@ template <geom::CoordType C> EditCode Planner<C>::finish_chamfers()
   return EditCode::Ok;
 }
 
-/* The faces around a vertex, counter-clockwise seen from the front of the one with the smallest id. At a rim, the gap has a
- * place too. False if they aren't one fan. */
-template <geom::CoordType C> bool Planner<C>::read_ring(PlanCornerRing &r) const
+/* The faces of the fan that has the edge @p any, counter-clockwise seen from the front of the one with the smallest id. At a
+ * rim, the gap has a place too. Every edge of the fan has to have one or two faces. */
+template <geom::CoordType C> void Planner<C>::read_ring(PlanCornerRing &r, EdgeRef any) const
 {
   CoedgeRef start; /* leaves the vertex */
-  size_t edges = 0;
-  k_.for_each_edge_at(r.vert, [&](EdgeRef e) {
-    edges++;
+  const std::vector<EdgeRef> fan = fan_of(r.vert, any);
+  const size_t edges = fan.size();
+  for (const EdgeRef e : fan) {
     k_.for_each_radial(e, [&](CoedgeRef c) {
       if (k_.start_vert(c) == r.vert && (!start || k_.face_id(k_.face_of(c)) < k_.face_id(k_.face_of(start)))) {
         start = c;
       }
     });
-  });
+  }
   const auto add = [&](uint32_t face, bool turned, EdgeRef e) {
     r.faces.push_back(face);
     r.turned.push_back(turned);
@@ -331,15 +392,16 @@ template <geom::CoordType C> bool Planner<C>::read_ring(PlanCornerRing &r) const
       add(face_index(k_.face_of(back[i].first)), back[i].second, k_.edge_of(back[i].first));
     }
   }
-  return r.faces.size() == edges;
 }
 
 template <geom::CoordType C> EditCode Planner<C>::read_rings()
 {
-  for (PlanCornerRing &r : p_.corners) {
-    if (!read_ring(r)) {
-      return no(ChamferRefusal::SeveralFans, ElemKind::Vertex, r.id,
-                "several groups of faces touch only in a corner of the chamfer");
+  for (const PlanChamfer &c : p_.chamfers) {
+    for (const VertRef v : c.ends) {
+      PlanCornerRing &r = *ring_at(v, c.edge);
+      if (r.faces.empty()) {
+        read_ring(r, c.edge);
+      }
     }
   }
   return EditCode::Ok;
@@ -351,9 +413,12 @@ template EditCode Planner<geom::Lattice>::read();
 template CornerMaterial Planner<double>::material(std::span<const uint32_t>, const std::vector<bool> &) const;
 template CornerMaterial Planner<float>::material(std::span<const uint32_t>, const std::vector<bool> &) const;
 template CornerMaterial Planner<geom::Lattice>::material(std::span<const uint32_t>, const std::vector<bool> &) const;
-template bool Planner<double>::read_ring(PlanCornerRing &) const;
-template bool Planner<float>::read_ring(PlanCornerRing &) const;
-template bool Planner<geom::Lattice>::read_ring(PlanCornerRing &) const;
+template void Planner<double>::read_ring(PlanCornerRing &, EdgeRef) const;
+template void Planner<float>::read_ring(PlanCornerRing &, EdgeRef) const;
+template void Planner<geom::Lattice>::read_ring(PlanCornerRing &, EdgeRef) const;
+template std::vector<EdgeRef> Planner<double>::fan_of(VertRef, EdgeRef) const;
+template std::vector<EdgeRef> Planner<float>::fan_of(VertRef, EdgeRef) const;
+template std::vector<EdgeRef> Planner<geom::Lattice>::fan_of(VertRef, EdgeRef) const;
 template ChamferRefusal Planner<double>::read_face(PlanFace &, double &);
 template ChamferRefusal Planner<float>::read_face(PlanFace &, double &);
 template ChamferRefusal Planner<geom::Lattice>::read_face(PlanFace &, double &);

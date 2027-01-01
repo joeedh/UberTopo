@@ -220,28 +220,49 @@ template <geom::CoordType C> ChamferCorner Planner<C>::corner_of(const PlanCorne
   return out;
 }
 
+/* Whether a name of a way is about this corner: whether it has all faces, edges and vertices in the name. */
+template <geom::CoordType C> bool Planner<C>::names_corner(const CornerWayName &name, const PlanCornerRing &r) const
+{
+  const auto has = [&](const CornerPlane &plane) {
+    bool found = plane.kind == CornerPlaneKind::Rim && r.open >= 0 && plane.id == r.id;
+    for (size_t i = 0; i < r.faces.size(); i++) {
+      found = found || (int(i) != r.open && p_.faces[r.faces[i]].id == plane.id) || k_.edge_id(r.edges[i]) == plane.id;
+    }
+    return found;
+  };
+  return std::all_of(name.begin(), name.end(), [&](const CornerPlanePair &x) { return has(x.a) && has(x.b); });
+}
+
 /* Which style is wanted at each corner, and which way. */
 template <geom::CoordType C> EditCode Planner<C>::read_choices()
 {
   for (PlanCornerRing &r : p_.corners) {
     r.style = in_.corner_style;
   }
+  std::set<uint32_t> seen;
   for (const ChamferCornerChoice &c : in_.choices) {
-    const auto it = corner_at_.find(c.vertex.i);
-    if (it == corner_at_.end()) {
+    const auto it = corners_at_.find(c.vertex.i);
+    if (it == corners_at_.end()) {
       const bool live = c.vertex.i < k_.verts.capacity() && k_.verts.live(c.vertex.i);
       return no(ChamferRefusal::BadChoice, ElemKind::Vertex, live ? k_.vert_id(c.vertex) : ident::kNoId,
                 "there is a choice for a vertex where no chamfer ends");
     }
-    if (!choices_.emplace(it->second, &c).second) {
+    if (!seen.insert(c.vertex.i).second) {
       return no(ChamferRefusal::BadChoice, ElemKind::Vertex, k_.vert_id(c.vertex), "there are two choices for a corner");
     }
     if (c.way && c.style.value_or(ChamferCornerStyle::Point) != ChamferCornerStyle::Point) {
       return no(ChamferRefusal::BadChoice, ElemKind::Vertex, k_.vert_id(c.vertex),
                 "a way can only be chosen for a corner of the style Point");
     }
-    PlanCornerRing &r = p_.corners[it->second];
-    r.style = c.style ? *c.style : c.way ? ChamferCornerStyle::Point : r.style;
+    const std::span<PlanCornerRing> rings(&p_.corners[it->second.first], it->second.count);
+    const auto named = [&](const PlanCornerRing &r) { return names_corner(*c.way, r); };
+    const bool any = c.way && std::any_of(rings.begin(), rings.end(), named);
+    for (PlanCornerRing &r : rings) {
+      r.style = c.style ? *c.style : c.way ? ChamferCornerStyle::Point : r.style;
+      if (c.way && (!any || named(r))) {
+        chosen_.emplace(uint32_t(&r - p_.corners.data()), &*c.way);
+      }
+    }
   }
   for (PlanCornerRing &r : p_.corners) {
     r.automatic = r.style == ChamferCornerStyle::Automatic;
@@ -307,9 +328,8 @@ template <geom::CoordType C> EditCode Planner<C>::solve()
 template <geom::CoordType C> EditCode Planner<C>::solve_point(uint32_t ri)
 {
   PlanCornerRing &r = p_.corners[ri];
-  const auto choice = choices_.find(ri);
-  const bool way = choice != choices_.end() && choice->second->way;
-  r.solution = solve_corner(corner_of(r), way ? &*choice->second->way : nullptr);
+  const auto way = chosen_.find(ri);
+  r.solution = solve_corner(corner_of(r), way != chosen_.end() ? way->second : nullptr);
   if (r.solution.ok()) {
     return EditCode::Ok;
   }
@@ -378,6 +398,7 @@ template <geom::CoordType C> EditCode Planner<C>::refuse_corner(const PlanCorner
 template <geom::CoordType C> struct Planner<C>::Shortest {
   double scale = std::numeric_limits<double>::infinity(); /* the edge is just long enough for distances times this */
   PersistentId id;
+  EdgeRef edge;
   VertRef ends[2];
   bool chamfered = false;
 };
@@ -385,22 +406,22 @@ template <geom::CoordType C> struct Planner<C>::Shortest {
 template <geom::CoordType C> typename Planner<C>::Shortest Planner<C>::shortest() const
 {
   Shortest out;
-  const auto check = [&](PersistentId id, VertRef a, VertRef b, double loss, bool chamfered) {
+  const auto check = [&](PersistentId id, EdgeRef edge, const VertRef (&ends)[2], double loss, bool chamfered) {
     if (!(loss > 0)) {
       return;
     }
-    const double3 p = at(a), q = at(b);
+    const double3 p = at(ends[0]), q = at(ends[1]);
     const double step = step_at<C>(std::max(largest_of(p), largest_of(q)));
     const double keep = (std::is_same_v<C, geom::Lattice> ? 2 : 4) * step; /* what rounding can take */
     const double most = std::max(0.0, length(sub(q, p)) - keep) / loss;
     if (most < out.scale) {
-      out = {most, id, {a, b}, chamfered};
+      out = {most, id, edge, {ends[0], ends[1]}, chamfered};
     }
   };
   for (const PlanChamfer &c : p_.chamfers) {
     double loss[2] = {0, 0}; /* of the contact line on each side */
     for (int end = 0; end < 2; end++) {
-      const PlanCornerRing &r = p_.corners[corner_at_.at(c.ends[end].i)];
+      const PlanCornerRing &r = *ring_at(c.ends[end], c.edge);
       const size_t i = slot(r, c.edge);
       const auto &line = r.way().chamfers[i];
       const double3 dir = scaled(c.dir, end == 0 ? 1 : -1);
@@ -408,19 +429,17 @@ template <geom::CoordType C> typename Planner<C>::Shortest Planner<C>::shortest(
       loss[s] += moved(r, line[0], dir);
       loss[1 - s] += moved(r, last_of(line), dir);
     }
-    check(c.edge_id, c.ends[0], c.ends[1], std::max(loss[0], loss[1]), true);
+    check(c.edge_id, c.edge, c.ends, std::max(loss[0], loss[1]), true);
   }
   for (const PlanEdge &e : p_.edges) {
     double loss = 0;
     for (int end = 0; end < 2; end++) {
-      const auto it = corner_at_.find(e.ends[end].i);
-      if (it != corner_at_.end()) {
-        const PlanCornerRing &r = p_.corners[it->second];
+      if (const PlanCornerRing *r = ring_at(e.ends[end], e.edge)) {
         const double3 dir = unit(sub(at(e.ends[1 - end]), at(e.ends[end])));
-        loss += moved(r, last_of(r.way().faces[slot(r, e.edge)]), dir);
+        loss += moved(*r, last_of(r->way().faces[slot(*r, e.edge)]), dir);
       }
     }
-    check(e.id, e.ends[0], e.ends[1], loss, false);
+    check(e.id, e.edge, e.ends, loss, false);
   }
   return out;
 }
@@ -438,15 +457,15 @@ template <geom::CoordType C> EditCode Planner<C>::check_lengths()
     most = std::max(most, s.scale);
     bool changed = false, patch = false;
     for (int end = 0; end < 2; end++) {
-      const auto it = corner_at_.find(s.ends[end].i);
-      if (it == corner_at_.end()) {
+      PlanCornerRing *ring = ring_at(s.ends[end], s.edge);
+      if (!ring) {
         continue;
       }
-      PlanCornerRing &r = p_.corners[it->second];
+      PlanCornerRing &r = *ring;
       patch = patch || r.style != ChamferCornerStyle::Point;
       if (s.chamfered && r.straight && !r.square) {
         r.square = changed = true;
-        if (const EditCode c = solve_point(it->second); c != EditCode::Ok) {
+        if (const EditCode c = solve_point(uint32_t(&r - p_.corners.data())); c != EditCode::Ok) {
           return c;
         }
       }
@@ -458,6 +477,24 @@ template <geom::CoordType C> EditCode Planner<C>::check_lengths()
                         "an edge isn't long enough for the chamfers at its ends");
     }
   }
+}
+
+/* A chosen way with an empty name can be meant for any fan at the vertex. If one of them has it, the others have not fallen
+ * back. */
+template <geom::CoordType C> EditCode Planner<C>::settle_choices()
+{
+  for (const auto &[v, at] : corners_at_) {
+    const std::span<PlanCornerRing> rings(&p_.corners[at.first], at.count);
+    const auto found = [&](const PlanCornerRing &r) {
+      return chosen_.count(uint32_t(&r - p_.corners.data())) && !r.solution.fell_back;
+    };
+    if (std::any_of(rings.begin(), rings.end(), found)) {
+      for (PlanCornerRing &r : rings) {
+        r.solution.fell_back = false;
+      }
+    }
+  }
+  return EditCode::Ok;
 }
 
 /* How far a place is from the planes of the point's chamfers. @p x is measured from the vertex. */
@@ -619,6 +656,17 @@ template <geom::CoordType C> EditCode Planner<C>::make_verts()
       NewVert<C> v;
       v.corner = ri;
       v.pos = places[pi];
+      if (r.several && v.pos == k_.pos(r.vert)) {
+        /* another fan may have a point here too, or need the vertex */
+        v.is_old = true;
+        v.id = r.id;
+        p_.verts.push_back(v);
+        const RingsAt at = corners_at_.at(r.vert.i);
+        for (uint32_t i = 0; i < at.count; i++) {
+          p_.corners[at.first + i].stays = true;
+        }
+        continue;
+      }
       ident::Hasher128 h(ident::tag::GeneratorEmit);
       const auto put = [&](const CornerPlane &plane) {
         ident::detail::put(h, plane.id);
@@ -653,12 +701,12 @@ template <geom::CoordType C> EditCode Planner<C>::make_outlines()
       const size_t before = f.outline.size();
       k_.for_each_coedge(l, [&](CoedgeRef c) {
         const VertRef v = k_.start_vert(c);
-        const auto it = corner_at_.find(v.i);
-        if (it == corner_at_.end()) {
+        const PlanCornerRing *ring = ring_at(v, k_.edge_of(c));
+        if (!ring) {
           f.outline.push_back({{false, v.i}, c});
           return;
         }
-        const PlanCornerRing &r = p_.corners[it->second];
+        const PlanCornerRing &r = *ring;
         const size_t i = size_t(std::find(r.faces.begin(), r.faces.end(), fi) - r.faces.begin());
         each_point(r, r.way().faces[i], r.turned[i], [&](PlanVert p) { f.outline.push_back({p, c}); });
       });
@@ -669,7 +717,7 @@ template <geom::CoordType C> EditCode Planner<C>::make_outlines()
   for (PlanChamfer &c : p_.chamfers) {
     PlanVert first[2][2]; /* by end and side: the ends of the contact lines */
     for (int end = 0; end < 2; end++) {
-      const PlanCornerRing &r = p_.corners[corner_at_.at(c.ends[end].i)];
+      const PlanCornerRing &r = *ring_at(c.ends[end], c.edge);
       const size_t i = slot(r, c.edge), before = (i + r.faces.size() - 1) % r.faces.size();
       const auto &list = r.way().chamfers[i];
       const bool turned = r.turned[r.faces[i] == c.face[c.follow] ? i : before];
@@ -685,10 +733,8 @@ template <geom::CoordType C> EditCode Planner<C>::make_outlines()
   }
   for (PlanEdge &e : p_.edges) {
     for (int end = 0; end < 2; end++) {
-      const auto it = corner_at_.find(e.ends[end].i);
-      if (it != corner_at_.end()) {
-        const PlanCornerRing &r = p_.corners[it->second];
-        e.now[end] = {true, r.first_vert + last_of(r.way().faces[slot(r, e.edge)])};
+      if (const PlanCornerRing *r = ring_at(e.ends[end], e.edge)) {
+        e.now[end] = {true, r->first_vert + last_of(r->way().faces[slot(*r, e.edge)])};
       }
     }
   }
@@ -810,7 +856,7 @@ template <geom::CoordType C> EditCode Planner<C>::check_ids()
     }
   }
   for (const NewVert<C> &v : p_.verts) {
-    if (ed_.find_id(topo::Grp::Verts, v.id).count != 0) {
+    if (!v.is_old && ed_.find_id(topo::Grp::Verts, v.id).count != 0) {
       return no(ChamferRefusal::IdTaken, ElemKind::Vertex, p_.corners[v.corner].id, text, EditCode::DuplicateId);
     }
   }

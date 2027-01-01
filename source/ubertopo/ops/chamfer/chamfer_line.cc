@@ -65,19 +65,27 @@ template <geom::CoordType C> uint32_t Planner<C>::other_face(FaceRef f)
   return it->second;
 }
 
-/* Reads the ring of a vertex where no chamfer ends. False if there can't be a corner of chamfers either. */
-template <geom::CoordType C> bool Planner<C>::read_other_ring(PlanCornerRing &r)
+/* Reads the ring of a vertex where no chamfer ends. @p any is one of its edges. False if there can't be a corner of chamfers
+ * either, or if there are several fans: a line goes on there only if a chamfer ends in its fan. That way, chamfers that don't
+ * touch such a vertex don't depend on what lies behind it. */
+template <geom::CoordType C> bool Planner<C>::read_other_ring(PlanCornerRing &r, EdgeRef any)
 {
-  bool good = true;
-  k_.for_each_edge_at(r.vert, [&](EdgeRef e) {
+  size_t edges = 0;
+  k_.for_each_edge_at(r.vert, [&](EdgeRef) { edges++; });
+  const std::vector<EdgeRef> fan = fan_of(r.vert, any);
+  bool good = fan.size() == edges;
+  for (const EdgeRef e : fan) {
     int n = 0;
     k_.for_each_radial(e, [&](CoedgeRef c) {
       n++;
       good = good && other_face(k_.face_of(c)) != NONE;
     });
     good = good && (n == 1 || n == 2) && k_.edges.template get<".e.curve">()[e.i].none();
-  });
-  return good && read_ring(r);
+  }
+  if (good) {
+    read_ring(r, any);
+  }
+  return good;
 }
 
 /* Goes on from the line's first edge through its end @p v, as far as it is straight. */
@@ -88,10 +96,10 @@ void Planner<C>::follow_line(Line &line, VertRef v, double distance, std::set<ui
   while (true) {
     PlanCornerRing r;
     r.vert = v;
-    if (const auto it = corner_at_.find(v.i); it != corner_at_.end()) {
-      r = p_.corners[it->second];
+    if (const PlanCornerRing *known = ring_at(v, at.edge)) {
+      r = *known;
     }
-    else if (!read_other_ring(r)) {
+    else if (!read_other_ring(r, at.edge)) {
       return;
     }
     StraightEdge s;

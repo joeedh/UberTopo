@@ -162,10 +162,11 @@ const char *wrong_patch(const Body<C> &b, const Picture &before, const std::map<
                         const std::vector<Cut> &cuts, const ops::ChamferResult &r, const ops::ChamferResult::Corner &c,
                         ChamferMaterial::From from, Seen &seen)
 {
+  const Fans fans(before);
+  const Fan &fan = fans.of(r, c);
   std::vector<Voter<PersistentId>> voters; /* without a material column, the followed faces count */
   for (size_t i = 0; i < r.chamfers.size(); i++) {
-    const EdgeShape &e = before.edges.at(r.chamfers[i].edge);
-    if (e.ends[0] == c.vertex || e.ends[1] == c.vertex) {
+    if (fan.edges.count(r.chamfers[i].edge)) {
       const PersistentId f = from == ChamferMaterial::From::SideA   ? cuts[i].face[0] :
                              from == ChamferMaterial::From::SideB ? cuts[i].face[1] :
                                                                       r.chamfers[i].follows;

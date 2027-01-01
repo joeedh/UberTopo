@@ -173,8 +173,8 @@ The sheet of the review gives the points of `double` within 0.001 units in all 1
 - **A rim that is really bent,** but by little more than rounding, is not straight. Its plane then follows the bend, and the result can jump by more than the chamfer's width. The plan names this limit.
 - **`FoldedFaces`:** if the two faces at the ends of a rim lie in the gap's plane and have opposite fronts, the gap can't match both, and the chamfer is refused.
 - **Several ways of nearly the same length:** the lattice can take another way than `double`, as at closed corners ([numbers](remaining-corners-evidence.md#random-fans-with-a-straight-rim)).
-- **Very thin fans:** where neighbouring faces differ by less than 0.1 in their normals and the body is small, 8 of about 13,300 lattice results failed the shared checks, mostly with "a chamfer follows the wrong face". Their points agree with `double`
-  within a few steps. The checks seem to be too strict there, but that wasn't proved.
+- **Very thin fans:** where neighbouring faces differ by less than 0.1 in their normals and the body is small, 8 of about 13,300 lattice results failed the shared checks, mostly with "a chamfer follows the wrong face". Step 4 showed that
+  [the results are right](#very-thin-fans-from-step-3) and the checks were too strict.
 
 ### What step 4 has to know
 
@@ -198,3 +198,64 @@ The sheet of the review gives the points of `double` within 0.001 units in all 1
 - **Deliberate mistakes:** 16, each in a copy of the code, and each made `test_ops_chamfer_rim` fail ([list](remaining-corners-evidence.md#deliberate-mistakes-at-rims)).
 - **Run in Release with clang-cl, all passed:** all 17 short chamfer tests in `ut_tests_ops`, and `test_ops_chamfer_csg --long`. `test_ops_chamfer_rim --long` and the open bodies of the long sweep passed in separate programs with the same code.
 - **Not run:** the long sweeps as a whole, the long versions of the other chamfer tests, other compilers, and sanitizers. So the time of one part of the sweep isn't measured.
+
+## Step 4: several fans
+
+Built on 2026-12-31. A chamfer can end at a vertex where several groups of faces touch only in that vertex, in all four styles and with `double`, `float` and lattice coordinates. `SeveralFans` is removed.
+
+### What was built
+
+- **Each fan with a chamfered edge is a corner of its own.** `read_corner()` finds these fans, `read_ring()` reads one of them, and `ring_at(vertex, edge)` finds the ring of an edge. `Plan::corners` is sorted by the vertex's ID and then by the fan's
+  smallest face ID, so the rings at one vertex are next to each other.
+- **Fans without a chamfered edge aren't read.** They can have curved edges or edges with three faces, and they don't change. A wire at the vertex is still refused.
+- **The old vertex stays** if a fan without a chamfered edge uses it, or if a fan has a point in exactly the same place. `ChamferResult::Corner::vertex_stays` says so and is the same for all fans at the vertex.
+- **Settings for a vertex:** a style and a material count for all fans. A chosen way goes to the fan that has all its faces and edges. If no fan has them, or the name is empty, it goes to all fans.
+- **The gap's name** at a rim is still the vertex's ID. The ID of every new vertex, end face and patch also contains a face or edge of its own fan, so two open fans at one vertex can't get the same ID. The test counts the IDs.
+
+### What differs from the plan
+
+- **Lines:** the plan lets a line go on through a vertex if the line's own fan has two groups of faces there. As built, a chamfer must also end in this fan at the vertex. Otherwise the line stops there, as before.
+  - Without this rule, chamfers that don't touch such a vertex would have changed: 280 of 1,500 bodies made for this case got another side A or followed another face.
+  - Before step 4, chamfers that do end there were refused, so nothing that worked has changed.
+- **The vertex stays in a common case** that the plan doesn't name: only one part of a straight edge is chamfered, and something else touches its end. The end face has a point exactly there.
+- **`fell_back`:** if a name has the planes of one fan, but that fan has no such way, only that fan reports it.
+
+### Very thin fans, from step 3
+
+All 8 results are right, and the checks were too strict. For each, the same chamfer with `double` follows the same faces, and the points agree within 0.7 to 6 steps.
+
+- **Seven cases** (seeds 673, 3758, 4222, 4769, 6333, 7890 and 14452): the check took the gap to be in one plane with the face beside it if they differed by less than 5 times the rounding. They differ by 2.7 to 4.7 times the rounding, so both
+  readings are possible. The check now accepts either, as it already did for other pairs of faces.
+- **One case** (5958): a contact line crosses the edge between two halves of a divided face, which rounding has tilted against each other by 0.0068. The check allowed 0.003. The new edge lies within half a step of both planes. The check now asks whether
+  the edge lies in the plane of the face that the chamfer is measured on.
+- **A third kind turned up in more seeds,** also with `double` and with the code of step 3: if the gap lies in one plane with a face that isn't beside it, an old edge can go on along its line behind the vertex. The check didn't know that. With a real face
+  in the gap, the results have the same faces.
+- **Afterwards,** 120,000 seeds of random thin fans gave no failure. Another 40,000, with faces exactly in one plane, gave one (seed 30125). There the test program's own face is bent by 3.7 steps, and `double` refuses it as
+  `BentFace`. The 16 deliberate mistakes of step 3 are still found with the changed checks.
+
+### Limits
+
+- **Chamfers of two fans that touch or cross** are refused with `Edit`, also if each of them fits alone. The plan says so.
+- **Merged points on the lattice:** if an edit fails because new points are too close together, the operator tries again and merges such points, for the whole body. So a fan can get a slightly different corner if another fan needs this. It happened in 5
+  of 26,884 bodies. Two corners far apart have always affected each other in this way. All five results pass the checks.
+- **A line that stops** at a vertex with several fans makes side A and the followed face depend on where chamfers end. In the same body, chamfering one more part of the line can switch them.
+
+### What step 5 has to know
+
+- **The sweep has touching blocks already,** besides the divided and open bodies of steps 2 and 3: 3 in the short run and 50 in the long one. The plan had them in step 5.
+- **Still to do:** the divided box in `test_ops_chamfer_csg`, the run with `-DUT_WHOLE_SWEEPS=ON`, the times of the sweep's parts, and the times of `test_ops_chamfer_fans` under sanitizers.
+- **Two mistakes from the list in the plan** belong to step 4 and were tried: the vertex is removed although a fan uses it, and only some of the fans are read.
+
+### Tests
+
+- **`test_ops_chamfer_fans`** (new, about 11 s on a machine that was three times as slow as usual):
+  - Two cubes that touch in a corner, closed or with a rim at the corner, with all sets of their six edges.
+  - A cone on a box's edge: one part, both parts, an edge of the cone, or both. The box's chamfers must be the same as without the cone. Also a line that stops at a cone.
+  - A fan with a curved edge and one of three triangles at an edge, which stay as they are.
+  - Styles, materials and ways for a vertex with two fans, and two chamfers that touch each other.
+  - Random pairs of bodies, open and closed. Each has to get the same faces as alone, bit for bit: 20 pairs, and 500 with `--long`.
+- **Changed tests:** `test_ops_chamfer_refuse` now chamfers two boxes that touch. `test_ops_chamfer_material` and `test_ops_chamfer_in_line_random` work by fan.
+- **The shared checks** look for fans, kept vertices and the vote for a patch's material without using the operator's code. Every chamfer is still undone and redone.
+- **Deliberate mistakes:** 15, and all are found ([list](remaining-corners-evidence.md#deliberate-mistakes-with-several-fans)).
+- **Run in Release with clang-cl, all passed:** all 18 short chamfer tests in `ut_tests_ops`, and `test_ops_chamfer_csg --long`. The touching blocks of the long sweep (100 of them, in all styles) and `test_ops_chamfer_fans --long` (2 minutes on the slow machine) passed in separate programs with the same code.
+- **Not run:** the long sweeps as a whole, the long versions of the other chamfer tests, other compilers, and sanitizers.

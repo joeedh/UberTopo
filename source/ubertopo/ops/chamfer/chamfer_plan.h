@@ -63,6 +63,8 @@ template <geom::CoordType C> struct NewVert {
   geom::Point<C> pos;
   PersistentId id;
   uint32_t corner = NONE;
+  /** It isn't new, but the corner's old vertex, which stays. */
+  bool is_old = false;
 };
 
 /** A corner of a new outline, and the corner of the old face that it stands for. */
@@ -127,9 +129,15 @@ struct PlanEdge {
   double tol = 0;
 };
 
+/** One fan with a chamfered edge at a vertex. A vertex can have several of them, and fans without a chamfered edge too. */
 struct PlanCornerRing {
   VertRef vert;
   PersistentId id;
+  /** There are other fans at the vertex. */
+  bool several = false;
+  /** The old vertex stays, because a fan without a chamfered edge uses it, or a fan has a point in the same place. It is the
+   * same for all fans at the vertex. */
+  bool stays = false;
   /* the ring as ChamferCorner has it */
   std::vector<uint32_t> faces; /* indices of Plan::faces, or NONE for the gap at a rim */
   std::vector<bool> turned;    /* seen from the ring's front, the face's back is in front */
@@ -155,6 +163,11 @@ struct PlanCornerRing {
   }
 };
 
+/** The rings at one vertex, which are next to each other in Plan::corners. */
+struct RingsAt {
+  uint32_t first = 0, count = 0;
+};
+
 /** The small face that closes the end of a chamfer, or one face of a patch. */
 struct PlanEnd {
   uint32_t corner = 0;
@@ -177,7 +190,8 @@ struct PlanNewEdge {
 };
 
 template <geom::CoordType C> struct Plan {
-  /* all sorted by id, so that the order of the input doesn't matter */
+  /* All sorted by id, so that the order of the input doesn't matter. Corners are sorted by the vertex's id, and then by the
+   * smallest face id of the fan. */
   std::vector<PlanFace> faces;
   std::vector<PlanChamfer> chamfers;
   std::vector<PlanEdge> edges;

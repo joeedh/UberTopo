@@ -222,17 +222,18 @@ struct SmallFaces {
              uint32_t nine)
   {
     const Picture now = picture<C>(p.b.k);
+    const Fans fans(p.before);
     for (const auto &c : r.corners) {
       if (c.closing.size() == 0) {
         continue;
       }
+      const Fan &fan = fans.of(r, c);
       const auto &small = c.closing[0];
       const bool patch = small.kind == ops::ChamferResult::Closing::Kind::Patch;
       const From from = set.count(c.vertex) ? set.at(c.vertex) : From::Automatic;
       std::vector<Voter<uint32_t>> voters;
       for (size_t i = 0; i < r.chamfers.size(); i++) {
-        const EdgeShape &e = p.before.edges.at(ids[i]);
-        const bool here = e.ends[0] == c.vertex || e.ends[1] == c.vertex;
+        const bool here = fan.edges.count(ids[i]) > 0;
         const bool touches = std::any_of(now.edges.begin(), now.edges.end(), [&](const auto &x) {
           const std::set<PersistentId> two(x.second.faces.begin(), x.second.faces.end());
           return two.count(small.face) && two.count(r.chamfers[i].face);

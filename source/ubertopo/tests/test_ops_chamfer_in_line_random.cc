@@ -260,6 +260,7 @@ template <geom::CoordType C> void one(uint32_t seed)
   bool doubt = false;
   /* An end face so narrow that rounding decides whether there is one. */
   bool narrow = false;
+  const Fans fans(before);
   const Expected<C> two_planes(before, input, ids, side_a, Doubt::TwoPlanes);
   std::map<size_t, Wide> wide_parts;
   for (size_t i = 0; i < parts; i++) {
@@ -269,7 +270,8 @@ template <geom::CoordType C> void one(uint32_t seed)
   }
   for (size_t i = 0; i + 1 < parts; i++) {
     const PersistentId v = b.k.vert_id(b.vert(how.map(line.line[i + 1])));
-    doubt = doubt || rules.in_straight_edge(v) != two_planes.in_straight_edge(v);
+    const Fan &fan = fans.with(v, b.k.edge_id(edges[i]));
+    doubt = doubt || rules.in_straight_edge(v, fan) != two_planes.in_straight_edge(v, fan);
     const auto x = wide.find(b.k.edge_id(edges[i])), y = wide.find(b.k.edge_id(edges[i + 1]));
     if (x != wide.end() && y != wide.end()) {
       const std::vector<PersistentId> &two = before.edges.at(b.k.edge_id(edges[i])).faces;

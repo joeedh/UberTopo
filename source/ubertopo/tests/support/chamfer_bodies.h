@@ -462,6 +462,31 @@ inline Shape without(const Shape &s, const std::vector<uint32_t> &faces)
   return only_faces(s, left);
 }
 
+/* Both shapes together. Places that both have become one vertex. The first one's faces and vertices keep their names. */
+inline Shape joined(Shape a, const Shape &b)
+{
+  std::vector<uint32_t> now;
+  for (const D3 &p : b.verts) {
+    uint32_t at = 0;
+    while (at < a.verts.size() && len(sub(a.verts[at], p)) > 1e-9) {
+      at++;
+    }
+    if (at == a.verts.size()) {
+      a.verts.push_back(p);
+    }
+    now.push_back(at);
+  }
+  for (const auto &face : b.faces) {
+    a.faces.push_back(face);
+    for (std::vector<uint32_t> &loop : a.faces.back()) {
+      for (uint32_t &v : loop) {
+        v = now[v];
+      }
+    }
+  }
+  return a;
+}
+
 /* A box with its front at y = 0, its top at z = 5, and a vertex at (4, 0, 5) in the middle of the edge between them. From
  * there, edges divide the top, ending at these x on its back, and the front, ending at these x on its bottom. */
 inline Shape box_in_line(const std::vector<double> &back = {}, const std::vector<double> &bottom = {}, double height = 5)

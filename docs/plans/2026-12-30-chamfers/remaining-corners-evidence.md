@@ -301,3 +301,49 @@ Each was made in a copy of the code, one at a time. `test_ops_chamfer_rim` found
 - **The rest:** the largest face can be the gap; a sheet has a solid side; a new rim edge has no values; the log leaves out the gap; the log leaves out `square`.
 
 Five of these first went unnoticed, and the test got a case for each. One more change had no effect on 57,472 random fans: leaving out the gap in `Patch::usable()`. `Outline::meets()` leaves it out already.
+
+## Step 4 as built
+
+### Old results don't change
+
+The code before and after step 4, on the same random bodies (seeds 0 to 2,399, closed, open and divided, all three kinds of coordinates):
+
+- **71,458 bodies:** the content hash, the refusal and its message are the same for all that weren't refused as `SeveralFans`.
+- **1,081 were refused as `SeveralFans`:** 1,037 are chamfered now, 42 are `TooLong`, and in 2 a chamfer doesn't fit.
+- **A line through a vertex with a cone on it, where no chamfer ends:** 1,500 bodies for each kind of coordinates, all the same.
+
+### Random bodies with several fans
+
+Blocks of cubes that touch, and two or three random bodies joined at a vertex. 14,000 seeds of each. All results passed the shared checks.
+
+| | `double` | `float` | Lattice |
+|---|---|---|---|
+| Blocks: chamfered | 1,092 | 1,092 | 1,092 |
+| Blocks: `ManyFaces`, exactly where the program expects it | 763 | 763 | 763 |
+| Joined bodies | 27,992 | 27,992 | 27,992 |
+| Chamfered | 26,931 | 26,936 | 26,884 |
+| Two or more fans with chamfers, blocks included | 15,271 | 15,261 | 15,259 |
+| The vertex stays, blocks included | 15,563 | 15,571 | 15,524 |
+| A point in the old place, blocks included | 1,168 | 1,167 | 1,159 |
+| Largest distance from a chamfer's plane | 6.9e-11 units | 5.1e-6 units | 3.72 steps |
+| Refused alone as well | 421 | 423 | 437 |
+| Each fits alone, but the two results touch or cross | 640 | 633 | 671 |
+| Different from alone | 0 | 0 | 5 |
+
+- **Compared with the bodies alone:** every chamfered joined body was compared with the chamfers of its first body alone. Faces, vertices, IDs and the description of the corner are the same, bit for bit. Only a patch that has the
+  old vertex as a corner has another ID, because its ID contains that of the vertex.
+- **The five differences** are results with merged points (see the [limits](remaining-corners-as-built.md#limits-2)). That was seen by printing when the operator merges.
+- **"Touch or cross"** was checked by putting the two separate results into one body: the validation refuses it too. No body was refused although both results fit together.
+- **The largest distance on the lattice** is in a result with points merged within 16 steps. Without merging it is 3.24 steps, and the body alone gives the same.
+- **Touching blocks in the sweep,** all styles: 84,000 calls. 83,893 were chamfered and passed the checks, 69 are `TooLong`, and 38 are refused with `Edit`.
+
+### Deliberate mistakes with several fans
+
+Each was made in a copy of the code, one at a time. `test_ops_chamfer_fans` found all except the forgotten wire, which `test_ops_chamfer_refuse` found.
+
+- **The vertex:** it is removed although another fan uses it; it stays although all fans are chamfered; a point in its place becomes a new vertex; only the fan with this point knows that the vertex stays; `vertex_stays` isn't reported; its ID counts as taken.
+- **The fans:** only the first one is read (a crash, not a failed check); they are sorted the other way; the edges of other fans count as part of the corner; a wire at the vertex is forgotten.
+- **Settings:** a way is given to all fans; a way that no fan has isn't reported; a style is only for the first fan.
+- **Lines:** they go on where no chamfer ends; they stop at every vertex with several fans.
+
+One of them, a way given to all fans, first went unnoticed, and the test got a case for it.

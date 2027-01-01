@@ -105,6 +105,9 @@ moved there verbatim in W20 (2026-12-08). Add new UV entries there.
 - A test of ties passes although rounding decides them
 - A test program that crashed looks as if it had passed
 - A test prints failures but its program exits with 0
+- A test reports "a solid was lost" after the test itself has curved an edge
+- Every deliberate mistake is found, but the test programs never started
+- A lattice check rejects a right chamfer on a small body
 
 ## [Memory, lifetimes and sanitizers](debugging/memory.md)
 

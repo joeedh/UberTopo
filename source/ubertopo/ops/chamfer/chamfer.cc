@@ -49,7 +49,6 @@ const char *chamfer_refusal_name(ChamferRefusal r)
     UT_NAME(FoldedFaces)
     UT_NAME(FacesCross)
     UT_NAME(OpenEdge)
-    UT_NAME(SeveralFans)
     UT_NAME(EdgesInLine)
     UT_NAME(NoWay)
     UT_NAME(TooManyPlanes)
@@ -107,7 +106,9 @@ public:
     /* what the old elements carry, read before they are gone */
     std::vector<uint32_t> verts, edges, faces, sides, loops, corners;
     for (const NewVert<C> &v : p_.verts) {
-      verts.push_back(p_.corners[v.corner].vert.i);
+      if (!v.is_old) {
+        verts.push_back(p_.corners[v.corner].vert.i);
+      }
     }
     for (const PlanEdge &e : p_.edges) {
       edges.push_back(e.edge.i);
@@ -273,7 +274,12 @@ private:
         return c;
       }
     }
+    VertRef last;
     for (const PlanCornerRing &r : p_.corners) {
+      if (r.stays || r.vert == last) {
+        continue; /* the other fans at a vertex are next to each other */
+      }
+      last = r.vert;
       if (const EditCode c = about(ElemKind::Vertex, r.id, ed_.kill_vertex(r.vert)); c != EditCode::Ok) {
         return c;
       }
@@ -284,6 +290,10 @@ private:
   EditCode make_verts()
   {
     for (const NewVert<C> &v : p_.verts) {
+      if (v.is_old) {
+        verts_.push_back(p_.corners[v.corner].vert);
+        continue;
+      }
       VertRef made;
       const EditCode c = ed_.make_vertex(v.pos, v.id, &made);
       if (c != EditCode::Ok) {
@@ -475,6 +485,7 @@ template <geom::CoordType C> EditCode chamfer(topo::Editor<C> &ed, const Chamfer
   for (const PlanCornerRing &r : plan.corners) {
     ChamferResult::Corner corner;
     corner.vertex = r.id;
+    corner.vertex_stays = r.stays;
     for (uint32_t i = 0; i < r.way().points.size(); i++) {
       corner.verts.append(plan.verts[r.first_vert + i].id);
     }

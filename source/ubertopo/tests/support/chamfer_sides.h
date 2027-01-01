@@ -7,7 +7,10 @@
  * have the same side A, and the areas of all faces that touch it count for the face that they follow.
  *
  * The faces around a vertex on the rim of a sheet leave a gap. It counts as one more plane, through both rim edges, so a line can
- * go on along a rim. There it has a face on one side only. Such a part is never chamfered and has no side A of its own. */
+ * go on along a rim. There it has a face on one side only. Such a part is never chamfered and has no side A of its own.
+ *
+ * If several fans touch in a vertex, a line only sees the one that it goes through, and it goes on only if a chamfer ends in
+ * that fan. */
 
 #include <algorithm>
 #include <array>
@@ -40,26 +43,36 @@ struct EdgeRules {
   PersistentId side_a, follows;
 };
 
+/* How far rounding can have tilted a face. */
+template <geom::CoordType C> double tilt_of(const FaceShape &f)
+{
+  double around = 0;
+  for (const auto &loop : f.loops) {
+    for (size_t i = 0; i < loop.size(); i++) {
+      around += len(sub(loop[(i + 1) % loop.size()], loop[i]));
+    }
+  }
+  return slack<C>() * around / len(f.normal);
+}
+
 /* What to assume where rounding decides whether two faces are in one plane, or which side of a line is larger. A result is
- * right if it fits either assumption. */
-enum class Doubt { SamePlane, TwoPlanes };
+ * right if it fits one of the assumptions. GapApart is TwoPlanes, and the gap at a straight rim isn't in the plane of the faces
+ * beside it either. */
+enum class Doubt { SamePlane, TwoPlanes, GapApart };
+constexpr Doubt kDoubts[] = {Doubt::SamePlane, Doubt::TwoPlanes, Doubt::GapApart};
 
 template <geom::CoordType C> class Expected {
 public:
   /* @p side_a are the ids of ChamferEdge::side_a */
   Expected(const Picture &body, const std::vector<ChamferEdge> &edges, const std::vector<PersistentId> &edge_ids,
            const std::vector<PersistentId> &side_a, Doubt doubt)
-      : body_(body), doubt_(doubt)
+      : body_(body), doubt_(doubt), fans_(body)
   {
-    for (const auto &[id, e] : body.edges) {
-      for (const PersistentId &v : e.ends) {
-        at_[v].push_back(id);
-      }
-    }
     std::map<PersistentId, size_t> input;
     for (size_t i = 0; i < edge_ids.size(); i++) {
       input[edge_ids[i]] = i;
     }
+    chamfered_.insert(edge_ids.begin(), edge_ids.end());
     for (const auto &[id, first] : input) {
       if (!rules_.count(id)) {
         use(walk(id), input, edges, side_a);
@@ -71,9 +84,9 @@ public:
   {
     return rules_.at(edge);
   }
-  bool in_straight_edge(PersistentId vertex) const
+  bool in_straight_edge(PersistentId vertex, const Fan &fan) const
   {
-    return at_.count(vertex) && meeting(vertex).straight;
+    return meeting(vertex, fan).straight;
   }
 
 private:
@@ -90,25 +103,23 @@ private:
 
   const Picture &body_;
   Doubt doubt_;
-  std::map<PersistentId, std::vector<PersistentId>> at_; /* the edges at each vertex */
+  Fans fans_;
+  std::set<PersistentId> chamfered_;
   std::map<PersistentId, EdgeRules> rules_;
 
-  /* How far rounding can have tilted a face. */
   double tilt(PersistentId face) const
   {
-    const FaceShape &f = body_.faces.at(face);
-    double around = 0;
-    for (const auto &loop : f.loops) {
-      for (size_t i = 0; i < loop.size(); i++) {
-        around += len(sub(loop[(i + 1) % loop.size()], loop[i]));
-      }
-    }
-    return slack<C>() * around / len(f.normal);
+    return tilt_of<C>(body_.faces.at(face));
   }
 
-  Meeting meeting(PersistentId vertex) const
+  Meeting meeting(PersistentId vertex, const Fan &fan) const
   {
     Meeting out;
+    for (const Fan &f : fans_.at(vertex)) {
+      if (f.faces.empty()) {
+        return out; /* an edge without faces, which stops the operator */
+      }
+    }
     std::map<PersistentId, PersistentId> root; /* faces that lie in one plane, edge by edge */
     const auto find = [&](PersistentId f) {
       while (!(root.at(f) == f)) {
@@ -116,7 +127,7 @@ private:
       }
       return f;
     };
-    const std::vector<PersistentId> &edges = at_.at(vertex);
+    const std::set<PersistentId> &edges = fan.edges;
     std::vector<const EdgeShape *> rim;
     for (const PersistentId &id : edges) {
       const EdgeShape &e = body_.edges.at(id);
@@ -188,7 +199,8 @@ private:
     const double bend = len(cross(unit(a), unit(b))), rounded = slack<C>() * (1 / len(a) + 1 / len(b));
     if (bend <= std::max(1e-9, 2 * rounded)) {
       const double tilts = tilt(own.faces[0]) + tilt(other.faces[0]);
-      return len(sub(into_face(f, own).dir, into_face(g, other).dir)) <= std::max(1e-9, 5 * tilts);
+      const double apart = len(sub(into_face(f, own).dir, into_face(g, other).dir));
+      return apart <= 1e-9 || (doubt_ != Doubt::GapApart && apart <= 5 * tilts);
     }
     const double off = std::fabs(dot(unit(f.normal), unit(b))) / bend, rounding = (tilt(own.faces[0]) + rounded) / bend;
     return off <= 1e-9 || (doubt_ == Doubt::SamePlane && off <= 5 * rounding);
@@ -228,7 +240,12 @@ private:
     for (PersistentId v : first.ends) {
       PersistentId at = start;
       while (true) {
-        const Meeting m = meeting(v);
+        const Fan &fan = fans_.with(v, at);
+        const bool ends_here = std::any_of(fan.edges.begin(), fan.edges.end(), [&](const PersistentId &e) { return chamfered_.count(e) > 0; });
+        if (fans_.at(v).size() > 1 && !ends_here) {
+          break;
+        }
+        const Meeting m = meeting(v, fan);
         if (!m.straight || !(m.part[0] == at || m.part[1] == at)) {
           break;
         }

@@ -22,7 +22,7 @@ bool larger(double a, double b)
 } // namespace
 
 template <geom::CoordType C>
-EditCode Follow<C>::check(const std::map<uint32_t, uint32_t> &corners, ChamferResult &out)
+EditCode Follow<C>::check(const std::map<uint32_t, RingsAt> &corners, ChamferResult &out)
 {
   const std::string_view name = in_.material_column;
   const auto no = [&](ChamferRefusal r, ElemKind kind, PersistentId id, std::string text) {
