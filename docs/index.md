@@ -8,7 +8,8 @@ Index of everything under `docs/`. Update this file whenever a doc is added, mov
 |---|---|
 | [requirements.md](requirements.md) | Project requirements |
 | [decisions.md](decisions.md) | Project decision log, DEC-001 onward, and open questions |
-| [procedural-decisions.md](procedural-decisions.md) | The owner's decisions on the procedural systems (PD-001 to PD-054), from 2026-12-20 |
+| [procedural-decisions.md](procedural-decisions.md) | The owner's decisions on the procedural systems, from 2026-12-20: PD-001 to PD-049 |
+| [procedural-decisions/from-pd-050.md](procedural-decisions/from-pd-050.md) | The same from PD-050 on. New decisions go here |
 | [building.md](building.md) | Building and testing: CMake presets, test tiers, the local check, CI, when a phase is done |
 | [implicit-language.md](implicit-language.md) | The modeling language for implicit surfaces: a manual for whoever writes a model, usually a language model |
 | [plugins.md](plugins.md) | C++ plugins that use UberTopo (`dcc/`): an example of a command, where nodes of procedural graphs are explained, what is validated and what isn't, the build handler |

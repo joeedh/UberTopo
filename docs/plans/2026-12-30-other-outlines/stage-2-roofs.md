@@ -1,7 +1,7 @@
 # Stage 2: pitched roofs on any outline
 
 - **Status:** built. The permanent tests are compiled, but were not run. See [what wasn't tested](#what-wasnt-tested).
-- **Plan:** [buildings with other outlines](../2026-12-30-other-outlines.md), decision [PD-055](../../procedural-decisions.md#pd-055-buildings-with-other-outlines-2026-12-30).
+- **Plan:** [buildings with other outlines](../2026-12-30-other-outlines.md), decision [PD-055](../../procedural-decisions/from-pd-050.md#pd-055-buildings-with-other-outlines-2026-12-30).
 - **Guide:** [pitched roofs](../../design/procedural-buildings.md#pitched-roofs).
 
 ## What was built

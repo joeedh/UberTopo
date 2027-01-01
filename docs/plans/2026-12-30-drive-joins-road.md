@@ -1,6 +1,6 @@
 # Plan: the drive joins the road
 
-- **Status:** draft 2, after a [pressure test](2026-12-30-drive-joins-road/pressure-test.md) with throwaway versions of the ops. **Approved** by the owner on 2026-12-30 with both recommendations ([PD-051](../procedural-decisions.md)). All four stages are **built** ([guide](../design/procedural-drive-joins-road.md), [what stage 2 found](#what-stage-2-found), [what stage 3 found](#what-stage-3-found), [what stage 4 found](#what-stage-4-found)). [What changed](#what-the-pressure-test-changed).
+- **Status:** draft 2, after a [pressure test](2026-12-30-drive-joins-road/pressure-test.md) with throwaway versions of the ops. **Approved** by the owner on 2026-12-30 with both recommendations ([PD-051](../procedural-decisions/from-pd-050.md#pd-051-the-drive-joins-the-road-2026-12-30)). All four stages are **built** ([guide](../design/procedural-drive-joins-road.md), [what stage 2 found](#what-stage-2-found), [what stage 3 found](#what-stage-3-found), [what stage 4 found](#what-stage-4-found)). [What changed](#what-the-pressure-test-changed).
 - **Where it comes from:** [plan 9](2026-12-28-small-site.md#for-the-owner) left the drive and the road as two separate bodies, and its [outcome](2026-12-28-small-site-outcome.md) lists the strip of grass between them as open. The owner asked for this plan on 2026-12-30.
 - **Marks:** [read] means that it is in the code, [run] that a throwaway program or script showed it, [not run] that it is only reasoned.
 

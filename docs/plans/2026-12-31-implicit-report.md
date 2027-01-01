@@ -1,6 +1,6 @@
 # Plan: implicit surfaces in graphs, commands and documents
 
-Status: **draft 4,** corrected after a [review](#reviews). The first two drafts planned a command-line program. The owner wanted graph nodes and commands instead, so most of it is new since then. **Built:** the node, the commands and the report ([outcome](#outcome-of-the-first-pull-request)).
+Status: **draft 4,** corrected after a [review](#reviews). The first two drafts planned a command-line program. The owner wanted graph nodes and commands instead, so most of it is new since then. **Built:** the node, the commands and the report ([outcome](#outcome-of-the-first-pull-request)), and partial results of implicit models ([outcome](#outcome-of-the-second-pull-request)).
 
 After this plan, a language model in forgedcc can make an implicit model in a document, read what the build says, cut sections, measure, and see what went wrong. It is stage 5 of the
 [design](../design/implicit-surfaces.md), and the node that stage 4 left open.
@@ -118,7 +118,7 @@ After this plan, a language model in forgedcc can make an implicit model in a do
 
 **Ordinary meshes come last,** as step 6.
 
-**The changed rule.** This text goes into [the decisions](../procedural-decisions.md) with the code, under the next free number, with the owner's words above. PD-033 and PD-044 get a line that points to it. The file is
+**The changed rule.** This text went into [the decisions](../procedural-decisions/from-pd-050.md#pd-059-a-block-can-show-the-partial-result-of-an-output-that-failed-2026-12-31) as PD-059 with the code, under the next free number, with the owner's words above. PD-033 and PD-044 get a line that points to it. The file is
 close to 35 KB, so it has to be split in the same change.
 
 > - **Decided:** a block can ask for the partial result of an output that failed. Off by default. Without it, an output that fails shows nothing, as before (PD-044).
@@ -253,6 +253,24 @@ Steps 1 and 2 without `toComplex`.
   - The report gives the unit after every extent.
   - Texts are listed in the order of the graph's outputs. Numbers are in the same list.
   - The error in a block starts with the graph and the node, as for every other op, and doesn't name the op.
+
+## Outcome of the second pull request
+
+Step 3 for implicit models. [How it works in a block](../design/procedural-generated-block.md#partial-results), and [what each error shows](../design/implicit-surfaces.md#after-an-error).
+
+- **L3:** holds. All checks in the existing tests of generated blocks pass unchanged, and a file doesn't mention the option while it is off.
+- **L4:** holds for the errors that a program can cause: a mesh that can't be repaired, too many triangles, and no number somewhere. I drew the three meshes with a small program of my own, on 600 by 600 pixels. Each has at least
+  189,000 pixels of the model. The first and the third have marked triangles, with at least 57,000 pixels. Nothing was drawn in forgedcc yet.
+  - **The program that can't be repaired** has waves that are finer than the cells.
+  - **No program is known** that puts a solid into a solid or a hollow into a hollow, or whose finished mesh is refused by the body. Tests make these faults by hand.
+- **L12:** holds with the option on and off. Two blocks that show the same graph with different settings don't make each other run again. Switching the option on runs the failed graph once.
+- **Changed while building:**
+  - The faults aren't searched again after the mesher has given up. It marks them at that moment.
+  - The triangles around a fault are marked too, because a triangle without an area can't be seen.
+  - The option is written to a file only if it is on.
+  - A rectangle selection asks an object for its elements, and selects it only if there is one. A partial result gives one face with the number -1.
+- **For forgedcc:** marked triangles have the material `fault`. The name can still change. Without a colour for it, they look like any other unknown material.
+- **Time:** the unrepairable waves, with 24,000 triangles, took 14 s for one run without the option while the machine was busy with a build. So the mesher can be slow to give up. That was so before this change.
 
 ## What this plan doesn't do
 

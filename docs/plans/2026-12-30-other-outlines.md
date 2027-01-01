@@ -1,6 +1,6 @@
 # Plan: buildings with other outlines, and moving outlines inwards
 
-- **Status:** draft 2, after the [pressure test](#what-the-pressure-test-changed). **Approved** ([PD-055](../procedural-decisions.md#pd-055-buildings-with-other-outlines-2026-12-30)). UberTopo's part, stages 1 to 3, is built ([1](2026-12-30-other-outlines/stage-1-insets.md), [2](2026-12-30-other-outlines/stage-2-roofs.md), [3](2026-12-30-other-outlines/stage-3-table.md)). Stage 4 is built in forgedcc ([forgedcc#175](https://github.com/joeedh/forgedcc/pull/175)).
+- **Status:** draft 2, after the [pressure test](#what-the-pressure-test-changed). **Approved** ([PD-055](../procedural-decisions/from-pd-050.md#pd-055-buildings-with-other-outlines-2026-12-30)). UberTopo's part, stages 1 to 3, is built ([1](2026-12-30-other-outlines/stage-1-insets.md), [2](2026-12-30-other-outlines/stage-2-roofs.md), [3](2026-12-30-other-outlines/stage-3-table.md)). Stage 4 is built in forgedcc ([forgedcc#175](https://github.com/joeedh/forgedcc/pull/175)).
 - **Where it comes from:** row 10 of the [task list](procedural-tasklist.md). The straight skeleton comes right after the minimum set (PD-006). [Plan 9](2026-12-28-small-site.md#for-the-owner) put off moving outlines, and buildings with other outlines from a table.
 - **Marks:** [read] means that it is in the code, [run] that a throwaway program showed it, [not run] that it is only reasoned.
 
@@ -22,7 +22,7 @@
 2. **Which walls become gables?**
    - **a. The ends of wings, chosen by the op. Recommended.** An end is a wall whose two neighbours run back from it nearly parallel (within 20 degrees). An L-shaped house gets two gables, a T-shaped one three, and a cut-off corner none [run].
      - If a corner is cut off, the end beside it gets a sloped roof instead of a gable.
-   - b. The user chooses each wall. That needs a new input, which ops in saved graphs can't get before [migrations](../procedural-decisions.md#pd-052-old-graphs-may-give-another-result-and-are-migrated-2026-12-30) are built. It can be added later.
+   - b. The user chooses each wall. That needs a new input, which ops in saved graphs can't get before [migrations](../procedural-decisions/from-pd-050.md#pd-052-old-graphs-may-give-another-result-and-are-migrated-2026-12-30) are built. It can be added later.
 3. **May very finely divided round outlines be refused?** Circles of up to 80 sides worked at pitches of 0.5 and 1. From 96 sides on, about a third failed, and half at a pitch of 3 [run].
    - **a. Yes, with an error that asks for fewer sides. Recommended.** A round tower looks smooth with 32 to 48.
    - b. No. Round roofs then need a calculation of their own, which would be a plan of its own.
