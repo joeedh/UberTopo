@@ -17,6 +17,7 @@ struct Crossing {
   double t;         /* the place, from 0 at the lower end to 1 */
   double normal[3]; /* of length 1, pointing outward, or 0 if the slope is of no use */
   bool cut_off;     /* the space and not the model decides there */
+  bool beside_missing; /* the model has no number right outside (MeshInput::missing_is_outside) */
 };
 
 struct Crossings {
@@ -33,6 +34,7 @@ struct MeshInput {
   Space space;
   Grid grid;
   int threads = 1;
+  bool missing_is_outside = false; /* otherwise a value that isn't a number is a fault */
   int64_t most_blocks = 4'000'000; /* to be sampled. More only show that the formula has no useful bounds */
 };
 

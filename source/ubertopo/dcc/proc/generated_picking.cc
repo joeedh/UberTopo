@@ -65,8 +65,39 @@ void GeneratedPicking::build() const
   index_.build(std::move(list)).ignore();
 }
 
+/* @p each gets the corners of every triangle of a partial result, until it returns false. */
+template <typename Each> static void partial_triangles(const shape::PlacedMesh &m, Each each)
+{
+  for (size_t i = 0; i < size_t(m.indices.size()); i += 3) {
+    double3 p[3];
+    for (int k = 0; k < 3; k++) {
+      const float *at = &m.positions[3 * size_t(m.indices[i + k])];
+      p[k] = double3(at[0], at[1], at[2]);
+    }
+    if (!each(p)) {
+      return;
+    }
+  }
+}
+
+void GeneratedPicking::pick_partial(const cd::PickQuery &query, cd::PickSink &sink) const
+{
+  sink.element(cd::ElementDomain::None, -1);
+  const auto planes = query.planes();
+  partial_triangles(*mesh_, [&](const double3(&p)[3]) {
+    if (!outside_any(planes, p, 3)) {
+      sink.triangle(p[0], p[1], p[2]);
+    }
+    return true;
+  });
+}
+
 int32_t GeneratedPicking::pick(const cd::PickQuery &query, cd::PickSink &sink) const
 {
+  if (mesh_->partial()) {
+    pick_partial(query, sink);
+    return -1;
+  }
   if (!query.wants(cd::ElementDomain::Face) && !query.occlusion()) {
     return -1;
   }
@@ -121,6 +152,16 @@ void GeneratedPicking::rows_in(int32_t placement, const cd::RegionQuery &query, 
 
 Vector<int32_t> GeneratedPicking::faces_in(const cd::RegionQuery &query) const
 {
+  if (mesh_->partial()) {
+    Vector<int32_t> found;
+    partial_triangles(*mesh_, [&](const double3(&p)[3]) {
+      if (region::triangle_in(query.planes(), p[0], p[1], p[2])) {
+        found.append(-1);
+      }
+      return found.size() == 0;
+    });
+    return found;
+  }
   if (!built_) {
     build();
   }

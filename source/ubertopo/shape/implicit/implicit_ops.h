@@ -18,9 +18,9 @@ inline constexpr const char *kImplicitUnits[] = {"m", "cm", "mm"};
 /** Adds body.implicit. The table needs the type `body` first (add_shape_ops()).
  *
  * - `text`: the program. It defines `sdf(p)`.
- * - `unit`: what its numbers mean. The body itself is in metres, like all others.
- * - `low` and `high`: two corners of the space where the surface is looked for, in the program's unit. What reaches out
- *   of it is cut off.
+ * - `unit`: the unit of the program's numbers. The body is in metres.
+ * - `low` and `high`: two corners of the space in which the mesher looks for the surface, in the program's unit. It cuts
+ *   the surface off at the border of this space.
  * - `detail`: the smallest thing that should show, in the program's unit. The surface is built from cells of a third of
  *   it. Half the detail takes about four times as long and gives four times as many triangles; a million is the limit.
  * - The output `body` has a face for each triangle, with the names and materials of the program's parts. A face without

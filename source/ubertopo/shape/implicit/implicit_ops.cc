@@ -4,6 +4,7 @@
 #include "ubertopo/proc/run/op_call.h"
 #include "ubertopo/proc/text/text.h"
 #include "ubertopo/shape/implicit/implicit_body.h"
+#include "ubertopo/shape/implicit/implicit_partial.h"
 #include "ubertopo/shape/implicit/implicit_report.h"
 
 #include <algorithm>
@@ -151,16 +152,24 @@ static void body_implicit(OpCall &call)
   implicit::Pieces pieces;
   implicit::MeshReport report;
   MeshFault fault;
-  if (!make_mesh(model, options, mesh, pieces, report, fault)) {
-    call.fail(mesh_fault_text(fault, model, text));
-    return;
-  }
+  Vector<uint8_t> faulty;
+  const bool made = make_mesh(model, options, mesh, pieces, report, fault, call.wants_partial() ? &faulty : nullptr);
 
   Vector<PartNames> parts;
   for (const implicit::PartText &part : text.parts) {
     parts.append({part.name, part.material});
   }
   const litestl::util::span<const PartNames> names(parts.data(), parts.size());
+  if (!made) {
+    call.fail(mesh_fault_text(fault, model, text));
+    if (has_partial(fault)) {
+      call.show_partial([&](PartialMesh &out) {
+        return show_mesh_fault(model, options, fault, std::move(mesh), std::move(faulty), names, kImplicitUnits[unit],
+                               out);
+      });
+    }
+    return;
+  }
   Body body;
   ImplicitBodyFault refused;
   const ImplicitBodyNames body_names{
@@ -169,6 +178,10 @@ static void body_implicit(OpCall &call)
     append(refused.text, ". The place is ");
     append_place(refused.text, refused.at);
     call.fail(std::move(refused.text));
+    call.show_partial([&](PartialMesh &out) {
+      show_refused_mesh(mesh, refused, names, out);
+      return true;
+    });
     return;
   }
   Value said;

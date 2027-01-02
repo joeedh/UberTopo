@@ -81,6 +81,9 @@ struct NewImplicit : detail::CompositeCommand {
       }
       return cd::Status();
     }));
+    if (in.get("partialResults")->asBool()) {
+      CDCC_TRY(detail::set_member(ctx, *made->get("block"), "partialResults", *in.get("partialResults")));
+    }
     for (const char *name : {"object", "block", "graph"}) {
       CDCC_TRY(ctx.outputs()->set(name, *made->get(name)));
     }
@@ -94,6 +97,7 @@ struct NewImplicit : detail::CompositeCommand {
 
 struct SetImplicit : detail::CompositeCommand {
   struct Model {
+    detail::GeneratedObject object;
     cd::BlockId graph;
     const cd::GraphDef *def = nullptr;
     const cd::GraphNode *node = nullptr;
@@ -118,6 +122,7 @@ struct SetImplicit : detail::CompositeCommand {
     }
     const cd::Library &lib = *ctx.library();
     Model out;
+    out.object = *object;
     out.graph = object->block->graph();
     if (!used_graph(lib, out.graph).live) {
       return refused("object: it has no graph");
@@ -162,8 +167,17 @@ struct SetImplicit : detail::CompositeCommand {
     for (const char *name : {"text", "unit", "low", "high", "detail"}) {
       any = any || changes(name);
     }
-    if (!any) {
+    const cd::PropValue &partial = *in.get("partialResults");
+    const bool switches = !partial.isUndefined() && partial.asBool() != now->object.block->partial_results;
+    if (!any && !switches) {
       ctx.setChangedNothing(true);
+      return cd::Status();
+    }
+    if (switches) {
+      const cd::PropValue block = cd::detail::pointerTo(*ctx.library(), now->object.data);
+      CDCC_TRY(detail::set_member(ctx, block, "partialResults", partial));
+    }
+    if (!any) {
       return cd::Status();
     }
     const cd::NodeId node = now->node->id();
@@ -215,6 +229,13 @@ cd::PropertyDef detail_def()
                    "it");
 }
 
+cd::PropertyDef partial_def()
+{
+  return cd::PropertyDef::boolProp("partialResults")
+      .description("If the surface can't be made, show how far the mesher got, with the faulty triangles marked. The "
+                   "object's state stays Failed");
+}
+
 } // namespace
 
 cd::Status register_implicit_commands(cd::Runtime &rt)
@@ -229,6 +250,7 @@ cd::Status register_implicit_commands(cd::Runtime &rt)
       .input(corner_def("low").defaultValue(corner(defaults.low)))
       .input(corner_def("high").defaultValue(corner(defaults.high)))
       .input(detail_def().defaultValue(cd::PropValue::ofFloat(defaults.detail)))
+      .input(partial_def().defaultValue(cd::PropValue::ofBool(false)))
       .input(cd::PropertyDef::stringProp("name").defaultValue(cd::PropValue::ofString("Implicit")))
       .input(cd::PropertyDef::vecProp("location", 3)
                  .subtype(cd::PropSubtype::Distance)
@@ -245,7 +267,8 @@ cd::Status register_implicit_commands(cd::Runtime &rt)
   set.uiName("Change Implicit Model")
       .description("Gives an implicit model another program or other settings. What isn't given stays.")
       .input(pointer_def("object").access(cd::PropAccess::NotRemembered));
-  for (cd::PropertyDef def : {text_def(), unit_def(), corner_def("low"), corner_def("high"), detail_def()}) {
+  for (cd::PropertyDef def :
+       {text_def(), unit_def(), corner_def("low"), corner_def("high"), detail_def(), partial_def()}) {
     set.input(def.access(cd::PropAccess::Optional | cd::PropAccess::NotRemembered));
   }
   return cd::addNativeCommand<SetImplicit>(rt, std::move(set)).status();

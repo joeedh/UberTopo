@@ -19,11 +19,12 @@
 namespace ubertopo::dcc {
 
 /** `text`, `unit` (M, CM or MM), `low`, `high` and `detail`, as the node has them
- * (shape/implicit/implicit_ops.h), and `name`, `location`, `parent` and `select`, as core.object.new has them. Outputs
- * `object`, `block` and `graph`. */
+ * (shape/implicit/implicit_ops.h), `partialResults`, as the block has it, and `name`, `location`, `parent` and `select`,
+ * as core.object.new has them. Outputs `object`, `block` and `graph`. */
 inline constexpr const char *kNewImplicitCommand = "ubertopo.implicit.new";
-/** `object`, and those of `text`, `unit`, `low`, `high` and `detail` that change. Another object that shows the same
- * graph changes too. Refused if the graph has other nodes, because then these may not be its only settings. */
+/** `object`, and those of `text`, `unit`, `low`, `high`, `detail` and `partialResults` that change. Another object that
+ * shows the same graph changes too, except for `partialResults`, which belongs to the object's own block. Refused if the
+ * graph has other nodes, because then these may not be its only settings. */
 inline constexpr const char *kSetImplicitCommand = "ubertopo.implicit.set";
 
 coredcc::Status register_implicit_commands(coredcc::Runtime &rt);

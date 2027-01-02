@@ -132,6 +132,11 @@ struct PlacedMesh : DrawnFaces {
   /** Kinds that would be copies, if none of their spaces were stated to be empty. 0 unless the host asked. */
   uint32_t kinds_with_rooms = 0;
 
+  /** It shows what an op had made when it failed (partial_faces.h): triangles that belong to no body and no face. */
+  bool partial() const
+  {
+    return placements.size() == 0 && vertex_count() > 0;
+  }
   /** The copy that stands at @p placement, or null if its body is in the arrays. O(log of the copies). */
   const BodyCopy *copy_at(uint32_t placement) const;
   /** What face() doesn't know, and what number() gives for a face that isn't there. */

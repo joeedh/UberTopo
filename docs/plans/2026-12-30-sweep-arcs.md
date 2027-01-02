@@ -1,6 +1,6 @@
 # Barriers, curbs and pipes that follow a bend
 
-Status: **approved and built** on 2026-12-30 ([PD-053](../procedural-decisions.md#pd-053-curvechords-lets-sweep-follow-a-bend-2026-12-30), [outcome](#outcome)). Draft 2 was pressure-tested ([what broke](#pressure-test)). The owner asked for this plan in [PD-049](../procedural-decisions.md#pd-049-shapes-twist-and-bend-in-graphs-2026-12-29).
+Status: **approved and built** on 2026-12-30 ([PD-053](../procedural-decisions/from-pd-050.md#pd-053-curvechords-lets-sweep-follow-a-bend-2026-12-30), [outcome](#outcome)). Draft 2 was pressure-tested ([what broke](#pressure-test)). The owner asked for this plan in [PD-049](../procedural-decisions.md#pd-049-shapes-twist-and-bend-in-graphs-2026-12-29).
 
 **The problem:** `sweep` moves a section along a path, but refuses a path with bends or with a height profile. A road's line has both, so nothing can follow a road today unless somebody lists the points of the arc by hand.
 
@@ -61,7 +61,7 @@ The last two rows are why an angle alone, the idea in the [bending plan](2026-12
 
 - **Both limits hold,** and the stricter one decides. With the defaults `angle` decides below a radius of 21 m, and `deviation` above it (calculated). To use the angle alone, give a large `deviation`.
 - **`deviation` is measured on the path.** On the outer side of a bend the rail is off by more, in the ratio of the radii: 1.4 times for a rail 4.6 m outside a radius of 12 m.
-- **Why `from` and `to`:** a road's line begins and ends outside its tile, and barriers cover a part of a road. Posts can be filtered by distance, a sweep can't. Until migrations exist, an op in a saved graph can't get inputs ([PD-052](../procedural-decisions.md#pd-052-old-graphs-may-give-another-result-and-are-migrated-2026-12-30)), so they came with the op.
+- **Why `from` and `to`:** a road's line begins and ends outside its tile, and barriers cover a part of a road. Posts can be filtered by distance, a sweep can't. Until migrations exist, an op in a saved graph can't get inputs ([PD-052](../procedural-decisions/from-pd-050.md#pd-052-old-graphs-may-give-another-result-and-are-migrated-2026-12-30)), so they came with the op.
 - **Within 2 cm of a point of the path,** `from` and `to` mean that point, the nearest one. So noise in a calculated number changes no names, and no tiny piece of a bend is left over that `sweep` refuses. The same holds for a `to` up to 2 cm beyond the end.
 - **A `to` that a graph calculates as 0** means the whole path. The guide has to say so.
 - **`length` and `active`** are reserved socket names in coredcc. The op uses neither.
@@ -104,7 +104,7 @@ What happens after a change, for a rail with 322 faces in a bend with a radius o
 | Other ops that refuse bends | Can use it too | No | No |
 | New code (guess) | 200 lines | 100 lines | 250 lines |
 
-- **`sweep` may accept later what it refuses today.** Old graphs may give another result now ([PD-052](../procedural-decisions.md#pd-052-old-graphs-may-give-another-result-and-are-migrated-2026-12-30)). A saved graph that shows an error today would then show geometry.
+- **`sweep` may accept later what it refuses today.** Old graphs may give another result now ([PD-052](../procedural-decisions/from-pd-050.md#pd-052-old-graphs-may-give-another-result-and-are-migrated-2026-12-30)). A saved graph that shows an error today would then show geometry.
 - **A new input of `sweep` has to wait for migrations.** `sweep` is in kept texts such as `barriers-1` (read), and the reader refuses a text without a line for each input.
 - **An input alone wouldn't be enough:** posts also need the path of straight pieces, so that they stand at the rail.
 

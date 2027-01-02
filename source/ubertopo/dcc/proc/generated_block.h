@@ -45,7 +45,8 @@ enum class GeneratedState : uint8_t {
   /** It names no graph, or one that is deleted. */
   NoGraph,
   /** An output that the block shows has an error or can't be drawn, or the whole graph has an error. The block shows
-   * nothing. An error in another output doesn't matter to it (generated_unshown_errors()). */
+   * nothing, or the partial result of that output if Generated::partial_results asks for it. An
+   * error in another output doesn't matter to it (generated_unshown_errors()). */
   Failed,
   /** The document or the nodes of plugins have changed since the last update. The block still shows the old output. */
   Stale,
@@ -123,16 +124,20 @@ struct GeneratedOutput {
   /** What the document has and the graph doesn't use, such as the value of an input that a node no longer has
    * (ProcBridge::warnings()). Also with an error. The names of the graphs are those of then. */
   proc::Vector<ProcPlace> warnings;
+  /** The node that `error` is about can show what it had made until then. With `partial_results`, `mesh` is that
+   * (PlacedMesh::partial()), and the last of `warnings` says what it shows. The state stays Failed. */
+  bool partial_available = false;
 
   /** Of what is shown: the results and the version of the mesh. Null if nothing is. */
   proc::Hash128 shown;
   /** The texts that were run. */
   proc::Hash128 graph_text, values_text;
 
-  /** What generated_state() compares: the two members then, the graph with every group below it, every block that a
+  /** What generated_state() compares: the three members then, the graph with every group below it, every block that a
    * parameter in them points to, and the ops of plugins. */
   coredcc::BlockId graph;
   proc::string output;
+  bool partial_results = false;
   /** Generators::list_bodies() then. An update compares it. generated_state() can't, as it knows no Generators. */
   bool list_bodies = false;
   proc::Vector<UsedGraph> used;
@@ -159,6 +164,9 @@ struct Generated {
   coredcc::BagRefs refs;
   /** Which output is shown. Empty: all that can be drawn. */
   proc::string output;
+  /** If the output that is shown fails, the block shows what the failed node had made until then, if that can show
+   * something (PD-059). */
+  bool partial_results = false;
   /** What a file of a later version had more. It is saved again. */
   proc::Vector<coredcc::BlockEntry> unread;
 
@@ -208,10 +216,11 @@ struct Generated {
 const Generated *generated_of(const coredcc::Library &lib, coredcc::BlockHandle h);
 
 /** Worked out from the document as it is now, so it is never Ready for an old output. It looks at `graph`, `output`,
- * the version of each graph that the last update used, the stamps of their heights, and ProcOps::revision. */
+ * `partial_results`, the version of each graph that the last update used, the stamps of their heights, and
+ * ProcOps::revision. */
 GeneratedState generated_state(const coredcc::Library &lib, const Generated &block);
 
-/** Why the block shows nothing, with the present name of the graph. Without a code if there is no error. */
+/** Why the block doesn't show its output, with the present name of the graph. Without a code if there is no error. */
 ProcError generated_error(const coredcc::Library &lib, const Generated &block);
 
 /** An error in outputs of a graph that no block shows. */

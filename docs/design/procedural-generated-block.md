@@ -68,8 +68,10 @@ for (const ubertopo::dcc::GeneratedRun &run : *runs) {
 |---|---|
 | `graph` | The graph, of the kind `ubertopo.procedural`. Can be null. Set with undo |
 | `output` | The name of the output to show. Empty: all that can be drawn. Set with undo |
+| `partialResults` | Show the [partial result](#partial-results) of what fails. Off by default. Set with undo |
+| `partialAvailable` | Whether `partialResults` has something to show for the present error |
 | `state` | See below |
-| `error` | Why the block shows nothing: the graph, the node and the reason. Empty if there is no error in what the block shows |
+| `error` | Why the block doesn't show its output: the graph, the node and the reason. Empty if there is no error in what the block shows |
 | `warnings` | What the graph has and doesn't use, as texts with the graph and the node: links that don't work, [values that have no place](procedural-plugin-ops.md#values-that-have-no-place-any-more) in their node, entries of lists without a key. Also there with an error |
 | `outputs` | The names of the outputs that can be drawn. One that has an error now is listed too, if its type can be drawn |
 | `texts` | The outputs that are text or numbers, as structs with `name` and `text`, whatever `output` names. An [implicit model](implicit-surfaces.md#in-a-document) has its report here. An output that failed isn't listed |
@@ -83,8 +85,8 @@ for (const ubertopo::dcc::GeneratedRun &run : *runs) {
 |---|---|---|
 | `NotRun` | `update` hasn't seen the block: it is new, loaded or a copy | Nothing |
 | `NoGraph` | `graph` is null, or the graph is deleted | Nothing |
-| `Failed` | What the block should show has an error or can't be drawn ([below](#errors)). `error` says why | Nothing |
-| `Stale` | `graph`, `output`, a graph that the block uses, or a block with [heights](procedural-terrain.md#heights-in-a-document) that the graph uses has changed since the last `update`. Or [nodes of a plugin](procedural-plugin-ops.md) were added, replaced or removed, whether the graph has one or not | The old output |
+| `Failed` | What the block should show has an error or can't be drawn ([below](#errors)). `error` says why | Nothing, or a [partial result](#partial-results) |
+| `Stale` | `graph`, `output`, `partialResults`, a graph that the block uses, or a block with [heights](procedural-terrain.md#heights-in-a-document) that the graph uses has changed since the last `update`. Or [nodes of a plugin](procedural-plugin-ops.md) were added, replaced or removed, whether the graph has one or not | The old output |
 | `Ready` | The block is up to date | The output |
 
 - `state` is worked out when it is read, so it is never `Ready` for an old output.
@@ -105,6 +107,22 @@ for (const ubertopo::dcc::GeneratedRun &run : *runs) {
 - **A block with an empty `output` shows all outputs that can be drawn,** so an error in one of them empties it. The block reports the first error, and errors from the run take priority over errors about tables that can't be drawn. The block ignores errors in outputs of other types, such as a number.
 - **Give each part of a site a block and an output of its own.** Then an error leaves the other parts visible.
 - **Feedback that fails** doesn't make a block `Failed`. A block always shows the first step, which doesn't need what the feedback writes.
+
+### Partial results
+
+A picture of what a node had made when it failed can help to find the cause of the error. A block shows it if its member `partialResults` is on ([PD-059](../procedural-decisions/from-pd-050.md#pd-059-a-block-can-show-the-partial-result-of-an-output-that-failed-2026-12-31)).
+
+- **Which nodes have one:** so far only `body.implicit` ([what it shows](implicit-surfaces.md#after-an-error)). `partialAvailable` says whether there is one, also while the option is off. An op gives one with `OpCall::show_partial()` (`proc/run/op_call.h`).
+- **The block stays `Failed`,** with the same `error`. Of its lists, the option changes only `materials` and `warnings`.
+- **The last text in `warnings`** tells what the picture shows.
+- **Triangles that belong to the fault have the material `fault`.** A host should give it a colour that stands out.
+- **It stands where the failed node makes it,** without the moves and copies of later nodes.
+- **No other node gets it.** No command measures it. The command `ubertopo.generated.overlaps` lists the object as not compared.
+- **It has no faces.** A click finds the object, with no domain and the element -1. A rectangle finds it too, and gives -1 as its only face. A cut isn't filled.
+- **A block that shows all outputs** shows only the partial result of the error that it reports.
+- **Switching the option on runs the failed nodes again,** once. Switching it off, or on again, runs nothing, and neither does an edit elsewhere in the document.
+
+To switch it, set the member with undo. In a script, `setPartialResults(ctx, block, on)` of `dcc/ts/` does that. The commands for implicit models have it as an input.
 
 ### Errors that no block shows
 
@@ -298,7 +316,7 @@ Graphs often make parts from a table with a row for each building or lamp. `rowK
 
 ## Old documents
 
-- **Later versions load documents with these blocks** ([PD-017](../procedural-decisions.md#pd-013-to-pd-017-the-evaluator-cores-five-questions-2026-12-23)), but may show something else ([PD-052](../procedural-decisions.md#pd-052-old-graphs-may-give-another-result-and-are-migrated-2026-12-30)). What isn't promised is in [procedural-ir-text.md](procedural-ir-text.md#old-texts).
+- **Later versions load documents with these blocks** ([PD-017](../procedural-decisions.md#pd-013-to-pd-017-the-evaluator-cores-five-questions-2026-12-23)), but may show something else ([PD-052](../procedural-decisions/from-pd-050.md#pd-052-old-graphs-may-give-another-result-and-are-migrated-2026-12-30)). What isn't promised is in [procedural-ir-text.md](procedural-ir-text.md#old-texts).
 - **If an op has changed since,** its nodes are migrated while the file is read ([procedural-migrations.md](procedural-migrations.md)). The document doesn't count as changed. If a node can't be migrated, the block's error says which and why, and the file keeps it.
 - Saved documents are kept in `source/ubertopo/tests/data/proc/kept/documents/`, one for each pair of kept texts. `test_dcc_proc_generated_kept` loads them. They are never written again. `NOTE.txt` there says how to add another.
 

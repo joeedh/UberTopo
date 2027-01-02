@@ -58,6 +58,9 @@ set_property(TEST test_dcc_proc_generated_random APPEND PROPERTY LABELS san_slow
 ut_test_sweep(test_dcc_proc_generated_random_long test_dcc_proc_generated_random SAMPLE --documents 3 --first 3 WHOLE --long)
 set_property(TEST test_dcc_proc_generated_random_long APPEND PROPERTY LABELS long)
 ut_test(dcc/test_dcc_proc_implicit.cc dcc_generated ubertopo_dcc_proc ubertopo_shape ut_proc_ops ubertopo_dcc)
+ut_test(dcc/test_dcc_proc_partial.cc dcc_generated ubertopo_dcc_proc ubertopo_shape ut_proc_ops ubertopo_dcc)
+# 1.4 s in Release (2026-12-31); not yet measured under a sanitizer
+set_property(TEST test_dcc_proc_partial APPEND PROPERTY LABELS san_slow)
 ut_test(dcc/test_dcc_proc_heights.cc dcc_proc ubertopo_dcc_proc ubertopo_shape ut_proc_ops ubertopo_dcc)
 ut_test(dcc/test_dcc_proc_lines.cc dcc_proc ubertopo_dcc_proc ubertopo_shape ut_proc_ops ubertopo_dcc)
 ut_test(dcc/test_dcc_proc_roads.cc dcc_proc ubertopo_dcc_proc ubertopo_shape ut_proc_ops ubertopo_dcc)

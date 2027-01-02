@@ -1,7 +1,7 @@
 # Stage 3: buildings in a table with their own outlines
 
 - **Status:** built. The permanent tests are compiled, but were not run. See [what wasn't tested](#what-wasnt-tested).
-- **Plan:** [buildings with other outlines](../2026-12-30-other-outlines.md), decision [PD-055](../../procedural-decisions.md#pd-055-buildings-with-other-outlines-2026-12-30).
+- **Plan:** [buildings with other outlines](../2026-12-30-other-outlines.md), decision [PD-055](../../procedural-decisions/from-pd-050.md#pd-055-buildings-with-other-outlines-2026-12-30).
 - **Guides:** [an outline and a roof for a building of the site](../../design/procedural-sites.md#give-a-building-its-own-outline-and-roof), [the ops](../../design/procedural-buildings.md#buildings-in-a-table).
 
 ## What was built

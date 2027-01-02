@@ -33,8 +33,8 @@ Nine programs of the language trial, 4 threads for the mesher, one run each; the
 | Memory: body / drawing / picking | 15 / 5 / 4 MB | 39 / 13 / 10 MB | 55 / 18 / 14 MB | 88 / 29 / 23 MB |
 | Clearance between two copies | 0.04 s | 0.10 s | 0.12 s | 0.24 s |
 
-- **The program's text** is 1.3 to 2.8 KB.
-- **So the 0.5 to 2 s in the brief is the mesher alone.** A graph run takes 2 to 6 times as long. The mesher uses 4 threads, the other two steps one.
+- The text of a program takes 1.3 to 2.8 KB.
+- **The brief's time of 0.5 to 2 s covers only the mesher.** A graph run takes 2 to 6 times as long. The mesher uses 4 threads, the other two steps one.
 - Extrapolated: 316,000 triangles take about 8 s.
 
 Rays against the mesh's tree and against the program (an octree down to 4 cells, with a shortened graph in each leaf; samples every half cell, then refined):
@@ -74,7 +74,7 @@ Rays against the mesh's tree and against the program (an octree down to 4 cells,
 | sampled | Between samples, something can be missed; gives the spacing | thickness by rays |
 | surface error | How far the triangles can be from the intended surface | `gap_known`, but wrong for implicit models |
 
-- **The surface error is missing.** For two copies of an implicit model, clearance reports `low = high` and `gap_known = true` (measured). That is right for the triangles and says nothing about the program. An implicit body needs to state an error, such as its cell size. The cell is an estimate: the 99% above isn't a bound.
+- **The surface error is missing.** For two copies of an implicit model, clearance reports `low = high` and `gap_known = true` (measured). These numbers hold for the triangles. They don't tell how far the triangles are from the program's surface. An implicit body needs to state an error, such as its cell size. The cell is an estimate: the 99% above isn't a bound.
 
 **What only the program knows**
 
@@ -101,7 +101,7 @@ Rays against the mesh's tree and against the program (an octree down to 4 cells,
 | Use in larger graphs | Yes | No | No |
 | New code (estimate) | One op, two commands | Block, file format, update, picking, references | One command, and rules for when text and mesh differ |
 
-- **Recommendation: `Generated`.** It saves only which graph and which output (`dcc/proc/generated_block.h:6`), which is the recipe that a new block type would hold. Its code in `dcc/proc/generated_*` is about 160 KB, and a new type would repeat a part of it.
+- **Recommendation: `Generated`.** It saves only which graph and which output (`dcc/proc/generated_block.h:6`). A new block type would save the same. Its code in `dcc/proc/generated_*` is about 160 KB, and a new type would repeat a part of it.
 - **`ubertopo.implicit.new`** takes the text, space, unit and detail, and makes the graph, the block and the object in one undo step. The user doesn't have to see the graph.
 - **`ubertopo.implicit.set`** reads the text before it changes anything. That takes 1 to 5 ms, and a typing error is refused with its line, so the old model stays.
 - **Each different model needs its own graph block**, as `Generated` has no inputs of its own. Copies of one model share it.
@@ -120,10 +120,10 @@ Rays against the mesh's tree and against the program (an octree down to 4 cells,
 
 - **Meshes are never in a step.** The update makes no undo step and writes nothing that is saved (`dcc/proc/generators.h:79`).
 - **The cache holds 512 MB** (`proc/run/cache.h:27`), shared by all graphs: about 35 versions of the smallest model above, 6 of the largest. Within that, undo and redo take under 1 ms plus drawing, 0.04 to 0.2 s. Beyond it, and after loading, they take a full build.
-- **With meshes in the history** it would be worse. Its limit is 256 MB (`coredcc/command/history.h:200`), and older steps are then lost. At 15 to 88 MB a version, 2 to 17 versions would fit (calculated from the sizes of bodies).
+- **If the undo history held meshes,** it would lose old steps sooner. The history has a limit of 256 MB (`coredcc/command/history.h:200`), and drops the oldest steps above it. At 15 to 88 MB a version, 2 to 17 versions would fit (calculated from the sizes of bodies).
 - **Redo and replay of records** set the text again and don't mesh. So no command may mesh in its exec. Otherwise each change of a setting of the last command, which runs exec again, would take seconds.
 - **During a build nothing else runs.** Updates run on the document's thread, and a change during one is `Busy`. There is no background work (`docs/design/procedural-core.md:49`), and I found no way to stop a run.
-- **Recommendation:** keep it so at first. Later, a background build can hand over its result only if the text's hash is still the same. Undo then needs no special case.
+- **Recommendation:** don't change this at first. Later, a background build can hand over its result only if the text's hash is still the same. Undo then needs no special case.
 - **An edit of a comment builds again**, because the text is the key. The op can keep its body under a hash of the formula instead (`OpCall::keep`).
 
 **Strongest argument against:** undo is sometimes instant and sometimes takes 7 s, and the user can't see why. A later version of the mesher can also give another mesh for an old document. Saving the mesh would avoid both, for the price of large files.
@@ -146,7 +146,7 @@ Rays against the mesh's tree and against the program (an octree down to 4 cells,
 | Close views, detail below a cell | Program |
 | Models too fine to mesh | Program |
 
-- **Recommendation: the mesh.** A program's tree would be a second answer to the same question, and about one hit in 240 to 1,600 would be more than a cell away from what the user sees.
+- **Recommendation:** put the mesh into the tree. A program's tree would give a second answer to the same question, and about one hit in 240 to 1,600 would be more than a cell away from what the user sees.
 - **Later:** the program's tree is a good base for a quick preview while a build runs. That is a view of its own and not a part of the scene's BVH.
 
 **Strongest argument against:** the program's tree is 40 to 190 times faster to make than the body, smaller, and nearer to the truth. If quick trials matter more than analysis, tracing the program would be the better core. 200,000 rays take about 0.1 to 1.2 s on one thread.
@@ -157,14 +157,14 @@ Rays against the mesh's tree and against the program (an octree down to 4 cells,
 - **Ids.** A run accepts only ids from `OpCall::make_id()` (`proc/run/op_call.h:36`), but `body_of_mesh()` derives its own (`shape/implicit/implicit_body.cc:17`). My test op was refused with "the op gave an id that it neither got nor made". Renaming all ids afterwards worked and is the third row of the first table. Better: `body_of_mesh()` asks the caller for each id.
 - **`body.report` and `body.section` as nodes.** `Generators` keeps only outputs that can be drawn (`dcc/proc/generators.cc:186-226`), so a document has nothing to read text or numbers from. Make them commands first. A section that gives a profile for further modelling is a useful node, but another feature.
 - **Warnings.** An op can give values or fail (`op_call.h:119`), so the mesher's warnings on a successful build would be lost. Simplest way: the node has a second output `report`, and `Generators` also keeps texts and numbers. The cache then needs no change.
-- **`ubertopo.complex.implicit`** is a wrong name, as the result should not be a complex.
+- **The name `ubertopo.complex.implicit`** would mislead, because the result should not be a complex.
 - **`implicit/report/`** would be a second analysis layer, and its pictures a second renderer.
 
 ## How the answers depend on each other
 
 - Choosing `Generated` (2) decides undo (3), and requires that analysis accepts generated objects (1).
 - The tree (4) depends on none of them.
-- Keeping the last good mesh, and building in the background, are the same work: both show a mesh that is older than the text.
+- Keeping the last good mesh takes the same work as building in the background. Both show a mesh that is older than the text.
 
 ## Smallest first step
 

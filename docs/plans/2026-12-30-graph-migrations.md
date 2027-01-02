@@ -1,8 +1,8 @@
 # Migrations: old graphs load after an op has changed
 
-**State:** draft 2, **approved** on 2026-12-30 with all three recommendations ([PD-054](../procedural-decisions.md#pd-054-the-migrations-plan-is-approved-2026-12-30)). A fresh agent has [pressure-tested](#pressure-test) draft 1, and this draft has the corrections. Stage 1 is built and merged (coredcc#33, `465ff13`); [what it gives stage 2](#what-stage-1-gives-stage-2). Stage 2 is built ([outcome](#outcome-of-stage-2)); how to change an op is in [procedural-migrations.md](../design/procedural-migrations.md). Stage 3 waits for the first op that changes.
+**State:** draft 2, **approved** on 2026-12-30 with all three recommendations ([PD-054](../procedural-decisions/from-pd-050.md#pd-054-the-migrations-plan-is-approved-2026-12-30)). A fresh agent has [pressure-tested](#pressure-test) draft 1, and this draft has the corrections. Stage 1 is built and merged (coredcc#33, `465ff13`); [what it gives stage 2](#what-stage-1-gives-stage-2). Stage 2 is built ([outcome](#outcome-of-stage-2)); how to change an op is in [procedural-migrations.md](../design/procedural-migrations.md). Stage 3 waits for the first op that changes.
 
-The occasion: `sweep` couldn't get an input for its fineness, because a saved graph with a `sweep` would no longer load. [PD-052](../procedural-decisions.md#pd-052-old-graphs-may-give-another-result-and-are-migrated-2026-12-30) allows another result for old graphs, but they still have to load. This plan is about the loading.
+The occasion: `sweep` couldn't get an input for its fineness, because a saved graph with a `sweep` would no longer load. [PD-052](../procedural-decisions/from-pd-050.md#pd-052-old-graphs-may-give-another-result-and-are-migrated-2026-12-30) allows another result for old graphs, but they still have to load. This plan is about the loading.
 
 Claims about the code are marked **read** (seen in the code) or **run** (seen in an experiment, [below](#what-was-run)).
 

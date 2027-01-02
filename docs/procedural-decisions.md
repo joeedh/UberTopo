@@ -1,6 +1,7 @@
 # Procedural systems: decisions
 
-The owner's decisions on the procedural systems, newest last. Work items are in the
+The owner's decisions on the procedural systems, newest last: PD-001 to PD-049. PD-050 and all later ones are in
+[a file of their own](procedural-decisions/from-pd-050.md), and new ones go there. Work items are in the
 [master tasklist](plans/procedural-tasklist.md).
 
 - Each entry quotes the owner. Readings and consequences are marked as such, and are open to correction.
@@ -141,8 +142,8 @@ The owner approved [plan 3](plans/2026-12-23-evaluator-core.md) with its five re
 - **Editing one** (since 2026-12-24, coredcc `4a895c4`): coredcc refuses edits inside a stored list that no longer fits. Only setting the whole list replaces it.
 
 ### PD-017: The promise to read old graph texts starts after plan 5
-- **Changed on 2026-12-30:** old graphs no longer have to give the same result ([PD-052](#pd-052-old-graphs-may-give-another-result-and-are-migrated-2026-12-30)).
-- **Narrowed on 2026-12-30:** only documents go on loading after an op has changed. A graph text of an older version is refused ([PD-054](#pd-054-the-migrations-plan-is-approved-2026-12-30)).
+- **Changed on 2026-12-30:** old graphs no longer have to give the same result ([PD-052](procedural-decisions/from-pd-050.md#pd-052-old-graphs-may-give-another-result-and-are-migrated-2026-12-30)).
+- **Narrowed on 2026-12-30:** only documents go on loading after an op has changed. A graph text of an older version is refused ([PD-054](procedural-decisions/from-pd-050.md#pd-054-the-migrations-plan-is-approved-2026-12-30)).
 - **Decided:** until then a text is made again from its document. A text that was kept without its document may become unreadable.
 - **Started** on 2026-12-24: [the promise, its files and its test](design/procedural-ir-text.md#old-texts).
 
@@ -220,7 +221,7 @@ The questions are in [plan 6](plans/2026-12-24-barriers-and-power-lines.md), und
 - As a consequence, `body.realize` never puts wires into the joined body. A program that needs both the body and the wires gets them separately.
 
 ### PD-028: What an op in the kept texts lacks gets a new op with another name
-- **Until migrations are built:** then an op can change ([PD-052](#pd-052-old-graphs-may-give-another-result-and-are-migrated-2026-12-30)).
+- **Until migrations are built:** then an op can change ([PD-052](procedural-decisions/from-pd-050.md#pd-052-old-graphs-may-give-another-result-and-are-migrated-2026-12-30)).
 - **Decided:** no reader for several versions of an op for now. It can come when an op really has to change.
 - The first op to need such a change is `body.set_columns`, for the porosity of a fence.
 
@@ -249,6 +250,7 @@ The questions are in [the plan](plans/2026-12-24-generated-output.md), under "Fo
 ### PD-033: A graph that fails shows nothing
 - **Decided:** the block is empty and says which node failed and why. forgedcc warns about it.
 - **Changed by PD-044:** only the blocks whose output needs the failed node are empty.
+- **Changed by [PD-059](procedural-decisions/from-pd-050.md#pd-059-a-block-can-show-the-partial-result-of-an-output-that-failed-2026-12-31):** a block can ask for the partial result of what failed.
 
 ### PD-034: The plan is approved
 - **Decided:** draft 2 is built after plan 6, in UberTopo and forgedcc. The owner knew that it wasn't checked whether forgedcc builds with the new coredcc, and that G1 hadn't been made from a script.
@@ -344,6 +346,7 @@ The three questions are in [the plan](plans/2026-12-28-failed-outputs.md#2-for-t
 
 - The owner approved the following rule: a failed output shows nothing, and the graph's other outputs stay. This changes the text of PD-033, "a graph that fails shows nothing". Its reason stays: the same document always gives the same picture.
 - **The last good output isn't kept.** The session had suggested that after plan 9 without naming PD-033. It can come as a setting of the host once forgedcc has a window.
+- **Changed by [PD-059](procedural-decisions/from-pd-050.md#pd-059-a-block-can-show-the-partial-result-of-an-output-that-failed-2026-12-31):** a block can ask for the partial result of an output that failed. The last good output still isn't kept.
 - A block that shows all of a graph's outputs stays empty if any one output fails.
 - **If an output that no object shows has an error, forgedcc gives a warning.**
 - **Known:** an error found before the run still empties all blocks. The warning, and anything in forgedcc beyond the table of the plan's section 3, hadn't been tried.
@@ -399,96 +402,3 @@ The four questions are in [the plan](plans/2026-12-29-graph-bending.md#questions
 - **Approved:** a small op that lets `sweep` follow arcs, in a plan of its own.
 - **Approved, to be tried first:** `shape.twist` compares the volume before and after, and refuses a result that is clearly wrong.
 - **Known:** one thin wall with windows on one side only can still come out wrong in a large building, and nothing reports it. More bands fix it.
-
-## PD-050: One object for a whole line, and `assembly.merge` (2026-12-30)
-
-> yes to #1, also for #2 so that operation now
-
-The two questions are in [the plan](plans/2026-12-29-one-line-object.md#for-the-owner), draft 2. The session gave them in the chat with its recommendations. It read "so that operation now" as "do that operation now".
-
-- **Approved:** a line with several kinds of mast is one object, so that a click selects all of it. Known: an error in the wires then hides the masts too, and a cut no longer reports a wire that goes through a mast.
-- **Approved:** an op that puts two assemblies together, now and not later as the session had recommended.
-
-## PD-051: The drive joins the road (2026-12-30)
-
-> yes to both
-
-One of the two questions was whether to approve [the plan](plans/2026-12-30-drive-joins-road.md), draft 2, with both recommendations. The other was about a pull request in forgedcc.
-
-- **Approved:** the road's lane gets wider where the drive arrives, and a closing piece fills the rest. The drive stays a separate part. The owner did not choose to make the road and the drive into one body.
-- **Approved:** the example `small_site` changes. Its frozen copy `kept/small-site-1` stays as it is.
-
-## PD-052: Old graphs may give another result, and are migrated (2026-12-30)
-
-> ok remove the old-graphs-give-same-result rule and spawn an agent to write a plan for a migration system for loading old graphs.
-
-The owner had asked why `sweep` can't get an input for its fineness.
-
-- **Decided:** a later version of UberTopo may give another result for an old graph. This ends the second half of PD-017's promise.
-- **Decided:** a plan for migrations is written, so that old graphs load after an op got other inputs, parameters or a new version.
-- **Reading:** forgedcc must keep loading graphs that users saved earlier. So until migrations are built, an op in a saved graph keeps its version, inputs and parameters, as the reader refuses anything else. Its results may change now.
-- **Reading:** a result shouldn't change by accident. The tests of the kept texts still compare results. Whoever changes one on purpose updates the expected value and says why in the commit.
-
-## PD-053: `curve.chords` lets `sweep` follow a bend (2026-12-30)
-
-> yes
-
-The two questions are in [the plan](plans/2026-12-30-sweep-arcs.md#questions-for-the-owner), draft 2. The session gave them in the chat with its recommendations. It asked whether to build `curve.chords` with the defaults 2 cm and 5 degrees, and to open a pull request.
-
-- **Approved:** the new op `curve.chords` turns a path with bends and a height profile into short straight pieces. `sweep` stays as it is.
-- **Approved:** by default the pieces stay within 2 cm of the path and turn by at most 5 degrees. Each graph can choose other numbers.
-- **Known:** a material that was set on one piece by a click moves when the fineness changes. Materials by class don't.
-- **Known:** `sweep` still refuses a very short bend beside a much wider one, if the rail is on the inside.
-
-## PD-054: The migrations plan is approved (2026-12-30)
-
-> yes
-
-The three questions are in [the plan](plans/2026-12-30-graph-migrations.md#questions-for-the-owner), draft 2. forge-planner gave them in the chat with its recommendations, and asked whether to approve the plan with all three and to start stage 1.
-
-- The owner approved migrating only documents and leaving graph texts unmigrated. This narrows PD-017's promise, which covered both. It takes effect when stage 2 is built.
-- **Approved:** coredcc gets the function that runs when a graph is loaded. The owner had put off a similar one, stage G6, on 2026-12-13.
-- **Approved:** a migrated document doesn't count as changed.
-
-## PD-055: Buildings with other outlines (2026-12-30)
-
-> Yes
-
-The four questions are in [the plan](plans/2026-12-30-other-outlines.md#for-the-owner), draft 2. The session gave them in the chat with its recommendations and asked whether to build the plan with them.
-
-- **Approved:** `profile.inset` gives an error if an outline falls apart, and names the distance at which it does.
-- The owner approved that `roof.pitched` accepts any outline and puts gables at the ends of wings without being told where.
-- **Approved:** very finely divided round outlines may be refused, with an error that asks for fewer sides.
-- **Approved:** one building of `small_site` becomes L-shaped with a pitched roof. The frozen copy `kept/small-site-1` stays as it is.
-
-## PD-056: Lakes and rivers (2026-12-30)
-
-> Yes
-
-The four questions are in [the plan](plans/2026-12-30-water.md#for-the-owner), draft 2. The session gave them in the chat with its recommendations and asked whether to build the plan with them.
-
-- **Approved:** a level is stated for each lake and a line for each river. Working them out from rain can come later.
-- **Approved:** water is a body of its own that reaches a little into the bank, up to 3.5 m with samples 5 m apart.
-- **Approved:** water looks opaque at first. See-through water gets a plan of its own in forgedcc.
-- **Approved:** a road crosses water on a dam. Bridges and culverts come later.
-
-## PD-057: An op for river beds (2026-12-31)
-
-> yes
-
-The question in the chat was whether to add the op `terrain.channel` and use it for the river in the example. The first pictures had shown ragged banks.
-
-- **Approved:** `terrain.channel` digs the beds of rivers ([stage 4b](plans/2026-12-30-water/stage-4b-channel.md)). `terrain.level_along` stays as it is, for roads and drives.
-
-## PD-058: Bridges and culverts, with a real tunnel (2026-12-31)
-
-> Do that except for #2 make a real tunnel
-
-The three questions are in [the plan](plans/2026-12-31-bridges.md#for-the-owner). The session asked whether to build it with its recommendations.
-
-- **Approved:** a plain beam bridge first. Arches and trusses can come later.
-- **Changed by the owner:** a culvert is a real tunnel through the dam, not a recess.
-- **Approved:** `lake_and_river` keeps its dam. A second, smaller example gets a bridge and a culvert.
-- **Added on 2027-01-01** ("Yes" to both recommendations of the session):
-  - A culvert wider than 12 m is refused by default. An input changes the limit.
-  - Its head wall is level and stands slightly above the slope. This is tried with a prototype first. If it fails, the wall's upper edge follows the slope.

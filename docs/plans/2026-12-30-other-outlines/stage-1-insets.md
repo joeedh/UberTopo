@@ -1,7 +1,7 @@
 # Stage 1: moving outlines
 
 - **Status:** built. The new permanent tests are compiled, but were not run. See [what wasn't tested](#what-wasnt-tested).
-- **Plan:** [buildings with other outlines](../2026-12-30-other-outlines.md), decision [PD-055](../../procedural-decisions.md#pd-055-buildings-with-other-outlines-2026-12-30).
+- **Plan:** [buildings with other outlines](../2026-12-30-other-outlines.md), decision [PD-055](../../procedural-decisions/from-pd-050.md#pd-055-buildings-with-other-outlines-2026-12-30).
 - **Guide:** [moving an outline](../../design/procedural-buildings.md#moving-an-outline).
 
 ## What was built

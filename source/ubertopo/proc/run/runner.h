@@ -73,6 +73,7 @@ public:
          const State &state, Cache &cache, const RunOptions &options, RunResult &result)
       : program_(program), table_(table), layout_(layout), values_(values), state_(state), cache_(cache),
         limits_(options.limits), tier_(options.tier), each_output_(options.each_output),
+        partial_results_(options.partial_results),
         copy_row_keys_(options.copy_row_keys), rule_(options.rule), data_(options.data), types_(table), result_(result)
   {
   }
@@ -205,6 +206,7 @@ private:
   const RunLimits &limits_;
   const RunTier tier_;
   const bool each_output_;
+  const bool partial_results_;
   const bool copy_row_keys_;
   const RuleSwitches &rule_;
   const DataSource *data_;

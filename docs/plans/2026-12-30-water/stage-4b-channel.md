@@ -1,7 +1,7 @@
 # Water, stage 4b: a river bed with smooth banks
 
 - **Status:** built on the branch `procedural/water`. The permanent tests are compiled, but **not run yet**, as the owner asked. The numbers here come from throwaway programs.
-- **Plan:** [2026-12-30-water.md](../2026-12-30-water.md). It had no op for this. The owner approved it on 2026-12-31 ([PD-057](../../procedural-decisions.md#pd-057-an-op-for-river-beds-2026-12-31)).
+- **Plan:** [2026-12-30-water.md](../2026-12-30-water.md). It had no op for this. The owner approved it on 2026-12-31 ([PD-057](../../procedural-decisions/from-pd-050.md#pd-057-an-op-for-river-beds-2026-12-31)).
 
 ## Why
 

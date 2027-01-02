@@ -47,10 +47,14 @@ public:
    *
    * - The element of a hit on the mesh is the face's number. Then this gives -1.
    * - The element of a hit on a copy is the face's row in the body. Then this gives the copy's place in
-   *   PlacedMesh::copies, and the caller has to state the instance (Generated::pick). */
+   *   PlacedMesh::copies, and the caller has to state the instance (Generated::pick).
+   * - A hit on a partial result (PlacedMesh::partial()) has no domain and the element -1, like one on the bounds of an
+   *   object: its triangles are found exactly, but they have no faces that could be named. That looks at every triangle,
+   *   which takes some milliseconds for a million. */
   int32_t pick(const coredcc::PickQuery &query, coredcc::PickSink &sink) const;
   /** For Spatial::elementsInRegion: the numbers in the picture of the faces with a point in the region, ascending. It
-   * tests the triangles themselves. Those of copies aren't given. */
+   * tests the triangles themselves. Those of copies aren't given. For a partial result it is one -1 if a triangle has a
+   * point there, so that a region can select the object. */
   proc::Vector<int32_t> faces_in(const coredcc::RegionQuery &query) const;
   /** The places in PlacedMesh::copies of those with a point in the region, ascending. */
   proc::Vector<int32_t> copies_in(const coredcc::RegionQuery &query) const;
@@ -68,6 +72,7 @@ public:
 
 private:
   void build() const;
+  void pick_partial(const coredcc::PickQuery &query, coredcc::PickSink &sink) const;
   /** The rows of the faces of the body at @p placement that have a point in the region, ascending. */
   void rows_in(int32_t placement, const coredcc::RegionQuery &query, proc::Vector<uint32_t> &rows) const;
 

@@ -274,13 +274,29 @@ A model is an object that shows a [generated block](procedural-generated-block.m
 
 - **The node** takes the program, its unit, two corners of its space and the smallest detail. The cells are a third of the detail. It gives the `body` and the `report`.
   Other graphs can use the same node between others.
-- **The report** is the output that a language model reads: how fine the cells are, size, volume, pieces, hollows, each part with its surface and extent, and a warning for each thing that the mesh doesn't
+- **A language model reads the report.** It gives the size of the cells, size, volume, pieces, hollows, and each part with its surface and extent. It warns of each thing that the mesh doesn't
   show as the program has it. The block has it in its member `texts`.
 - **The commands** make such an object, or change its program and settings. Each is one undo step, which holds text and numbers. They read the program first, so a mistake in it is refused with its line and
   changes nothing.
-- **Nothing is meshed in a command.** The host's next `Generators::update()` does that. What goes wrong there is in the block's member `error`, with the line of the program or the place in the model.
+- **The commands don't run the mesher.** The host's next `Generators::update()` runs it. What goes wrong there is in the block's member `error`, with the line of the program or the place in the model.
 
-Planned next: [partial results after an error, sections, measurements, and `measure` in programs](../plans/2026-12-31-implicit-report.md).
+### After an error
+
+With `partialResults` on, the object shows how far the mesher got ([how that works in a block](procedural-generated-block.md#partial-results)). It is an input of both commands, and off by default.
+
+| Error | What the object shows |
+|---|---|
+| The mesh can't be repaired | The mesh as it was then. Triangles that cross each other or have no area are marked, with those around them |
+| A solid lies in a solid, or a hollow in a hollow or in nothing | The mesh, with the whole piece marked that is in the wrong place. It may be inside another one, so cut the object open to see it |
+| A body can't be made from the mesh | The mesh. The triangles that the body names are marked |
+| Too many triangles | The model with the larger detail that the error proposes |
+| The program gives no number somewhere | The model with such places counted as empty. The surface beside them is marked |
+| Anything else, such as a mistake in the program or no surface at all | Nothing |
+
+- Marked triangles have the material `fault`.
+- **The mesher runs a second time after too many triangles or a missing number.** The second run can take longer than the first. If it fails too, the object shows nothing.
+
+Planned next: [sections, measurements, and `measure` in programs](../plans/2026-12-31-implicit-report.md).
 
 ## Stage 1: the speed test
 
@@ -324,7 +340,7 @@ Plan: [2026-12-30-implicit-speed-test.md](../plans/2026-12-30-implicit-speed-tes
 | 2 | Reader, graph and evaluator with bounds. **Done:** the evaluator and the [reader](../plans/2026-12-31-implicit-reader.md) | The 24 programs give the same values as the prototype. Random programs never exceed their bounds |
 | 3 | [Comparison of two meshers](#why-manifold-dual-contouring), as prototypes. **Done** | One is chosen by its results |
 | 4 | [Mesher to a `body`](../plans/2026-12-30-implicit-mesher.md), with repair of crossings, names and materials. **Done.** The graph op came with stage 5 | The 24 programs and random ones give closed bodies that pass the `full` check, or an error that names the place |
-| 5 | [Graph node, commands, report, partial results, sections, `measure`](../plans/2026-12-31-implicit-report.md). **Done:** the node, the commands and the report. Pictures come from the host | The numbers agree with the experiment's separate judge |
+| 5 | [Graph node, commands, report, partial results, sections, `measure`](../plans/2026-12-31-implicit-report.md). **Done:** the node, the commands, the report and partial results. Pictures come from the host | The numbers agree with the experiment's separate judge |
 | 6 | A small check with language models on the finished system: do the untested additions help, or at least do no harm? | Agreed with the owner before it runs, since it costs money. The second pilot cost $20 for 24 runs |
 | 7 | Existing bodies as shapes, noise, cells of different sizes, joined flat faces, more tools | Chosen by need |
 

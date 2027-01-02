@@ -345,10 +345,10 @@ def d1 script
 
 ## Old texts
 
-**Later versions read a text as long as every op in it still has the version that the text names.** Since 2026-12-30 only saved documents are promised to load for good ([PD-054](../procedural-decisions.md#pd-054-the-migrations-plan-is-approved-2026-12-30)): their nodes are [migrated](procedural-migrations.md), and those of a text aren't. Before that, PD-017 promised it for texts too.
+**Later versions read a text as long as every op in it still has the version that the text names.** Since 2026-12-30 only saved documents are promised to load for good ([PD-054](../procedural-decisions/from-pd-050.md#pd-054-the-migrations-plan-is-approved-2026-12-30)): their nodes are [migrated](procedural-migrations.md), and those of a text aren't. Before that, PD-017 promised it for texts too.
 
 - **A migrated document gives a new text,** with another hash.
-- **The result may change** ([PD-052](../procedural-decisions.md#pd-052-old-graphs-may-give-another-result-and-are-migrated-2026-12-30), since 2026-12-30). Before that, it had to stay the same.
+- **The result may change** ([PD-052](../procedural-decisions/from-pd-050.md#pd-052-old-graphs-may-give-another-result-and-are-migrated-2026-12-30), since 2026-12-30). Before that, it had to stay the same.
 - **The tests still compare the result,** so that it doesn't change by accident. They compare the faces with their ids, draw keys, rooms, positions, classes, materials, thickness and extra columns, the same wires, and the same placements. For tables they also compare the rows, with their ids, draw keys and columns. The hash of a whole value isn't compared, since it depends on how the value is stored.
 - **Not tested,** because no kept text has them yet: grids in files, snapshots, feedback and refs from a document. Neither are scripts, whose language will be replaced.
 - **Texts made before 2026-12-24** aren't covered. They are made again from their documents.

@@ -33,8 +33,12 @@ struct CleanFault {
  * hollows alternate from outside to inside. It is empty if all pieces were dropped. False, with a mesh that is of no use,
  * if that isn't possible. */
 bool clean_mesh(TriangleMesh &mesh, double cell, Pieces &pieces, CleanReport &report, CleanFault &fault);
+/** @p faulty: if given and there is a fault, the mesh can be shown. It is as it was when the fault was found, without
+ * the pieces that were dropped until then, and @p faulty has a 1 for each triangle to look at: those that meet or have
+ * collapsed, with the ones around them, because a collapsed triangle can't be seen; or the whole piece that lies in the
+ * wrong place. All others have a 0. */
 bool clean_mesh(TriangleMesh &mesh, double cell, Pieces &pieces, CleanReport &report, CleanFault &fault,
-                RepairBudget &budget);
+                RepairBudget &budget, util::Vector<uint8_t> *faulty = nullptr);
 
 /** The same for a mesh whose vertices can lie outside their cells, which can make the surface cross itself so badly that
  * the repair fails or a piece is dropped. Then the vertices near that place go part of the way to where @p safe has them,
@@ -43,6 +47,6 @@ bool clean_mesh(TriangleMesh &mesh, double cell, Pieces &pieces, CleanReport &re
  * @p safe: the same vertices in their cells, and the same quads (contour.h). Only its vertices and corners are used, and
  * it is empty afterwards. @p pieces: from find_pieces() with the safe mesh before the rounding. */
 bool clean_mesh(TriangleMesh &mesh, TriangleMesh &safe, double cell, Pieces &pieces, CleanReport &report,
-                CleanFault &fault);
+                CleanFault &fault, util::Vector<uint8_t> *faulty = nullptr);
 
 } // namespace ubertopo::implicit

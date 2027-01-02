@@ -2,8 +2,13 @@
 
 /* What the function of an op gets and gives. */
 
+#include "ubertopo/proc/graph/partial_mesh.h"
 #include "ubertopo/proc/value/datum.h"
 #include "ubertopo/proc/value/grid.h"
+
+#include "litestl/util/function.h"
+
+#include <memory>
 
 namespace ubertopo::proc {
 
@@ -126,6 +131,18 @@ public:
     message_ = std::move(message);
     blamed_ = input;
   }
+  /** Whether show_partial() will call its function. For an op that has to keep something for that while it works. */
+  bool wants_partial() const
+  {
+    return wants_partial_;
+  }
+  /** An op that can show what it had made when it failed calls this after each fail(). Then the error can state that
+   * there is something to show. @p make fills the mesh. It is only called if the run wants partial results
+   * (RunOptions::partial_results), so it may take a while, for example for another try with coarser settings. It returns
+   * false if it finds nothing to show.
+   *
+   * Only the error gets the mesh. The cache and other nodes don't. */
+  void show_partial(litestl::util::function_ref<bool(PartialMesh &mesh)> make);
 
   /* ---- values kept between calls ----
    *
@@ -183,6 +200,9 @@ private:
   bool failed_ = false;
   string message_;
   int blamed_ = -1;
+  bool wants_partial_ = false;
+  bool partial_available_ = false;
+  std::shared_ptr<const PartialMesh> partial_;
 };
 
 } // namespace ubertopo::proc

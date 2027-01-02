@@ -215,6 +215,7 @@ ut_test_definition(test_implicit_mesh_smoke UT_IMPLICIT_DATA_DIR="${CMAKE_CURREN
 ut_test(test_implicit_node.cc implicit_node ubertopo_shape ubertopo_implicit_mesh ubertopo_implicit_lang ut_proc_ops)
 ut_test_definition(test_implicit_node UT_IMPLICIT_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/implicit"
                    UT_IMPLICIT_LANG_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/implicit_lang")
+ut_test(test_implicit_partial.cc implicit_node ubertopo_shape ubertopo_implicit_mesh ubertopo_implicit_lang ut_proc_ops)
 # every 4th program of the experiment; all 22 take 94 s in Release (2026-12-31)
 ut_test_sweep(test_implicit_node_all test_implicit_node SAMPLE --all 4 WHOLE --all 1)
 set_tests_properties(test_implicit_node_all PROPERTIES LABELS long)
@@ -640,8 +641,10 @@ set(ut_san_slow
   test_implicit_edges
   # 2.6 s in Release, 37 to 57 s with gcc under each sanitizer (2026-12-31)
   test_implicit_body
-  # 1.3 s in Release (2026-12-31); not yet measured under a sanitizer
+  # 1.3 s in Release (2026-12-31), 7 s under ASan (2027-01-01)
   test_implicit_node
+  # 3.6 s in Release (2026-12-31), 24 s under ASan (2027-01-01)
+  test_implicit_partial
   # 0.7 s in Release, 8 to 13 s under sanitizers in CI (2026-12-31)
   test_implicit_owner)
 set_property(TEST ${ut_san_slow} APPEND PROPERTY LABELS san_slow)

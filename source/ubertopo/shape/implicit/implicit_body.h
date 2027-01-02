@@ -39,6 +39,8 @@ struct ImplicitBodyFault {
   string text;
   /** The place for the text, in the model's units. */
   double at[3] = {};
+  /** The triangles of the finished mesh that the text is about, if it is known which. */
+  Vector<uint32_t> triangles;
 
   explicit operator bool() const
   {

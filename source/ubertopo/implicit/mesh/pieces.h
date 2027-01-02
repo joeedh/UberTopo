@@ -41,6 +41,7 @@ struct NestingFault {
   enum class Kind : uint8_t { SolidInSolid, HollowInHollow, HollowInNothing };
   Kind kind = Kind::SolidInSolid;
   double at[3] = {0, 0, 0}; /* the middle of the piece, in grid steps */
+  uint32_t piece = 0;
 };
 
 /** Finds which piece lies directly in which. A solid has to lie in a hollow or in nothing, and a hollow in a solid. A
