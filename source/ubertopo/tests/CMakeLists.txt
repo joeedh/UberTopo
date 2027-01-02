@@ -641,9 +641,9 @@ set(ut_san_slow
   test_implicit_edges
   # 2.6 s in Release, 37 to 57 s with gcc under each sanitizer (2026-12-31)
   test_implicit_body
-  # 1.3 s in Release (2026-12-31); not yet measured under a sanitizer
+  # 1.3 s in Release (2026-12-31), 7 s under ASan (2027-01-01)
   test_implicit_node
-  # 3.6 s in Release (2026-12-31); not yet measured under a sanitizer
+  # 3.6 s in Release (2026-12-31), 24 s under ASan (2027-01-01)
   test_implicit_partial
   # 0.7 s in Release, 8 to 13 s under sanitizers in CI (2026-12-31)
   test_implicit_owner)

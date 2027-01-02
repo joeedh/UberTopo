@@ -2,7 +2,7 @@
 
 /* A graph with one node body.implicit, for the tests of that op. */
 
-#include "support/proc_graph_maker.h"
+#include "proc_graph_maker.h"
 
 #include "ubertopo/shape/all_ops.h"
 #include "ubertopo/shape/body/body.h"
